@@ -1,0 +1,17 @@
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Infrastructure.deps.json
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Infrastructure.dll
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Infrastructure.pdb
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Application.dll
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Domain.dll
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Application.pdb
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\bin\Debug\net10.0\QalamAkhar.Domain.pdb
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.csproj.AssemblyReference.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.AssemblyInfoInputs.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.AssemblyInfo.cs
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.csproj.CoreCompileInputs.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkh.BAFDDF33.Up2Date
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.dll
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\refint\QalamAkhar.Infrastructure.dll
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\QalamAkhar.Infrastructure.pdb
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Infrastructure\obj\Debug\net10.0\ref\QalamAkhar.Infrastructure.dll

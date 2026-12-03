@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "dgSpecHash": "tS6M7pwnKpg=",
+  "success": false,
+  "projectFilePath": "C:\\Projects\\Ghalam_e_Akhar\\backend\\QalamAkhar.Api\\QalamAkhar.Api.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\royan\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.0\\microsoft.aspnetcore.openapi.10.0.0.nupkg.sha512",
+    "C:\\Users\\royan\\.nuget\\packages\\microsoft.openapi\\2.0.0\\microsoft.openapi.2.0.0.nupkg.sha512",
+    "C:\\Users\\royan\\.nuget\\packages\\scalar.aspnetcore\\2.0.0\\scalar.aspnetcore.2.0.0.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1903",
+      "level": "Error",
+      "message": "Warning As Error: Package 'Microsoft.OpenApi' 2.0.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-v5pm-xwqc-g5wc",
+      "projectPath": "C:\\Projects\\Ghalam_e_Akhar\\backend\\QalamAkhar.Api\\QalamAkhar.Api.csproj",
+      "filePath": "C:\\Projects\\Ghalam_e_Akhar\\backend\\QalamAkhar.Api\\QalamAkhar.Api.csproj",
+      "libraryId": "Microsoft.OpenApi",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    }
+  ]
+}

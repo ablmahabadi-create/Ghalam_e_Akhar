@@ -1,0 +1,56 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "QalamAkhar.Infrastructure/1.0.0": {
+        "dependencies": {
+          "QalamAkhar.Application": "1.0.0",
+          "QalamAkhar.Domain": "1.0.0"
+        },
+        "runtime": {
+          "QalamAkhar.Infrastructure.dll": {}
+        }
+      },
+      "QalamAkhar.Application/1.0.0": {
+        "dependencies": {
+          "QalamAkhar.Domain": "1.0.0"
+        },
+        "runtime": {
+          "QalamAkhar.Application.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "QalamAkhar.Domain/1.0.0": {
+        "runtime": {
+          "QalamAkhar.Domain.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "QalamAkhar.Infrastructure/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "QalamAkhar.Application/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "QalamAkhar.Domain/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

@@ -1,0 +1,7 @@
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.csproj.AssemblyReference.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\rpswa.dswa.cache.json
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.GeneratedMSBuildEditorConfig.editorconfig
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.AssemblyInfoInputs.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.AssemblyInfo.cs
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.csproj.CoreCompileInputs.cache
+C:\Projects\Ghalam_e_Akhar\backend\QalamAkhar.Api\obj\Debug\net10.0\QalamAkhar.Api.MvcApplicationPartsAssemblyInfo.cache
