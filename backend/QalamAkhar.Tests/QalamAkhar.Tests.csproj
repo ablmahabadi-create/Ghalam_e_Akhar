@@ -9,9 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="../QalamAkhar.Application/QalamAkhar.Application.csproj" />
     <ProjectReference Include="../QalamAkhar.Domain/QalamAkhar.Domain.csproj" />
-    <PackageReference Include="xunit" Version="2.9.2" />
-    <PackageReference Include="Microsoft.Testing.Platform" Version="2.5.3" />
+    <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="xunit.abstractions" Version="2.0.3" />
   </ItemGroup>
 
 </Project>

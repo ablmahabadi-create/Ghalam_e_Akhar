@@ -46,3 +46,10 @@ Global
 		SolutionGuid = {C6D7E8F9-D0A1-2345-F012-6789012345F0}
 	EndGlobalSection
 EndGlobal
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C6D7E8F9-D0A1-2345-F012-6789012345F0}
+	EndGlobalSection
+EndGlobal
