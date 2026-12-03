@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("QalamAkhar.Domain")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0b6b313dd6dc88aa142f7954f9ee764f49285adb")]
 [assembly: System.Reflection.AssemblyProductAttribute("QalamAkhar.Domain")]
 [assembly: System.Reflection.AssemblyTitleAttribute("QalamAkhar.Domain")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

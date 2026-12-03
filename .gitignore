@@ -40,3 +40,9 @@ logs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# .NET / C#
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo

@@ -9,8 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../QalamAkhar.Application/QalamAkhar.Application.csproj" />
     <ProjectReference Include="../QalamAkhar.Infrastructure/QalamAkhar.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
-    <PackageReference Include="Scalar.AspNetCore" Version="2.0.0" />
   </ItemGroup>
 
 </Project>
