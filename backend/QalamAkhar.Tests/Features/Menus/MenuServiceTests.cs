@@ -5,6 +5,7 @@ using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Features.Menus.Services;
 using QalamAkhar.Application.Features.Menus.Validators;
 using QalamAkhar.Domain.Constants;
+using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure;
 using QalamAkhar.Infrastructure.Persistence;
 
@@ -37,8 +38,8 @@ public sealed class MenuServiceTests
     public async Task GetMenus_ShouldReturnTreeWithChildren()
     {
         var db = CreateSeededDb();
-        var parent = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.AdminAccess, sortOrder: 2);
-        TestDb.AddMenu(db, "کاربران", "/admin?tab=users", Permissions.UsersManage, parent, sortOrder: 1);
+        var parent = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.AdminAccess, sortOrder: 2, area: MenuArea.Admin);
+        TestDb.AddMenu(db, "کاربران", "/admin/users", Permissions.UsersManage, parent, sortOrder: 1, area: MenuArea.Admin);
         await db.SaveChangesAsync();
 
         var service = CreateService(db);
@@ -46,8 +47,10 @@ public sealed class MenuServiceTests
 
         Assert.AreEqual(2, tree.Count);
         var admin = tree.Single(m => m.Path == "/admin");
+        Assert.AreEqual(MenuArea.Admin, admin.Area);
         Assert.AreEqual(1, admin.Children.Count);
-        Assert.AreEqual("/admin?tab=users", admin.Children[0].Path);
+        Assert.AreEqual("/admin/users", admin.Children[0].Path);
+        Assert.AreEqual(MenuArea.Admin, admin.Children[0].Area);
         Assert.AreEqual(admin.Id, admin.Children[0].ParentId);
     }
 
@@ -64,6 +67,7 @@ public sealed class MenuServiceTests
             3,
             null,
             Permissions.AdminAccess,
+            MenuArea.Site,
             true));
 
         Assert.AreEqual("کتابخانه", created.Title);
@@ -79,7 +83,7 @@ public sealed class MenuServiceTests
         var service = CreateService(db);
 
         await Assert.ThrowsExceptionAsync<ConflictException>(
-            () => service.CreateMenuAsync(new("تکراری", "/", null, 1, null, null, true)));
+            () => service.CreateMenuAsync(new("تکراری", "/", null, 1, null, null, MenuArea.Site, true)));
     }
 
     [TestMethod]
@@ -89,7 +93,7 @@ public sealed class MenuServiceTests
         var service = CreateService(db);
 
         await Assert.ThrowsExceptionAsync<ValidationException>(
-            () => service.CreateMenuAsync(new("نامعتبر", "/invalid", null, 1, null, "Unknown.Permission", true)));
+            () => service.CreateMenuAsync(new("نامعتبر", "/invalid", null, 1, null, "Unknown.Permission", MenuArea.Site, true)));
     }
 
     [TestMethod]
@@ -99,7 +103,20 @@ public sealed class MenuServiceTests
         var service = CreateService(db);
 
         await Assert.ThrowsExceptionAsync<ValidationException>(
-            () => service.CreateMenuAsync(new("یتیم", "/orphan", null, 1, Guid.NewGuid(), null, true)));
+            () => service.CreateMenuAsync(new("یتیم", "/orphan", null, 1, Guid.NewGuid(), null, MenuArea.Site, true)));
+    }
+
+    [TestMethod]
+    public async Task CreateMenu_WithParentFromOtherArea_ShouldThrowValidation()
+    {
+        // منوی سایت نمی‌تواند فرزند منوی پنل مدیریت باشد؛ دو ناحیه باید کاملاً جدا بمانند.
+        var db = CreateSeededDb();
+        var adminRoot = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.AdminAccess, area: MenuArea.Admin);
+        await db.SaveChangesAsync();
+        var service = CreateService(db);
+
+        await Assert.ThrowsExceptionAsync<ValidationException>(
+            () => service.CreateMenuAsync(new("سایت زیر مدیریتی", "/docs", null, 1, adminRoot.Id, null, MenuArea.Site, true)));
     }
 
     [TestMethod]
@@ -110,7 +127,7 @@ public sealed class MenuServiceTests
         var root = await db.MenuItems.SingleAsync(m => m.Path == "/");
 
         await Assert.ThrowsExceptionAsync<ValidationException>(
-            () => service.UpdateMenuAsync(root.Id, new(root.Title, root.Path, root.Icon, root.SortOrder, root.Id, null, true)));
+            () => service.UpdateMenuAsync(root.Id, new(root.Title, root.Path, root.Icon, root.SortOrder, root.Id, null, MenuArea.Site, true)));
     }
 
     [TestMethod]
@@ -123,7 +140,7 @@ public sealed class MenuServiceTests
         var service = CreateService(db);
 
         await Assert.ThrowsExceptionAsync<ValidationException>(
-            () => service.UpdateMenuAsync(root.Id, new(root.Title, root.Path, root.Icon, root.SortOrder, child.Id, null, true)));
+            () => service.UpdateMenuAsync(root.Id, new(root.Title, root.Path, root.Icon, root.SortOrder, child.Id, null, MenuArea.Site, true)));
     }
 
     [TestMethod]
@@ -156,7 +173,7 @@ public sealed class MenuServiceTests
     {
         var db = CreateSeededDb();
         var role = TestDb.AddRole(db, "Editor");
-        var adminMenu = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.AdminAccess, sortOrder: 2);
+        var adminMenu = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.AdminAccess, sortOrder: 2, area: MenuArea.Admin);
         await db.SaveChangesAsync();
         var home = await db.MenuItems.SingleAsync(m => m.Path == "/");
         var service = CreateService(db);

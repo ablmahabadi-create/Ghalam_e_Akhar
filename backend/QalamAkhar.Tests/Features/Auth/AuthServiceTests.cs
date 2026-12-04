@@ -1,11 +1,11 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Common.Options;
 using QalamAkhar.Application.Features.Auth.Services;
 using QalamAkhar.Application.Features.Auth.Validators;
 using QalamAkhar.Domain.Constants;
+using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure;
 using QalamAkhar.Infrastructure.Identity;
 using QalamAkhar.Infrastructure.Persistence;
@@ -78,10 +78,11 @@ public sealed class AuthServiceTests
     {
         var db = TestDb.Create();
         var desksView = TestDb.AddPermission(db, Permissions.DesksView);
-        var editorRole = TestDb.AddRole(db, "Editor", isSystemRole: false, desksView);
+        var usersManage = TestDb.AddPermission(db, Permissions.UsersManage);
+        var editorRole = TestDb.AddRole(db, "Editor", isSystemRole: false, desksView, usersManage);
         var home = TestDb.AddMenu(db, "خانه", "/");
         var desk = TestDb.AddMenu(db, "میز کار", "/desk", Permissions.DesksView);
-        var adminPanel = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.UsersManage);
+        var adminPanel = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.UsersManage, area: MenuArea.Admin);
         TestDb.AssignMenu(editorRole, home);
         TestDb.AssignMenu(editorRole, desk);
         TestDb.AssignMenu(editorRole, adminPanel);
@@ -92,11 +93,37 @@ public sealed class AuthServiceTests
         var response = await service.LoginAsync(new("mahdi", Password));
         var me = await service.GetCurrentUserAsync(response.User.Id);
 
+        // منوهای سایت و پنل مدیریت در دو فهرست جداگانه برمی‌گردند و هرگز ترکیب نمی‌شوند.
         Assert.AreEqual(2, response.User.Menus.Count);
         CollectionAssert.AreEquivalent(
             new List<string> { "/", "/desk" },
             response.User.Menus.Select(m => m.Path).ToList());
+        Assert.AreEqual(1, response.User.AdminMenus.Count);
+        Assert.AreEqual("/admin", response.User.AdminMenus[0].Path);
+        Assert.AreEqual(MenuArea.Admin, response.User.AdminMenus[0].Area);
         Assert.AreEqual(2, me.Menus.Count);
+        Assert.AreEqual(1, me.AdminMenus.Count);
+    }
+
+    [TestMethod]
+    public async Task Login_WithOnlySiteRole_ShouldNotReturnAdminMenus()
+    {
+        // کاربر عادی پنل سایت فقط منوهای سایت را می‌بیند؛ فهرست منوهای مدیریت خالی است.
+        var db = TestDb.Create();
+        var siteAccess = TestDb.AddPermission(db, Permissions.SiteAccess);
+        var memberRole = TestDb.AddRole(db, "Member", isSystemRole: true, siteAccess);
+        var docs = TestDb.AddMenu(db, "اسناد من", "/docs", Permissions.SiteAccess);
+        TestDb.AssignMenu(memberRole, docs);
+        TestDb.AddUser(db, "sara", Password, isActive: true, memberRole);
+        db.SaveChanges();
+
+        var service = CreateService(db);
+        var response = await service.LoginAsync(new("sara", Password));
+
+        Assert.AreEqual(1, response.User.Menus.Count);
+        Assert.AreEqual("/docs", response.User.Menus[0].Path);
+        Assert.AreEqual(MenuArea.Site, response.User.Menus[0].Area);
+        Assert.AreEqual(0, response.User.AdminMenus.Count);
     }
 
     [TestMethod]
