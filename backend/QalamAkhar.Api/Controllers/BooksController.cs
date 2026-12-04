@@ -1,0 +1,110 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using QalamAkhar.Api.Authorization;
+using QalamAkhar.Application.Common.Models;
+using QalamAkhar.Application.Features.Books.DTOs;
+using QalamAkhar.Application.Features.Books.Services;
+using QalamAkhar.Domain.Constants;
+
+namespace QalamAkhar.Api.Controllers;
+
+/// <summary>
+/// نقاط پایانی خط پردازش کتاب: بارگذاری، وضعیت، چانک‌ها، پیشرفت ویرایش،
+/// تصمیم پیشنهادها و خروجی docx با حفظ ساختار سند اصلی.
+/// تمام نقاط پایانی متعلق به پنل سایت هستند و مجوز «Site.Access» می‌خواهند.
+/// </summary>
+[ApiController]
+[Route("api/books")]
+[HasPermission(Permissions.SiteAccess)]
+public sealed class BooksController : ControllerBase
+{
+    private const long MaxUploadBytes = 100 * 1024 * 1024;
+
+    private readonly IBookService _books;
+
+    /// <summary>ساخت کنترلر کتاب‌ها.</summary>
+    public BooksController(IBookService books)
+    {
+        _books = books;
+    }
+
+    /// <summary>بارگذاری فایل docx کتاب و ورود آن به صف پردازش پس‌زمینه.</summary>
+    [HttpPost("upload")]
+    [RequestSizeLimit(MaxUploadBytes)]
+    public async Task<ActionResult<IApiResponse<BookDocumentSummaryDto>>> Upload(
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(ApiResponse<BookDocumentSummaryDto>.Fail("فایلی برای بارگذاری انتخاب نشده است."));
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await _books.UploadAsync(file.FileName, file.Length, stream, cancellationToken);
+        return Ok(ApiResponse<BookDocumentSummaryDto>.Ok(result, "کتاب بارگذاری شد و پردازش آغاز گردید."));
+    }
+
+    /// <summary>وضعیت پردازش کتاب همراه درصد پیشرفت و آخرین چانک در حال ویرایش.</summary>
+    [HttpGet("{id:guid}/status")]
+    public async Task<ActionResult<IApiResponse<BookStatusDto>>> GetStatus(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.GetStatusAsync(id, cancellationToken);
+        return Ok(ApiResponse<BookStatusDto>.Ok(result));
+    }
+
+    /// <summary>فهرست چانک‌های کتاب همراه پیشنهادهای ویرایشی.</summary>
+    [HttpGet("{id:guid}/chunks")]
+    public async Task<ActionResult<IApiResponse<IReadOnlyList<BookChunkDto>>>> GetChunks(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.GetChunksAsync(id, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<BookChunkDto>>.Ok(result));
+    }
+
+    /// <summary>ثبت آخرین چانک در حال ویرایش برای ادامهٔ کار کاربر.</summary>
+    [HttpPut("{id:guid}/progress")]
+    public async Task<ActionResult<IApiResponse<BookStatusDto>>> UpdateProgress(
+        Guid id,
+        [FromBody] UpdateProgressRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.UpdateProgressAsync(id, request, cancellationToken);
+        return Ok(ApiResponse<BookStatusDto>.Ok(result, "پیشرفت ویرایش ذخیره شد."));
+    }
+
+    /// <summary>پذیرش یک پیشنهاد و اعمال متن جایگزین در چانک.</summary>
+    [HttpPost("{id:guid}/chunks/{chunkId:guid}/suggestions/{suggestionId:guid}/accept")]
+    public async Task<ActionResult<IApiResponse<SuggestionDecisionDto>>> AcceptSuggestion(
+        Guid id,
+        Guid chunkId,
+        Guid suggestionId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.DecideSuggestionAsync(id, chunkId, suggestionId, accept: true, cancellationToken);
+        return Ok(ApiResponse<SuggestionDecisionDto>.Ok(result, "پیشنهاد پذیرفته شد."));
+    }
+
+    /// <summary>رد یک پیشنهاد.</summary>
+    [HttpPost("{id:guid}/chunks/{chunkId:guid}/suggestions/{suggestionId:guid}/dismiss")]
+    public async Task<ActionResult<IApiResponse<SuggestionDecisionDto>>> DismissSuggestion(
+        Guid id,
+        Guid chunkId,
+        Guid suggestionId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.DecideSuggestionAsync(id, chunkId, suggestionId, accept: false, cancellationToken);
+        return Ok(ApiResponse<SuggestionDecisionDto>.Ok(result, "پیشنهاد رد شد."));
+    }
+
+    /// <summary>خروجی docx ویراسته؛ کپی فایل اصلی با جایگزینی فقط متن چانک‌های ویراسته.</summary>
+    [HttpGet("{id:guid}/export")]
+    public async Task<IActionResult> Export(Guid id, CancellationToken cancellationToken)
+    {
+        var (content, fileName, contentType) = await _books.ExportAsync(id, cancellationToken);
+        return File(content, contentType, fileName);
+    }
+}

@@ -60,6 +60,15 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<DocumentSuggestion> DocumentSuggestions => Set<DocumentSuggestion>();
 
     /// <inheritdoc />
+    public DbSet<BookDocument> BookDocuments => Set<BookDocument>();
+
+    /// <inheritdoc />
+    public DbSet<BookChunk> BookChunks => Set<BookChunk>();
+
+    /// <inheritdoc />
+    public DbSet<ChunkSuggestion> ChunkSuggestions => Set<ChunkSuggestion>();
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

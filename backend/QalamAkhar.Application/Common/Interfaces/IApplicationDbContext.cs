@@ -20,6 +20,9 @@ public interface IApplicationDbContext
     DbSet<Document> Documents { get; }
     DbSet<DocumentVersion> DocumentVersions { get; }
     DbSet<DocumentSuggestion> DocumentSuggestions { get; }
+    DbSet<BookDocument> BookDocuments { get; }
+    DbSet<BookChunk> BookChunks { get; }
+    DbSet<ChunkSuggestion> ChunkSuggestions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

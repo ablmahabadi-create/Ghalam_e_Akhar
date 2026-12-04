@@ -3,10 +3,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Options;
+using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Application.Features.Books.Proofreading;
+using QalamAkhar.Infrastructure.BackgroundProcessing;
 using QalamAkhar.Infrastructure.Documents;
 using QalamAkhar.Infrastructure.Identity;
 using QalamAkhar.Infrastructure.Persistence;
 using QalamAkhar.Infrastructure.Persistence.Seeding;
+using QalamAkhar.Infrastructure.Storage;
 
 namespace QalamAkhar.Infrastructure;
 
@@ -28,6 +32,14 @@ public static class DependencyInjection
         services.AddTransient<IJwtTokenService, JwtTokenService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton<IDocxProcessor, DocxDocumentProcessor>();
+
+        // خط پردازش کتاب: صف، چانک‌بند، خروجی، ذخیره‌سازی، پروف‌ریدرها و کارگر پس‌زمینه.
+        services.AddSingleton<BookProcessingChannel>();
+        services.AddSingleton<IBookChunker, DocxBookChunker>();
+        services.AddSingleton<IBookExporter, DocxBookExporter>();
+        services.AddSingleton<IBookFileStorage, LocalBookFileStorage>();
+        services.AddSingleton<ITextProofreader, PersianBasicProofreader>();
+        services.AddHostedService<BookProcessingWorker>();
 
         services.AddHttpContextAccessor();
 
