@@ -1,9 +1,9 @@
 import '../../styles/globals.css'
 import type { Metadata } from 'next'
 
-export const metadata = {
-  title: 'Qalam Akhar',
-  description: 'پنل مدیریت قلم آخر',
+export const metadata: Metadata = {
+  title: 'قلم و آخر | Qalam Akhar',
+  description: 'سامانه مدیریت قلم و آخر — احراز هویت و کنترل دسترسی پویا',
 }
 
 export default function RootLayout({
@@ -13,9 +13,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fa" dir="rtl">
-      <body className="font-sans antialiased bg-background text-foreground">
-        {children}
-      </body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="font-sans antialiased bg-background text-foreground">{children}</body>
     </html>
   )
 }
