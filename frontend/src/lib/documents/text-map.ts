@@ -1,0 +1,104 @@
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+
+/**
+ * نقشهٔ متن سند: متن ساده و موقعیت هر نویسه در درخت ProseMirror.
+ * مرز بلوک‌ها با یک نویسهٔ خط جدید نمایش داده می‌شود تا با استخراج متن سمت سرور هم‌خوان بماند.
+ */
+export interface EditorTextMap {
+  text: string
+  positions: number[]
+}
+
+/** ساخت نقشهٔ متن از سند ویرایشگر. */
+export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
+  const positions: number[] = []
+  let text = ''
+
+  const push = (value: string, position: number): void => {
+    text += value
+    positions.push(position)
+  }
+
+  const walk = (node: ProseMirrorNode, position: number): void => {
+    if (node.isText) {
+      const value = node.text ?? ''
+      for (let index = 0; index < value.length; index += 1) {
+        push(value[index] ?? '', position + index)
+      }
+      return
+    }
+
+    if (node.type.name === 'hardBreak') {
+      push('\n', position)
+      return
+    }
+
+    if (node.type.name === 'image') {
+      return
+    }
+
+    node.forEach((child, offset) => {
+      walk(child, position + 1 + offset)
+    })
+
+    if (node.isTextblock) {
+      push('\n', position + node.nodeSize - 1)
+    }
+  }
+
+  doc.forEach((child, offset) => {
+    walk(child, offset)
+  })
+
+  return { text, positions }
+}
+
+/** تبدیل بازهٔ متنی به بازهٔ موقعیت ویرایشگر. */
+function toRange(map: EditorTextMap, start: number, end: number): { from: number; to: number } | null {
+  if (start < 0 || end <= start || end > map.positions.length) return null
+
+  const from = map.positions[start]
+  const last = map.positions[end - 1]
+  if (from === undefined || last === undefined) return null
+
+  return { from, to: last + 1 }
+}
+
+/**
+ * یافتن بازهٔ یک پیشنهاد در سند.
+ * ابتدا آفست سرور آزموده می‌شود و در صورت ناهم‌خوانی، نزدیک‌ترین تکرار متن اصلی انتخاب می‌شود.
+ */
+export function resolveSuggestionRange(
+  map: EditorTextMap,
+  suggestion: { startOffset: number; originalText: string },
+): { from: number; to: number } | null {
+  const { originalText } = suggestion
+  if (!originalText) return null
+
+  const hint = suggestion.startOffset
+  if (map.text.slice(hint, hint + originalText.length) === originalText) {
+    return toRange(map, hint, hint + originalText.length)
+  }
+
+  let best = -1
+  let bestDistance = Number.POSITIVE_INFINITY
+  let cursor = map.text.indexOf(originalText)
+
+  while (cursor >= 0) {
+    const distance = Math.abs(cursor - hint)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = cursor
+    }
+    cursor = map.text.indexOf(originalText, cursor + 1)
+  }
+
+  if (best < 0) return null
+  return toRange(map, best, best + originalText.length)
+}
+
+/** شمارش واژه‌های متن با در نظر گرفتن نیم‌فاصله. */
+export function countWords(text: string): number {
+  const matches = text.match(/[\p{L}\p{N}]+(?:[\u200C'’][\p{L}\p{N}]+)*/gu)
+  return matches ? matches.length : 0
+}

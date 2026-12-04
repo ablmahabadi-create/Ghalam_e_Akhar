@@ -2,3 +2,5 @@ onlyBuiltDependencies:
   - sharp
 minimumReleaseAgeExclude:
   - lucide-react@1.87.0
+allowBuilds:
+  sharp: set this to true or false

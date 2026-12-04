@@ -17,6 +17,9 @@ public interface IApplicationDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<MenuItem> MenuItems { get; }
     DbSet<RoleMenuItem> RoleMenuItems { get; }
+    DbSet<Document> Documents { get; }
+    DbSet<DocumentVersion> DocumentVersions { get; }
+    DbSet<DocumentSuggestion> DocumentSuggestions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

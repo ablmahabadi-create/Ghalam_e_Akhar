@@ -257,5 +257,14 @@ public sealed class DbInitializer
 
             await _db.SaveChangesAsync(cancellationToken);
         }
+
+        if (_adminSeedOptions.ResetPassword && !string.IsNullOrWhiteSpace(_adminSeedOptions.Password))
+        {
+            adminUser.PasswordHash = _passwordHasher.Hash(_adminSeedOptions.Password);
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogWarning(
+                "رمز عبور کاربر «{Username}» بر اساس پیکربندی بازنشانی شد؛ پس از تأیید ورود، AdminSeed__ResetPassword را غیرفعال کنید.",
+                adminUser.Username);
+        }
     }
 }

@@ -1,0 +1,331 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 255 255 255;
+    --foreground: 9 9 11;
+    --card: 255 255 255;
+    --card-foreground: 9 9 11;
+    --primary: 59 130 246;
+    --primary-foreground: 255 255 255;
+    --secondary: 244 244 245;
+    --secondary-foreground: 24 24 27;
+    --muted: 244 244 245;
+    --muted-foreground: 113 113 122;
+    --accent: 244 244 245;
+    --accent-foreground: 24 24 27;
+    --destructive: 220 38 38;
+    --destructive-foreground: 255 255 255;
+    --success: 22 163 74;
+    --warning: 217 119 6;
+    --border: 237 237 239;
+    --input: 228 228 231;
+    --ring: 161 161 170;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 9 9 11;
+    --foreground: 250 250 250;
+    --card: 9 9 11;
+    --card-foreground: 250 250 250;
+    --primary: 37 99 235;
+    --primary-foreground: 255 255 255;
+    --secondary: 39 39 42;
+    --secondary-foreground: 250 250 250;
+    --muted: 24 24 27;
+    --muted-foreground: 113 113 122;
+    --accent: 24 24 27;
+    --accent-foreground: 250 250 250;
+    --destructive: 220 38 38;
+    --destructive-foreground: 255 255 255;
+    --success: 34 197 94;
+    --warning: 245 158 11;
+    --border: 39 39 42;
+    --input: 39 39 42;
+    --ring: 82 82 91;
+  }
+
+  * {
+    border-color: rgb(var(--border));
+  }
+
+  html {
+    font-family: 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  body {
+    background-color: rgb(var(--background));
+    color: rgb(var(--foreground));
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm;
+  }
+
+  .card-header {
+    @apply text-lg font-semibold text-foreground;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-primary-foreground hover:opacity-90;
+  }
+
+  .btn-secondary {
+    @apply border-border bg-background text-foreground hover:bg-muted;
+  }
+
+  .btn-danger {
+    @apply bg-destructive text-destructive-foreground hover:opacity-90;
+  }
+
+  .input-field {
+    @apply h-[2.125rem] w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--border));
+  border-radius: 9999px;
+}
+
+/* ==========================================================================
+   میزکار ویرایش «قلم آخر» — توکن‌های بصری الهام‌گرفته از Grammarly (RTL)
+   ========================================================================== */
+:root {
+  --q-canvas: #ffffff;
+  --q-surface: #ffffff;
+  --q-ink: #1f2430;
+  --q-soft: #5f6b7a;
+  --q-faint: #8f9aa8;
+  --q-line: #e3e6ea;
+  --q-hover: #f2f3f5;
+  --q-brand: #15c39a;
+  --q-brand-ink: #0e9f7d;
+  --q-brand-soft: #e7f8f2;
+  --q-correctness: #e5484d;
+  --q-correctness-soft: #fdeeee;
+  --q-clarity: #2f6fed;
+  --q-clarity-soft: #eaf1fe;
+  --q-engagement: #12a150;
+  --q-engagement-soft: #e8f7ee;
+  --q-delivery: #8e4ec6;
+  --q-delivery-soft: #f4ecfb;
+  --q-suggestion: #f4f7fb;
+  --q-shadow-sm: 0 1px 2px rgba(20, 30, 50, 0.07);
+  --q-shadow-md: 0 10px 30px -14px rgba(20, 30, 50, 0.25);
+}
+
+.dark {
+  --q-canvas: #101216;
+  --q-surface: #15181e;
+  --q-ink: #f2f4f8;
+  --q-soft: #9aa4b2;
+  --q-faint: #717c8a;
+  --q-line: #262b33;
+  --q-hover: #1d222a;
+  --q-brand: #22cfa3;
+  --q-brand-ink: #7ce4c4;
+  --q-brand-soft: #0f2b23;
+  --q-correctness: #ff6b6b;
+  --q-correctness-soft: #2a1517;
+  --q-clarity: #6aa1ff;
+  --q-clarity-soft: #131c2e;
+  --q-engagement: #35d07f;
+  --q-engagement-soft: #0f2419;
+  --q-delivery: #b98bff;
+  --q-delivery-soft: #1e1529;
+  --q-suggestion: #1a1f27;
+  --q-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --q-shadow-md: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* برگهٔ سند */
+.q-paper {
+  background: var(--q-surface);
+}
+
+/* ویرایشگر */
+.q-editor .ProseMirror {
+  outline: none;
+  font-size: 16.5px;
+  line-height: 2;
+  color: var(--q-ink);
+  word-break: break-word;
+}
+
+.q-editor .ProseMirror > * + * {
+  margin-top: 1.05em;
+}
+
+.q-editor .ProseMirror p {
+  margin: 0;
+}
+
+.q-editor .ProseMirror h1 {
+  font-size: 1.55em;
+  font-weight: 800;
+  line-height: 1.5;
+  margin-top: 1.1em;
+}
+
+.q-editor .ProseMirror h2 {
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1.6;
+  margin-top: 1em;
+}
+
+.q-editor .ProseMirror ul,
+.q-editor .ProseMirror ol {
+  padding-inline-start: 1.6em;
+}
+
+.q-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.q-editor .ProseMirror ol {
+  list-style: decimal;
+}
+
+.q-editor .ProseMirror li p {
+  margin: 0.15em 0;
+}
+
+.q-editor .ProseMirror a {
+  color: var(--q-clarity);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.q-editor .ProseMirror blockquote {
+  border-inline-start: 3px solid var(--q-line);
+  padding-inline-start: 1em;
+  color: var(--q-soft);
+}
+
+.q-editor .ProseMirror code {
+  background: var(--q-hover);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+
+.q-editor[data-size='sm'] .ProseMirror {
+  font-size: 15px;
+}
+
+.q-editor[data-size='lg'] .ProseMirror {
+  font-size: 19px;
+  line-height: 2.15;
+}
+
+.q-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--q-faint);
+  float: right;
+  height: 0;
+  pointer-events: none;
+}
+
+/* زیرخط پیشنهادها — الگوی هایلایت گرامرلی */
+.q-underline {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-style: solid;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 0 1px;
+  transition: background-color 120ms ease;
+}
+
+.q-underline--correctness {
+  text-decoration-color: var(--q-correctness);
+  background: rgba(229, 72, 77, 0.09);
+}
+
+.q-underline--clarity {
+  text-decoration-color: var(--q-clarity);
+  background: rgba(47, 111, 237, 0.09);
+}
+
+.q-underline--engagement {
+  text-decoration-color: var(--q-engagement);
+  background: rgba(18, 161, 80, 0.09);
+}
+
+.q-underline--delivery {
+  text-decoration-color: var(--q-delivery);
+  background: rgba(142, 78, 198, 0.09);
+}
+
+.q-underline:hover,
+.q-underline.is-active {
+  background: rgba(47, 111, 237, 0.16);
+}
+
+.q-underline--correctness:hover,
+.q-underline--correctness.is-active {
+  background: rgba(229, 72, 77, 0.17);
+}
+
+.q-underline--engagement:hover,
+.q-underline--engagement.is-active {
+  background: rgba(18, 161, 80, 0.17);
+}
+
+.q-underline--delivery:hover,
+.q-underline--delivery.is-active {
+  background: rgba(142, 78, 198, 0.17);
+}
+
+/* پیمایش نرم و پنهان‌کاری اسکرول‌بار باریک */
+.q-scroll {
+  scrollbar-width: thin;
+}
+
+/* چاپ */
+@media print {
+  .q-no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .q-paper {
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .q-editor .ProseMirror {
+    font-size: 12pt;
+    line-height: 1.9;
+  }
+
+  .q-print-area {
+    overflow: visible !important;
+    height: auto !important;
+  }
+}

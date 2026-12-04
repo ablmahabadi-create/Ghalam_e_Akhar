@@ -51,6 +51,15 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
 
     /// <inheritdoc />
+    public DbSet<Document> Documents => Set<Document>();
+
+    /// <inheritdoc />
+    public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
+
+    /// <inheritdoc />
+    public DbSet<DocumentSuggestion> DocumentSuggestions => Set<DocumentSuggestion>();
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

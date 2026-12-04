@@ -1,20 +1,20 @@
 'use client'
 
-export default function Error({
-  reset,
-}: {
-  error: Error
-  reset: () => void
-}) {
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+
+export default function Error({ reset }: { error: Error; reset: () => void }) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-8">
-      <div className="card max-w-sm text-center">
-        <h1 className="font-display text-3xl font-bold text-error mb-4">خطا</h1>
-        <p className="text-text mb-6">مشکلی رخ داد. لطفا دوباره تلاش کنید.</p>
-        <button onClick={reset} className="btn btn-primary">
-          دوباره تلاش کنید
-        </button>
-      </div>
+    <div className="flex min-h-screen items-center justify-center p-8">
+      <Card className="max-w-sm text-center">
+        <CardContent className="space-y-4">
+          <h1 className="text-2xl font-bold text-red-600">خطا</h1>
+          <p className="text-sm text-muted-foreground">مشکلی رخ داد. لطفاً دوباره تلاش کنید.</p>
+          <Button onClick={reset} className="w-full">
+            تلاش دوباره
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   )
 }

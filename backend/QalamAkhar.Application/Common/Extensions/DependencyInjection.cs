@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using QalamAkhar.Application.Features.Admin.Services;
 using QalamAkhar.Application.Features.Auth.Services;
 using QalamAkhar.Application.Features.Auth.Validators;
+using QalamAkhar.Application.Features.Documents.Analysis;
+using QalamAkhar.Application.Features.Documents.Services;
 using QalamAkhar.Application.Features.Menus.Services;
 
 namespace QalamAkhar.Application.Common.Extensions;
@@ -18,6 +20,14 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IMenuService, MenuService>();
+
+        // موتور تحلیل فارسی و زنجیرهٔ تحلیل اسناد.
+        services.AddSingleton<PersianRuleAnalyzer>();
+        services.AddSingleton<ITextAnalyzer>(sp => sp.GetRequiredService<PersianRuleAnalyzer>());
+        services.AddScoped<IDocumentAnalysisService, DocumentAnalysisService>();
+        services.AddScoped<IRewriteService, LocalRewriteService>();
+        services.AddScoped<IDocumentService, DocumentService>();
+
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
         return services;

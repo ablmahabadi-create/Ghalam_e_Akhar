@@ -18,6 +18,12 @@ public sealed class AdminSeedOptions
     /// <summary>رمز عبور اولیه مدیر؛ فقط از متغیر محیطی/پیکربندی تأمین می‌شود.</summary>
     public string? Password { get; set; }
 
+    /// <summary>
+    /// بازنشانی رمز مدیر موجود با مقدار <see cref="Password"/> هنگام راه‌اندازی.
+    /// فقط برای بازیابی دسترسی در محیط محلی استفاده شود؛ چون در هر اجرا رمز را بازنویسی می‌کند.
+    /// </summary>
+    public bool ResetPassword { get; set; }
+
     /// <summary>نام نمایشی مدیر پیش‌فرض.</summary>
     public string FullName { get; set; } = "مدیر سامانه";
 }

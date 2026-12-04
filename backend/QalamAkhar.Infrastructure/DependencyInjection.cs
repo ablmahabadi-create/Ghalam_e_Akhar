@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Options;
+using QalamAkhar.Infrastructure.Documents;
 using QalamAkhar.Infrastructure.Identity;
 using QalamAkhar.Infrastructure.Persistence;
 using QalamAkhar.Infrastructure.Persistence.Seeding;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddTransient<IPasswordHasher, PasswordHasher>();
         services.AddTransient<IJwtTokenService, JwtTokenService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddSingleton<IDocxProcessor, DocxDocumentProcessor>();
 
         services.AddHttpContextAccessor();
 
