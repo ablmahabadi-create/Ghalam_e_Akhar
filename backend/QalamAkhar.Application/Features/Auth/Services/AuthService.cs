@@ -6,6 +6,7 @@ using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Options;
 using QalamAkhar.Application.Common.Security;
 using QalamAkhar.Application.Features.Auth.DTOs;
+using QalamAkhar.Application.Features.Menus.Services;
 using QalamAkhar.Domain.Entities;
 
 namespace QalamAkhar.Application.Features.Auth.Services;
@@ -81,6 +82,11 @@ public sealed class AuthService : IAuthService
                     .ThenInclude(ur => ur.Role)
                         .ThenInclude(r => r.RolePermissions)
                             .ThenInclude(rp => rp.Permission)
+            .Include(t => t.User)
+                .ThenInclude(u => u.UserRoles)
+                    .ThenInclude(ur => ur.Role)
+                        .ThenInclude(r => r.RoleMenuItems)
+                            .ThenInclude(rm => rm.MenuItem)
             .SingleOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
 
         if (storedToken is null)
@@ -200,5 +206,6 @@ public sealed class AuthService : IAuthService
         user.FullName,
         user.IsActive,
         GetRoles(user),
-        GetPermissions(user));
+        GetPermissions(user),
+        MenuTreeBuilder.Resolve(user));
 }

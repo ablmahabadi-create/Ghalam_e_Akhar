@@ -16,6 +16,7 @@ public static class PermissionSeed
         (Permissions.RulesManage, Permissions.Groups.Content, "مدیریت قوانین"),
         (Permissions.UsersManage, Permissions.Groups.Administration, "مدیریت کاربران"),
         (Permissions.RolesManage, Permissions.Groups.Administration, "مدیریت نقش‌ها و مجوزها"),
+        (Permissions.MenusManage, Permissions.Groups.Administration, "مدیریت منوهای ناوبری"),
         (Permissions.AdminAccess, Permissions.Groups.Administration, "دسترسی به پنل مدیریت")
     };
 }

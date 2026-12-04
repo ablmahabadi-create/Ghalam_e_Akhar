@@ -9,8 +9,8 @@ using QalamAkhar.Infrastructure.Persistence.Seeding;
 namespace QalamAkhar.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// مقداردهی اولیه پایگاه داده: اعمال Migration ها، درج مجوزها، ایجاد نقش سیستمی
-/// «Admin» با همه مجوزها و ساخت کاربر پیش‌فرض مدیر.
+/// مقداردهی اولیه پایگاه داده: اعمال Migration ها، درج مجوزها و منوهای پیش‌فرض،
+/// ایجاد نقش سیستمی «Admin» با همه مجوزها و همه منوها و ساخت کاربر پیش‌فرض مدیر.
 /// اجرای این کلاس Idempotent است و در هر راه‌اندازی قابل فراخوانی مجدد می‌باشد.
 /// </summary>
 public sealed class DbInitializer
@@ -43,6 +43,7 @@ public sealed class DbInitializer
         await _db.Database.MigrateAsync(cancellationToken);
         await SeedPermissionsAsync(cancellationToken);
         await SeedAdminRoleAsync(cancellationToken);
+        await SeedMenusAsync(cancellationToken);
         await SeedAdminUserAsync(cancellationToken);
     }
 
@@ -114,6 +115,91 @@ public sealed class DbInitializer
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    private async Task SeedMenusAsync(CancellationToken cancellationToken)
+    {
+        var now = _dateTime.UtcNow;
+        var existingMenus = await _db.MenuItems.ToListAsync(cancellationToken);
+        var menuByPath = existingMenus.ToDictionary(m => m.Path, StringComparer.OrdinalIgnoreCase);
+        var addedCount = 0;
+
+        foreach (var seed in MenuSeed.All)
+        {
+            if (menuByPath.ContainsKey(seed.Path))
+            {
+                continue;
+            }
+
+            Guid? parentId = null;
+            if (seed.ParentPath is not null)
+            {
+                if (!menuByPath.TryGetValue(seed.ParentPath, out var parent))
+                {
+                    _logger.LogWarning("منوی والد «{ParentPath}» یافت نشد؛ منوی «{Path}» درج نشد.", seed.ParentPath, seed.Path);
+                    continue;
+                }
+
+                parentId = parent.Id;
+            }
+
+            var menu = new MenuItem
+            {
+                Title = seed.Title,
+                Path = seed.Path,
+                Icon = seed.Icon,
+                SortOrder = seed.SortOrder,
+                ParentId = parentId,
+                RequiredPermission = seed.RequiredPermission,
+                IsActive = true
+            };
+
+            _db.MenuItems.Add(menu);
+            menuByPath[menu.Path] = menu;
+            addedCount++;
+        }
+
+        if (addedCount > 0)
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("منوهای پیش‌فرض درج شدند: {Count} مورد", addedCount);
+        }
+
+        var adminRole = await _db.Roles
+            .Include(r => r.RoleMenuItems)
+            .FirstOrDefaultAsync(r => r.Name == AdminRoleName, cancellationToken);
+
+        if (adminRole is null)
+        {
+            _logger.LogWarning("نقش «Admin» یافت نشد؛ تخصیص منوها انجام نشد.");
+            return;
+        }
+
+        var assignedIds = adminRole.RoleMenuItems
+            .Select(rm => rm.MenuItemId)
+            .ToHashSet();
+
+        var unassigned = menuByPath.Values
+            .Where(menu => !assignedIds.Contains(menu.Id))
+            .ToList();
+
+        if (unassigned.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var menu in unassigned)
+        {
+            adminRole.RoleMenuItems.Add(new RoleMenuItem
+            {
+                RoleId = adminRole.Id,
+                MenuItemId = menu.Id,
+                GrantedAt = now
+            });
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("منوها به نقش «Admin» تخصیص یافتند: {Count} مورد", unassigned.Count);
+    }
+
     private async Task SeedAdminUserAsync(CancellationToken cancellationToken)
     {
         var adminRole = await _db.Roles
@@ -131,6 +217,13 @@ public sealed class DbInitializer
 
         if (adminUser is null)
         {
+            if (string.IsNullOrWhiteSpace(_adminSeedOptions.Password))
+            {
+                _logger.LogWarning(
+                    "رمز اولیه مدیر تنظیم نشده است؛ کاربر مدیر ایجاد نشد. مقدار AdminSeed__Password را در متغیرهای محیطی تعیین کنید.");
+                return;
+            }
+
             adminUser = new User
             {
                 Username = _adminSeedOptions.Username,

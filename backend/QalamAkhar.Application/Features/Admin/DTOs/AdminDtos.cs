@@ -5,13 +5,14 @@ namespace QalamAkhar.Application.Features.Admin.DTOs;
 /// <summary>خلاصه مجوز سامانه.</summary>
 public sealed record PermissionDto(Guid Id, string Key, string Group, string? Description);
 
-/// <summary>خلاصه نقش همراه با کلیدهای دسترسی.</summary>
+/// <summary>خلاصه نقش همراه با کلیدهای دسترسی و منوهای تخصیص‌یافته.</summary>
 public sealed record RoleDto(
     Guid Id,
     string Name,
     string? Description,
     bool IsSystemRole,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    IReadOnlyList<Guid> MenuIds);
 
 /// <summary>درخواست ایجاد نقش.</summary>
 public sealed record CreateRoleRequest(string Name, string? Description);
@@ -39,7 +40,7 @@ public sealed record ReplaceUserRolesRequest(IReadOnlyList<Guid> RoleIds);
 /// <summary>نگاشت موجودیت نقش به DTO.</summary>
 public static class RoleDtoMapper
 {
-    /// <summary>ساخت DTO نقش از موجودیت (نیازمند بارگذاری RolePermissions و Permission).</summary>
+    /// <summary>ساخت DTO نقش از موجودیت (نیازمند بارگذاری RolePermissions و RoleMenuItems).</summary>
     public static RoleDto ToDto(Role role) => new(
         role.Id,
         role.Name,
@@ -49,5 +50,10 @@ public static class RoleDtoMapper
             .Select(rp => rp.Permission.Key)
             .Distinct()
             .OrderBy(k => k, StringComparer.Ordinal)
+            .ToList(),
+        role.RoleMenuItems
+            .Select(rm => rm.MenuItemId)
+            .Distinct()
+            .OrderBy(id => id)
             .ToList());
 }

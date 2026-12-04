@@ -22,4 +22,7 @@ public class Role : AuditableEntity
 
     /// <summary>پیوند نقش به مجوزها.</summary>
     public ICollection<RolePermission> RolePermissions { get; set; } = new List<RolePermission>();
+
+    /// <summary>پیوند نقش به منوهای ناوبری.</summary>
+    public ICollection<RoleMenuItem> RoleMenuItems { get; set; } = new List<RoleMenuItem>();
 }

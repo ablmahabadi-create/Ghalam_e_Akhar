@@ -12,6 +12,7 @@ public static class Permissions
     public const string RulesManage = "Rules.Manage";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
+    public const string MenusManage = "Menus.Manage";
     public const string AdminAccess = "Admin.Access";
 
     /// <summary>گروه‌های دسترسی سامانه.</summary>

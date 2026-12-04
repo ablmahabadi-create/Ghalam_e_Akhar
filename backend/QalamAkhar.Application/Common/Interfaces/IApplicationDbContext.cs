@@ -15,6 +15,8 @@ public interface IApplicationDbContext
     DbSet<UserRole> UserRoles { get; }
     DbSet<RolePermission> RolePermissions { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<MenuItem> MenuItems { get; }
+    DbSet<RoleMenuItem> RoleMenuItems { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,4 @@
-using QalamAkhar.Domain.Entities;
+using QalamAkhar.Application.Features.Menus.DTOs;
 
 namespace QalamAkhar.Application.Features.Auth.DTOs;
 
@@ -11,7 +11,7 @@ public sealed record RefreshTokenRequest(string RefreshToken);
 /// <summary>درخواست خروج و باطل‌سازی توکن بازیابی.</summary>
 public sealed record LogoutRequest(string RefreshToken);
 
-/// <summary>خلاصه اطلاعات کاربر همراه با نقش‌ها و کلیدهای دسترسی.</summary>
+/// <summary>خلاصه اطلاعات کاربر همراه با نقش‌ها، کلیدهای دسترسی و منوهای مجاز.</summary>
 public sealed record UserDto(
     Guid Id,
     string Username,
@@ -19,7 +19,8 @@ public sealed record UserDto(
     string FullName,
     bool IsActive,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    IReadOnlyList<MenuNodeDto> Menus);
 
 /// <summary>پاسخ موفق ورود یا تمدید نشست.</summary>
 public sealed record LoginResponse(

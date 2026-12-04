@@ -74,6 +74,32 @@ public sealed class AuthServiceTests
     }
 
     [TestMethod]
+    public async Task Login_ShouldReturnMenusAssignedToRoleAndFilteredByPermission()
+    {
+        var db = TestDb.Create();
+        var desksView = TestDb.AddPermission(db, Permissions.DesksView);
+        var editorRole = TestDb.AddRole(db, "Editor", isSystemRole: false, desksView);
+        var home = TestDb.AddMenu(db, "خانه", "/");
+        var desk = TestDb.AddMenu(db, "میز کار", "/desk", Permissions.DesksView);
+        var adminPanel = TestDb.AddMenu(db, "پنل مدیریت", "/admin", Permissions.UsersManage);
+        TestDb.AssignMenu(editorRole, home);
+        TestDb.AssignMenu(editorRole, desk);
+        TestDb.AssignMenu(editorRole, adminPanel);
+        TestDb.AddUser(db, "mahdi", Password, isActive: true, editorRole);
+        db.SaveChanges();
+
+        var service = CreateService(db);
+        var response = await service.LoginAsync(new("mahdi", Password));
+        var me = await service.GetCurrentUserAsync(response.User.Id);
+
+        Assert.AreEqual(2, response.User.Menus.Count);
+        CollectionAssert.AreEquivalent(
+            new List<string> { "/", "/desk" },
+            response.User.Menus.Select(m => m.Path).ToList());
+        Assert.AreEqual(2, me.Menus.Count);
+    }
+
+    [TestMethod]
     public async Task Login_WithWrongPassword_ShouldThrowUnauthorized()
     {
         var db = CreateSeededDb();

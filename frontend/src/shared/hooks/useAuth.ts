@@ -10,8 +10,9 @@ import {
   getRefreshToken,
   setTokens,
 } from '../api/client'
+import type { MenuNode } from '../types/menu'
 
-/** کاربر احراز هویت‌شده همراه با نقش‌ها و کلیدهای دسترسی. */
+/** کاربر احراز هویت‌شده همراه با نقش‌ها، کلیدهای دسترسی و منوهای مجاز. */
 export interface AuthUser {
   id: string
   username: string
@@ -20,6 +21,7 @@ export interface AuthUser {
   isActive: boolean
   roles: string[]
   permissions: string[]
+  menus: MenuNode[]
 }
 
 interface LoginResult {

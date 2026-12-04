@@ -1,9 +1,16 @@
 'use client'
 
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { FormEvent, ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/shared/hooks/useAuth'
 import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/client'
+import { Sidebar } from '@/shared/components/sidebar'
+import {
+  MenusTab,
+  type AdminMenuDto,
+  type AdminPermissionDto,
+  type AdminRoleDto,
+} from '@/features/admin/menus-tab'
 
 /** کاربر بازگشتی از سرور. */
 interface UserDto {
@@ -16,25 +23,14 @@ interface UserDto {
   permissions: string[]
 }
 
-/** نقش بازگشتی از سرور. */
-interface RoleDto {
-  id: string
-  name: string
-  description: string | null
-  isSystemRole: boolean
-  permissions: string[]
-}
+type RoleDto = AdminRoleDto
+type PermissionDto = AdminPermissionDto
 
-/** مجوز بازگشتی از سرور. */
-interface PermissionDto {
-  id: string
-  key: string
-  group: string
-  description: string | null
-}
+type TabKey = 'users' | 'roles' | 'menus'
 
 const PERMISSION_USERS_MANAGE = 'Users.Manage'
 const PERMISSION_ROLES_MANAGE = 'Roles.Manage'
+const PERMISSION_MENUS_MANAGE = 'Menus.Manage'
 
 /** مودال عمومی پنل مدیریت. */
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -825,20 +821,36 @@ function RolePermissionsModal({
 }
 
 /**
- * پنل مدیریت سامانه؛ فقط برای دارندگان مجوزهای Users.Manage یا Roles.Manage.
+ * پنل مدیریت سامانه؛ فقط برای دارندگان مجوزهای Users.Manage، Roles.Manage یا Menus.Manage.
  */
-export default function AdminPage() {
+function AdminPanel() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
   const { user, isLoading, logout, hasPermission } = useAuth()
 
-  const [activeTab, setActiveTab] = useState<'users' | 'roles'>('users')
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (tabParam === 'roles' || tabParam === 'menus' || tabParam === 'users') return tabParam
+    return 'users'
+  })
   const [users, setUsers] = useState<UserDto[]>([])
   const [roles, setRoles] = useState<RoleDto[]>([])
   const [permissions, setPermissions] = useState<PermissionDto[]>([])
+  const [menus, setMenus] = useState<AdminMenuDto[]>([])
   const [error, setError] = useState<string | null>(null)
 
   const canManageUsers = hasPermission(PERMISSION_USERS_MANAGE)
   const canManageRoles = hasPermission(PERMISSION_ROLES_MANAGE)
+  const canManageMenus = hasPermission(PERMISSION_MENUS_MANAGE)
+
+  /** تغییر زبانه فعال و همگام‌سازی نشانی صفحه. */
+  const selectTab = useCallback(
+    (tab: TabKey): void => {
+      setActiveTab(tab)
+      router.replace(`/admin?tab=${tab}`, { scroll: false })
+    },
+    [router],
+  )
 
   // مسیر‌یابی محافظت‌شده: هدایت به صفحه ورود در نبود نشست
   useEffect(() => {
@@ -871,6 +883,14 @@ export default function AdminPage() {
     }
   }, [])
 
+  const loadMenus = useCallback(async (): Promise<void> => {
+    try {
+      setMenus(await apiGet<AdminMenuDto[]>('/api/admin/menus'))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'بارگذاری منوها ناموفق بود')
+    }
+  }, [])
+
   // بارگذاری اولیه داده‌ها بر اساس مجوزهای کاربر
   useEffect(() => {
     if (isLoading || !user) return
@@ -882,10 +902,32 @@ export default function AdminPage() {
       void loadRoles()
       void loadPermissions()
     }
-    if (!canManageUsers && canManageRoles) {
-      setActiveTab('roles')
+    if (canManageMenus) {
+      void loadMenus()
     }
-  }, [isLoading, user, canManageUsers, canManageRoles, loadUsers, loadRoles, loadPermissions])
+  }, [isLoading, user, canManageUsers, canManageRoles, canManageMenus, loadUsers, loadRoles, loadPermissions, loadMenus])
+
+  // همگام‌سازی زبانه فعال با پارامتر ?tab= نشانی (مثلاً هنگام کلیک روی منوهای سایدبار)
+  useEffect(() => {
+    if (tabParam === 'users' || tabParam === 'roles' || tabParam === 'menus') {
+      setActiveTab(tabParam)
+    }
+  }, [tabParam])
+
+  // اگر زبانه فعال برای کاربر مجاز نیست، نخستین زبانه مجاز انتخاب شود
+  useEffect(() => {
+    if (isLoading || !user) return
+
+    const allowed: TabKey[] = []
+    if (canManageUsers) allowed.push('users')
+    if (canManageRoles) allowed.push('roles')
+    if (canManageMenus) allowed.push('menus')
+
+    const firstAllowed = allowed[0]
+    if (firstAllowed && !allowed.includes(activeTab)) {
+      setActiveTab(firstAllowed)
+    }
+  }, [isLoading, user, canManageUsers, canManageRoles, canManageMenus, activeTab])
 
   if (isLoading) {
     return (
@@ -899,7 +941,7 @@ export default function AdminPage() {
     return null
   }
 
-  if (!canManageUsers && !canManageRoles) {
+  if (!canManageUsers && !canManageRoles && !canManageMenus) {
     return (
       <main className="min-h-screen flex items-center justify-center p-4">
         <div className="card max-w-sm text-center">
@@ -922,7 +964,10 @@ export default function AdminPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 md:flex-row">
+        <Sidebar menus={user.menus} />
+
+        <div className="min-w-0 flex-1 space-y-6">
         {/* سرصفحه */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -947,7 +992,7 @@ export default function AdminPage() {
         <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5">
           {canManageUsers && (
             <button
-              onClick={() => setActiveTab('users')}
+              onClick={() => selectTab('users')}
               className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
                 activeTab === 'users' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
               }`}
@@ -957,12 +1002,22 @@ export default function AdminPage() {
           )}
           {canManageRoles && (
             <button
-              onClick={() => setActiveTab('roles')}
+              onClick={() => selectTab('roles')}
               className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
                 activeTab === 'roles' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               نقش‌ها و مجوزها
+            </button>
+          )}
+          {canManageMenus && (
+            <button
+              onClick={() => selectTab('menus')}
+              className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                activeTab === 'menus' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              مدیریت منوها
             </button>
           )}
         </div>
@@ -986,7 +1041,39 @@ export default function AdminPage() {
         {activeTab === 'roles' && canManageRoles && (
           <RolesTab roles={roles} permissions={permissions} onReload={loadRoles} onError={setError} />
         )}
+        {activeTab === 'menus' && canManageMenus && (
+          <MenusTab
+            menus={menus}
+            roles={roles}
+            permissions={permissions}
+            onReload={async () => {
+              await loadMenus()
+              if (canManageRoles) {
+                await loadRoles()
+              }
+            }}
+            onError={setError}
+          />
+        )}
+        </div>
       </div>
     </main>
+  )
+}
+
+/**
+ * صفحه پنل مدیریت؛ در Suspense قرار می‌گیرد چون از پارامترهای کوئری (useSearchParams) می‌خواند.
+ */
+export default function AdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center">
+          <p className="text-slate-500">در حال بارگذاری…</p>
+        </main>
+      }
+    >
+      <AdminPanel />
+    </Suspense>
   )
 }

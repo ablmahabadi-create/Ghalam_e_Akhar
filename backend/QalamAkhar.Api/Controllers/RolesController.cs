@@ -3,6 +3,8 @@ using QalamAkhar.Api.Authorization;
 using QalamAkhar.Application.Common.Models;
 using QalamAkhar.Application.Features.Admin.DTOs;
 using QalamAkhar.Application.Features.Admin.Services;
+using QalamAkhar.Application.Features.Menus.DTOs;
+using QalamAkhar.Application.Features.Menus.Services;
 using QalamAkhar.Domain.Constants;
 
 namespace QalamAkhar.Api.Controllers;
@@ -17,11 +19,13 @@ namespace QalamAkhar.Api.Controllers;
 public sealed class RolesController : ControllerBase
 {
     private readonly IAdminService _adminService;
+    private readonly IMenuService _menuService;
 
     /// <summary>ساخت کنترلر نقش‌ها.</summary>
-    public RolesController(IAdminService adminService)
+    public RolesController(IAdminService adminService, IMenuService menuService)
     {
         _adminService = adminService;
+        _menuService = menuService;
     }
 
     /// <summary>فهرست همه نقش‌ها همراه با کلیدهای دسترسی.</summary>
@@ -70,5 +74,17 @@ public sealed class RolesController : ControllerBase
     {
         var result = await _adminService.ReplaceRolePermissionsAsync(id, request, cancellationToken);
         return Ok(ApiResponse<RoleDto>.Ok(result, "مجوزهای نقش با موفقیت به‌روزرسانی شد."));
+    }
+
+    /// <summary>جایگزینی کامل منوهای ناوبری یک نقش.</summary>
+    [HttpPut("{id:guid}/menus")]
+    [HasPermission(Permissions.MenusManage)]
+    public async Task<ActionResult<IApiResponse<object?>>> ReplaceMenus(
+        Guid id,
+        [FromBody] ReplaceRoleMenusRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _menuService.ReplaceRoleMenusAsync(id, request, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "منوهای نقش با موفقیت به‌روزرسانی شد."));
     }
 }

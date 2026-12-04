@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using QalamAkhar.Application.Features.Admin.Services;
 using QalamAkhar.Application.Features.Auth.Services;
 using QalamAkhar.Application.Features.Auth.Validators;
+using QalamAkhar.Application.Features.Menus.Services;
 
 namespace QalamAkhar.Application.Common.Extensions;
 
@@ -16,6 +17,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<IMenuService, MenuService>();
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
         return services;

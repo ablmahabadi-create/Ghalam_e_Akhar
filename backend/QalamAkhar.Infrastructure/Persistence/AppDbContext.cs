@@ -45,6 +45,12 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     /// <inheritdoc />
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+
+    /// <inheritdoc />
+    public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

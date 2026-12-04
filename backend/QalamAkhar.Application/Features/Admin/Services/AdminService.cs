@@ -6,6 +6,7 @@ using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Admin.DTOs;
 using QalamAkhar.Application.Features.Admin.Services;
 using QalamAkhar.Application.Features.Auth.DTOs;
+using QalamAkhar.Application.Features.Menus.Services;
 using QalamAkhar.Domain.Entities;
 
 namespace QalamAkhar.Application.Features.Admin.Services;
@@ -64,6 +65,7 @@ public sealed class AdminService : IAdminService
             .AsNoTracking()
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
+            .Include(r => r.RoleMenuItems)
             .OrderBy(r => r.Name)
             .ToListAsync(cancellationToken);
 
@@ -102,6 +104,7 @@ public sealed class AdminService : IAdminService
         var role = await _db.Roles
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
+            .Include(r => r.RoleMenuItems)
             .SingleOrDefaultAsync(r => r.Id == roleId, cancellationToken);
 
         if (role is null)
@@ -168,6 +171,7 @@ public sealed class AdminService : IAdminService
         var role = await _db.Roles
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
+            .Include(r => r.RoleMenuItems)
             .SingleOrDefaultAsync(r => r.Id == roleId, cancellationToken);
 
         if (role is null)
@@ -329,6 +333,8 @@ public sealed class AdminService : IAdminService
         var roles = await _db.Roles
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
+            .Include(r => r.RoleMenuItems)
+                .ThenInclude(rm => rm.MenuItem)
             .Where(r => distinctIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
 
@@ -356,7 +362,8 @@ public sealed class AdminService : IAdminService
             .Select(rp => rp.Permission.Key)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
-            .ToList());
+            .ToList(),
+        MenuTreeBuilder.Resolve(user));
 
     private static UserDto MapUserFromRoles(User user, IReadOnlyList<Role> roles) => new(
         user.Id,
@@ -374,5 +381,6 @@ public sealed class AdminService : IAdminService
             .Select(rp => rp.Permission.Key)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
-            .ToList());
+            .ToList(),
+        MenuTreeBuilder.Resolve(roles));
 }
