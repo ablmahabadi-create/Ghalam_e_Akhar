@@ -1,0 +1,81 @@
+using System.Text.RegularExpressions;
+using QalamAkhar.Domain.Enums;
+
+namespace QalamAkhar.Application.Features.Books.Proofreading;
+
+/// <summary>
+/// موتور ویرایش پایهٔ فارسی با قواعد قطعی (بدون شبکه): نیم‌فاصله و اصلاح حروف عربی.
+/// این پیاده‌سازی نخستین عضو زنجیرهٔ ITextProofreader است؛ موتورهای NLP/LLM آینده
+/// به‌صورت پیاده‌سازی‌های دیگر همین رابط اضافه می‌شوند.
+/// </summary>
+public sealed partial class PersianBasicProofreader : ITextProofreader
+{
+    /// <inheritdoc />
+    public string Name => "persian-basic";
+
+    // حروف عربی ي (U+064A) و ك (U+0643) در واژه‌های فارسی نادرست‌اند.
+    [GeneratedRegex("[يك]", RegexOptions.CultureInvariant)]
+    private static partial Regex ArabicLettersRegex();
+
+    // «می» یا «نمی» جداشده با فاصله پیش از فعل باید با نیم‌فاصله بچسبند (می‌رود، نمی‌دانم).
+    [GeneratedRegex(@"(?<=^|\s)(ن?می)\s+(?=\p{L})", RegexOptions.CultureInvariant)]
+    private static partial Regex MiPrefixRegex();
+
+    // پسوند «ها/های/هایی/تر/ترین» جداشده با فاصله باید با نیم‌فاصله بچسبند (کتاب‌ها، بزرگ‌تر).
+    [GeneratedRegex(@"(?<=\p{L})\s+(ها|های|هایی|تر|ترین)(?=\s|$|[،؛,.;:!؟)])", RegexOptions.CultureInvariant)]
+    private static partial Regex SuffixRegex();
+
+    /// <inheritdoc />
+    public IReadOnlyList<ProofreadSuggestionDraft> Proofread(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return [];
+        }
+
+        var drafts = new List<ProofreadSuggestionDraft>();
+
+        foreach (Match match in ArabicLettersRegex().Matches(text))
+        {
+            var arabic = match.Value;
+            var persian = arabic == "ي" ? "ی" : "ک";
+            drafts.Add(new ProofreadSuggestionDraft(
+                match.Index,
+                match.Index + 1,
+                arabic,
+                persian,
+                SuggestionCategory.Correctness,
+                "این حرف باید با معادل فارسی آن نوشته شود (ي ← ی، ك ← ک).",
+                "arabic-letters"));
+        }
+
+        foreach (Match match in MiPrefixRegex().Matches(text))
+        {
+            drafts.Add(new ProofreadSuggestionDraft(
+                match.Index,
+                match.Index + match.Length,
+                match.Value,
+                match.Groups[1].Value + "‌",
+                SuggestionCategory.Correctness,
+                "پیشوند «می/نمی» باید با نیم‌فاصله به فعل بچسبد.",
+                "half-space-mi"));
+        }
+
+        foreach (Match match in SuffixRegex().Matches(text))
+        {
+            drafts.Add(new ProofreadSuggestionDraft(
+                match.Index,
+                match.Index + match.Length,
+                match.Value,
+                "‌" + match.Groups[1].Value,
+                SuggestionCategory.Correctness,
+                "پسوند «ها/تر/ترین» باید با نیم‌فاصله به واژه بچسبد.",
+                "half-space-suffix"));
+        }
+
+        return drafts
+            .OrderBy(d => d.StartOffset)
+            .ThenByDescending(d => d.EndOffset)
+            .ToList();
+    }
+}

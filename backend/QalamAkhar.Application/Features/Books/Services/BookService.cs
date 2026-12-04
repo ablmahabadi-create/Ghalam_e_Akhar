@@ -1,0 +1,292 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using QalamAkhar.Application.Common.Exceptions;
+using QalamAkhar.Application.Common.Interfaces;
+using QalamAkhar.Application.Features.Books.DTOs;
+using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
+
+namespace QalamAkhar.Application.Features.Books.Services;
+
+/// <summary>
+/// پیاده‌سازی سرویس خط پردازش کتاب.
+/// </summary>
+public sealed class BookService : IBookService
+{
+    private const long MaxUploadBytes = 100 * 1024 * 1024;
+
+    /// <summary>جداساز پاراگراف‌ها در متن چانک.</summary>
+    public const string ParagraphSeparator = "\n\n";
+
+    private readonly IApplicationDbContext _db;
+    private readonly ICurrentUserService _currentUser;
+    private readonly IBookFileStorage _storage;
+    private readonly IBookExporter _exporter;
+    private readonly BookProcessingChannel _channel;
+    private readonly IValidator<UpdateProgressRequest> _progressValidator;
+
+    public BookService(
+        IApplicationDbContext db,
+        ICurrentUserService currentUser,
+        IBookFileStorage storage,
+        IBookExporter exporter,
+        BookProcessingChannel channel,
+        IValidator<UpdateProgressRequest> progressValidator)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _storage = storage;
+        _exporter = exporter;
+        _channel = channel;
+        _progressValidator = progressValidator;
+    }
+
+    /// <inheritdoc />
+    public async Task<BookDocumentSummaryDto> UploadAsync(string fileName, long length, Stream stream, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new ValidationException("نام فایل ارسالی نامعتبر است.");
+        }
+
+        if (length <= 0)
+        {
+            throw new ValidationException("فایل ارسالی خالی است.");
+        }
+
+        if (length > MaxUploadBytes)
+        {
+            throw new ValidationException("حجم فایل کتاب باید کمتر از ۱۰۰ مگابایت باشد.");
+        }
+
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        if (extension is not ".docx")
+        {
+            throw new ValidationException("برای خط پردازش کتاب فقط فایل docx پشتیبانی می‌شود.");
+        }
+
+        var userId = _currentUser.UserId
+            ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
+
+        // فایل اصلی عیناً و بدون تغییر ذخیره می‌شود تا خروجی از روی همان ساخته شود.
+        var storedPath = _storage.Save(userId, fileName, stream, cancellationToken);
+
+        var title = Path.GetFileNameWithoutExtension(fileName).Trim();
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            title = "کتاب بدون عنوان";
+        }
+
+        var book = new BookDocument
+        {
+            UserId = userId,
+            Title = title.Length > 300 ? title[..300] : title,
+            OriginalFilePath = storedPath,
+            OriginalFileName = Path.GetFileName(fileName),
+            Status = BookDocumentStatus.Uploaded
+        };
+
+        _db.BookDocuments.Add(book);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _channel.Writer.TryWrite(book.Id);
+
+        return new BookDocumentSummaryDto(
+            book.Id,
+            book.Title,
+            book.Status,
+            book.TotalChunks,
+            book.ProcessedChunks,
+            book.ErrorMessage,
+            book.CreatedAt);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookStatusDto> GetStatusAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+        return MapStatus(book);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<BookChunkDto>> GetChunksAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        await RequireOwnedBookAsync(bookId, cancellationToken);
+
+        var chunks = await _db.BookChunks
+            .AsNoTracking()
+            .Where(c => c.BookDocumentId == bookId)
+            .OrderBy(c => c.ChunkIndex)
+            .ToListAsync(cancellationToken);
+
+        var chunkIds = chunks.Select(c => c.Id).ToList();
+        var suggestions = await _db.ChunkSuggestions
+            .AsNoTracking()
+            .Where(s => chunkIds.Contains(s.BookChunkId))
+            .OrderBy(s => s.StartOffset)
+            .ToListAsync(cancellationToken);
+
+        var suggestionsByChunk = suggestions.ToLookup(s => s.BookChunkId);
+
+        return chunks.Select(c => new BookChunkDto(
+                c.Id,
+                c.ChunkIndex,
+                c.ChapterTitle,
+                c.WordCount,
+                c.Status,
+                c.OriginalText,
+                c.EditedText,
+                suggestionsByChunk[c.Id].Select(MapSuggestion).ToList()))
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<BookStatusDto> UpdateProgressAsync(Guid bookId, UpdateProgressRequest request, CancellationToken cancellationToken = default)
+    {
+        await _progressValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+
+        if (book.TotalChunks > 0 && (request.LastEditedChunkIndex < 0 || request.LastEditedChunkIndex >= book.TotalChunks))
+        {
+            throw new ValidationException("شمارهٔ چانک خارج از محدودهٔ کتاب است.");
+        }
+
+        book.LastEditedChunkIndex = request.LastEditedChunkIndex;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return MapStatus(book);
+    }
+
+    /// <inheritdoc />
+    public async Task<SuggestionDecisionDto> DecideSuggestionAsync(Guid bookId, Guid chunkId, Guid suggestionId, bool accept, CancellationToken cancellationToken = default)
+    {
+        await RequireOwnedBookAsync(bookId, cancellationToken);
+
+        var chunk = await _db.BookChunks
+            .SingleOrDefaultAsync(c => c.Id == chunkId && c.BookDocumentId == bookId, cancellationToken);
+
+        if (chunk is null)
+        {
+            throw new NotFoundException("چانک موردنظر یافت نشد.");
+        }
+
+        var suggestion = await _db.ChunkSuggestions
+            .SingleOrDefaultAsync(s => s.Id == suggestionId && s.BookChunkId == chunkId, cancellationToken);
+
+        if (suggestion is null)
+        {
+            throw new NotFoundException("پیشنهاد موردنظر یافت نشد.");
+        }
+
+        if (suggestion.Status != SuggestionStatus.Pending)
+        {
+            throw new ValidationException("این پیشنهاد قبلاً تصمیم‌گیری شده است.");
+        }
+
+        // آفست پیشنهادها نسبت به متن اصلی است؛ متن ویراسته از نو از روی همهٔ
+        // پیشنهادهای پذیرفته‌شده (از انتها به آغاز) ساخته می‌شود تا آفست‌ها جابه‌جا نشوند.
+        suggestion.Status = accept ? SuggestionStatus.Accepted : SuggestionStatus.Dismissed;
+
+        // فهرست پیشنهادهای پذیرفته‌شدهٔ ذخیره‌شده + همین پیشنهاد (تغییر وضعیتش هنوز ذخیره نشده است).
+        var accepted = await _db.ChunkSuggestions
+            .AsNoTracking()
+            .Where(s => s.BookChunkId == chunkId && s.Status == SuggestionStatus.Accepted)
+            .ToListAsync(cancellationToken);
+
+        accepted.RemoveAll(s => s.Id == suggestion.Id);
+        if (accept)
+        {
+            accepted.Add(suggestion);
+        }
+
+        var applied = accepted
+            .OrderByDescending(s => s.StartOffset)
+            .ToList();
+
+        var edited = chunk.OriginalText;
+        foreach (var acceptedSuggestion in applied)
+        {
+            if (acceptedSuggestion.EndOffset > edited.Length ||
+                acceptedSuggestion.StartOffset < 0 ||
+                acceptedSuggestion.StartOffset >= acceptedSuggestion.EndOffset ||
+                edited.Substring(acceptedSuggestion.StartOffset, acceptedSuggestion.EndOffset - acceptedSuggestion.StartOffset) != acceptedSuggestion.OriginalText)
+            {
+                continue;
+            }
+
+            edited = edited
+                .Remove(acceptedSuggestion.StartOffset, acceptedSuggestion.EndOffset - acceptedSuggestion.StartOffset)
+                .Insert(acceptedSuggestion.StartOffset, acceptedSuggestion.SuggestedText);
+        }
+
+        chunk.EditedText = edited;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new SuggestionDecisionDto(suggestion.Id, suggestion.Status, chunk.EditedText);
+    }
+
+    /// <inheritdoc />
+    public async Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+
+        var edits = await _db.BookChunks
+            .AsNoTracking()
+            .Where(c => c.BookDocumentId == bookId && c.Status == BookChunkStatus.Completed && c.EditedText != null)
+            .OrderBy(c => c.ChunkIndex)
+            .Select(c => new BookChunkEdit(c.ElementMappingJson, c.EditedText!))
+            .ToListAsync(cancellationToken);
+
+        await using var stream = _storage.Open(book.OriginalFilePath);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+
+        // خروجی از کپی فایل اصلی ساخته می‌شود؛ فقط متن پاراگراف‌های ویراسته جایگزین می‌گردد.
+        var content = _exporter.Export(buffer, edits);
+
+        var safeTitle = string.Join('_', book.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        if (safeTitle.Length > 80)
+        {
+            safeTitle = safeTitle[..80];
+        }
+
+        return (content, $"{safeTitle}-ویرایش‌شده.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    }
+
+    private async Task<BookDocument> RequireOwnedBookAsync(Guid bookId, CancellationToken cancellationToken)
+    {
+        var book = await _db.BookDocuments
+            .SingleOrDefaultAsync(b => b.Id == bookId, cancellationToken);
+
+        if (book is null || book.UserId != _currentUser.UserId)
+        {
+            // عدم افشای وجود کتابِ دیگران با همان خطای «یافت نشد».
+            throw new NotFoundException("کتاب موردنظر یافت نشد.");
+        }
+
+        return book;
+    }
+
+    private static BookStatusDto MapStatus(BookDocument book) => new(
+        book.Id,
+        book.Title,
+        book.Status,
+        book.TotalChunks,
+        book.ProcessedChunks,
+        book.TotalChunks == 0 ? 0 : (int)Math.Round(book.ProcessedChunks * 100.0 / book.TotalChunks),
+        book.LastEditedChunkIndex,
+        book.ErrorMessage);
+
+    private static ChunkSuggestionDto MapSuggestion(ChunkSuggestion suggestion) => new(
+        suggestion.Id,
+        suggestion.Category,
+        suggestion.Status,
+        suggestion.StartOffset,
+        suggestion.EndOffset,
+        suggestion.OriginalText,
+        suggestion.SuggestedText,
+        suggestion.Explanation);
+}
