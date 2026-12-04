@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.Identity;
 using QalamAkhar.Infrastructure.Persistence;
 
@@ -57,7 +58,7 @@ internal static class TestDb
         return role;
     }
 
-    /// <summary>افزودن منوی آزمایشی (با والد و مجوز اختیاری).</summary>
+    /// <summary>افزودن منوی آزمایشی (با والد، مجوز اختیاری و ناحیه).</summary>
     public static MenuItem AddMenu(
         AppDbContext db,
         string title,
@@ -65,7 +66,8 @@ internal static class TestDb
         string? requiredPermission = null,
         MenuItem? parent = null,
         int sortOrder = 0,
-        bool isActive = true)
+        bool isActive = true,
+        MenuArea area = MenuArea.Site)
     {
         var menu = new MenuItem
         {
@@ -75,6 +77,7 @@ internal static class TestDb
             SortOrder = sortOrder,
             ParentId = parent?.Id,
             RequiredPermission = requiredPermission,
+            Area = area,
             IsActive = isActive
         };
 

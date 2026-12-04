@@ -1,18 +1,21 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QalamAkhar.Api.Authorization;
 using QalamAkhar.Application.Common.Models;
 using QalamAkhar.Application.Features.Documents.DTOs;
 using QalamAkhar.Application.Features.Documents.Services;
+using QalamAkhar.Domain.Constants;
 
 namespace QalamAkhar.Api.Controllers;
 
 /// <summary>
 /// نقاط پایانی اسناد: فهرست، ایجاد، بارگذاری، دانلود، ویرایش، سطل زباله،
 /// نسخه‌ها، تحلیل، تصمیم پیشنهادها و سنجه‌های متنی.
+/// تمام نقاط پایانی این کنترلر متعلق به پنل سایت هستند و مجوز مستقل «Site.Access» می‌خواهند.
 /// </summary>
 [ApiController]
 [Route("api/documents")]
-[Authorize]
+[HasPermission(Permissions.SiteAccess)]
 public sealed class DocumentsController : ControllerBase
 {
     private const long MaxUploadBytes = 15 * 1024 * 1024;

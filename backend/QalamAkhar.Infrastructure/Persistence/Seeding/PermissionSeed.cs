@@ -10,6 +10,7 @@ public static class PermissionSeed
     /// <summary>فهرست مجوزهای پایه سامانه (کلید، گروه، توضیح).</summary>
     public static readonly (string Key, string Group, string Description)[] All =
     {
+        (Permissions.SiteAccess, Permissions.Groups.Content, "دسترسی به پنل سایت (ویراستار)"),
         (Permissions.DesksView, Permissions.Groups.Content, "مشاهده میز کار"),
         (Permissions.LibraryView, Permissions.Groups.Content, "مشاهده کتابخانه"),
         (Permissions.ReviewView, Permissions.Groups.Content, "مشاهده بازبینی"),
