@@ -7,7 +7,9 @@ using QalamAkhar.Application.Features.Admin.DTOs;
 using QalamAkhar.Application.Features.Admin.Services;
 using QalamAkhar.Application.Features.Auth.DTOs;
 using QalamAkhar.Application.Features.Menus.Services;
+using QalamAkhar.Domain.Constants;
 using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Admin.Services;
 
@@ -16,6 +18,9 @@ namespace QalamAkhar.Application.Features.Admin.Services;
 /// </summary>
 public sealed class AdminService : IAdminService
 {
+    /// <summary>نام نقش سیستمی پیش‌فرض کاربران سایت (بدون مجوز مدیریتی).</summary>
+    private const string MemberRoleName = "Member";
+
     private readonly IApplicationDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IDateTime _dateTime;
@@ -210,7 +215,20 @@ public sealed class AdminService : IAdminService
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        return RoleDtoMapper.ToDto(role);
+        // پس از ذخیره، نقش را با گراف کامل مجوزها دوباره بارگذاری می‌کنیم؛
+        // موجودیت‌های RolePermission تازه‌افزوده، ناوبری «Permission» تهی دارند
+        // (شناسه‌ها با پروجکشن خوانده شده‌اند و در ChangeTracker قرار ندارند)،
+        // بنابراین نگاشت مستقیم باعث NullReferenceException می‌شد.
+        var reloaded = await _db.Roles
+            .AsNoTracking()
+            .Include(r => r.RolePermissions)
+                .ThenInclude(rp => rp.Permission)
+            .Include(r => r.RoleMenuItems)
+            .SingleOrDefaultAsync(r => r.Id == roleId, cancellationToken);
+
+        return reloaded is null
+            ? throw new NotFoundException("نقش موردنظر یافت نشد.")
+            : RoleDtoMapper.ToDto(reloaded);
     }
 
     /// <inheritdoc />
@@ -244,6 +262,22 @@ public sealed class AdminService : IAdminService
         }
 
         var assignedRoles = await ResolveRolesAsync(request.RoleIds, cancellationToken);
+
+        // کاربر بدون نقشِ مشخص، به‌طور پیش‌فرض عضو پنل سایت می‌شود (نقش سیستمی Member).
+        if (assignedRoles.Count == 0)
+        {
+            var memberRole = await _db.Roles
+                .Include(r => r.RolePermissions)
+                    .ThenInclude(rp => rp.Permission)
+                .Include(r => r.RoleMenuItems)
+                    .ThenInclude(rm => rm.MenuItem)
+                .FirstOrDefaultAsync(r => r.Name == MemberRoleName, cancellationToken);
+
+            if (memberRole is not null)
+            {
+                assignedRoles.Add(memberRole);
+            }
+        }
 
         var user = new User
         {
@@ -363,7 +397,9 @@ public sealed class AdminService : IAdminService
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
             .ToList(),
-        MenuTreeBuilder.Resolve(user));
+        // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
+        MenuTreeBuilder.Resolve(user, MenuArea.Site),
+        MenuTreeBuilder.Resolve(user, MenuArea.Admin));
 
     private static UserDto MapUserFromRoles(User user, IReadOnlyList<Role> roles) => new(
         user.Id,
@@ -382,5 +418,6 @@ public sealed class AdminService : IAdminService
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
             .ToList(),
-        MenuTreeBuilder.Resolve(roles));
+        MenuTreeBuilder.Resolve(roles, MenuArea.Site),
+        MenuTreeBuilder.Resolve(roles, MenuArea.Admin));
 }
