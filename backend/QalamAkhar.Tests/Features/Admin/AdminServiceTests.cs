@@ -162,6 +162,49 @@ public sealed class AdminServiceTests
     }
 
     [TestMethod]
+    public async Task ReplaceRolePermissions_WithFreshContext_ShouldReturnPermissionKeys()
+    {
+        // بازتولید رفتار محیط تولید: زمینهٔ تازه هیچ موجودیتی را ردیابی نمی‌کند،
+        // پس ناوبری «Permission» روی RolePermission های تازه‌افزوده پر نمی‌شود
+        // و نگاشت مستقیمِ نقش پیش از بارگذاری دوباره، NullReferenceException می‌داد.
+        var dbName = Guid.NewGuid().ToString();
+
+        var seedOptions = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(databaseName: dbName)
+            .Options;
+        using (var seedDb = new AppDbContext(seedOptions))
+        {
+            var desksView = TestDb.AddPermission(seedDb, Permissions.DesksView);
+            var usersManage = TestDb.AddPermission(seedDb, Permissions.UsersManage);
+            TestDb.AddRole(seedDb, "Editor", isSystemRole: false, desksView);
+            seedDb.SaveChanges();
+        }
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(databaseName: dbName)
+            .Options;
+        using var db = new AppDbContext(options);
+        var service = CreateService(db);
+
+        var usersManageId = await db.Permissions
+            .Where(p => p.Key == Permissions.UsersManage)
+            .Select(p => p.Id)
+            .SingleAsync();
+        var editorRoleId = await db.Roles
+            .Where(r => r.Name == "Editor")
+            .Select(r => r.Id)
+            .SingleAsync();
+
+        var updated = await service.ReplaceRolePermissionsAsync(
+            editorRoleId,
+            new([usersManageId]));
+
+        CollectionAssert.AreEquivalent(
+            new[] { Permissions.UsersManage },
+            updated.Permissions.ToList());
+    }
+
+    [TestMethod]
     public async Task ReplaceRolePermissions_WithSystemRole_ShouldThrowValidation()
     {
         var db = CreateSeededDb();
@@ -223,6 +266,29 @@ public sealed class AdminServiceTests
 
         Assert.AreEqual(0, created.Roles.Count);
         Assert.AreEqual(0, created.Permissions.Count);
+    }
+
+    [TestMethod]
+    public async Task CreateUser_WithoutRoles_WhenMemberRoleExists_ShouldAssignSiteAccess()
+    {
+        // کاربر بدون نقشِ مشخص، عضو پیش‌فرض پنل سایت می‌شود (نقش سیستمی Member).
+        var db = CreateSeededDb();
+        var siteAccess = TestDb.AddPermission(db, Permissions.SiteAccess);
+        TestDb.AddRole(db, "Member", isSystemRole: true, siteAccess);
+        db.SaveChanges();
+        var service = CreateService(db);
+
+        var created = await service.CreateUserAsync(new(
+            "nadir",
+            "nadir@test.local",
+            Password,
+            "کاربر عادی سایت",
+            null));
+
+        CollectionAssert.Contains(created.Roles.ToList(), "Member");
+        CollectionAssert.Contains(created.Permissions.ToList(), Permissions.SiteAccess);
+        Assert.IsFalse(created.Permissions.Contains(Permissions.UsersManage));
+        Assert.AreEqual(0, created.AdminMenus.Count);
     }
 
     [TestMethod]

@@ -1,3 +1,5 @@
+using QalamAkhar.Domain.Enums;
+
 namespace QalamAkhar.Application.Features.Menus.DTOs;
 
 /// <summary>آیتم منو در پاسخ پنل مدیریت، همراه با نقش‌های دارای دسترسی و زیرمنوها.</summary>
@@ -9,6 +11,7 @@ public sealed record MenuItemDto(
     int SortOrder,
     Guid? ParentId,
     string? RequiredPermission,
+    MenuArea Area,
     bool IsActive,
     IReadOnlyList<Guid> RoleIds,
     IReadOnlyList<MenuItemDto> Children);
@@ -20,6 +23,7 @@ public sealed record MenuNodeDto(
     string Path,
     string? Icon,
     int SortOrder,
+    MenuArea Area,
     IReadOnlyList<MenuNodeDto> Children);
 
 /// <summary>درخواست ایجاد منو.</summary>
@@ -30,6 +34,7 @@ public sealed record CreateMenuItemRequest(
     int SortOrder,
     Guid? ParentId,
     string? RequiredPermission,
+    MenuArea Area,
     bool IsActive);
 
 /// <summary>درخواست ویرایش کامل منو (همه فیلدها جایگزین می‌شوند).</summary>
@@ -40,6 +45,7 @@ public sealed record UpdateMenuItemRequest(
     int SortOrder,
     Guid? ParentId,
     string? RequiredPermission,
+    MenuArea Area,
     bool IsActive);
 
 /// <summary>درخواست جایگزینی کامل مجموعه منوهای یک نقش.</summary>

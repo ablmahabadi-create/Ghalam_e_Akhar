@@ -20,7 +20,8 @@ public sealed record UserDto(
     bool IsActive,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
-    IReadOnlyList<MenuNodeDto> Menus);
+    IReadOnlyList<MenuNodeDto> Menus,
+    IReadOnlyList<MenuNodeDto> AdminMenus);
 
 /// <summary>پاسخ موفق ورود یا تمدید نشست.</summary>
 public sealed record LoginResponse(

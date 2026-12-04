@@ -36,6 +36,12 @@ public sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.Property(m => m.RequiredPermission)
             .HasMaxLength(128);
 
+        // ناحیهٔ منو (سایت/مدیریت) به‌صورت رشته ذخیره می‌شود تا در پایگاه داده خوانا باشد.
+        builder.Property(m => m.Area)
+            .HasConversion<string>()
+            .HasMaxLength(16)
+            .IsRequired();
+
         builder.Property(m => m.IsActive)
             .IsRequired();
 

@@ -4,6 +4,7 @@ using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Menus.DTOs;
 using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Menus.Services;
 
@@ -79,6 +80,7 @@ public sealed class MenuService : IMenuService
                     menu.SortOrder,
                     menu.ParentId,
                     menu.RequiredPermission,
+                    menu.Area,
                     menu.IsActive,
                     roleIdsByMenu[menu.Id],
                     BuildLevel(menu.Id, path)));
@@ -108,9 +110,20 @@ public sealed class MenuService : IMenuService
         var permission = NormalizeOptional(request.RequiredPermission);
         await EnsurePermissionExistsAsync(permission, cancellationToken);
 
-        if (request.ParentId is { } parentId && !await _db.MenuItems.AnyAsync(m => m.Id == parentId, cancellationToken))
+        if (request.ParentId is { } parentId)
         {
-            throw new ValidationException("منوی والد انتخاب‌شده یافت نشد.");
+            var parent = await _db.MenuItems.AsNoTracking()
+                .SingleOrDefaultAsync(m => m.Id == parentId, cancellationToken);
+
+            if (parent is null)
+            {
+                throw new ValidationException("منوی والد انتخاب‌شده یافت نشد.");
+            }
+
+            if (parent.Area != request.Area)
+            {
+                throw new ValidationException("زیرمنو باید در همان ناحیهٔ والد (سایت یا مدیریت) قرار گیرد.");
+            }
         }
 
         var menu = new MenuItem
@@ -121,6 +134,7 @@ public sealed class MenuService : IMenuService
             SortOrder = request.SortOrder,
             ParentId = request.ParentId,
             RequiredPermission = permission,
+            Area = request.Area,
             IsActive = request.IsActive
         };
 
@@ -162,9 +176,17 @@ public sealed class MenuService : IMenuService
                 throw new ValidationException("یک منو نمی‌تواند والد خودش باشد.");
             }
 
-            if (!await _db.MenuItems.AnyAsync(m => m.Id == parentId, cancellationToken))
+            var parent = await _db.MenuItems.AsNoTracking()
+                .SingleOrDefaultAsync(m => m.Id == parentId, cancellationToken);
+
+            if (parent is null)
             {
                 throw new ValidationException("منوی والد انتخاب‌شده یافت نشد.");
+            }
+
+            if (parent.Area != request.Area)
+            {
+                throw new ValidationException("جابه‌جایی منو بین دو ناحیه (سایت/مدیریت) از طریق تغییر والد مجاز نیست.");
             }
 
             if (await WouldCreateCycleAsync(menuId, parentId, cancellationToken))
@@ -179,6 +201,7 @@ public sealed class MenuService : IMenuService
         menu.SortOrder = request.SortOrder;
         menu.ParentId = request.ParentId;
         menu.RequiredPermission = permission;
+        menu.Area = request.Area;
         menu.IsActive = request.IsActive;
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -298,6 +321,7 @@ public sealed class MenuService : IMenuService
         menu.SortOrder,
         menu.ParentId,
         menu.RequiredPermission,
+        menu.Area,
         menu.IsActive,
         menu.RoleMenuItems.Select(rm => rm.RoleId).OrderBy(id => id).ToList(),
         []);

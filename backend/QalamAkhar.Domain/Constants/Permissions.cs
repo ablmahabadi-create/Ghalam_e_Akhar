@@ -6,6 +6,7 @@ namespace QalamAkhar.Domain.Constants;
 /// </summary>
 public static class Permissions
 {
+    public const string SiteAccess = "Site.Access";
     public const string DesksView = "Desks.View";
     public const string LibraryView = "Library.View";
     public const string ReviewView = "Review.View";

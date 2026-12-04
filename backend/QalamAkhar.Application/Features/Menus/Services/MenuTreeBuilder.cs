@@ -1,10 +1,12 @@
 using QalamAkhar.Application.Features.Menus.DTOs;
 using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Menus.Services;
 
 /// <summary>
 /// ساخت درخت منو از فهرست آیتم‌های منو و استخراج منوهای مجاز یک کاربر.
+/// منوهای ناحیهٔ سایت و پنل مدیریت همیشه جداگانه ساخته می‌شوند و هرگز ترکیب نمی‌گردند.
 /// </summary>
 public static class MenuTreeBuilder
 {
@@ -42,6 +44,7 @@ public static class MenuTreeBuilder
                     menu.Path,
                     menu.Icon,
                     menu.SortOrder,
+                    menu.Area,
                     BuildLevel(menu.Id, path)));
 
                 path.Remove(menu.Id);
@@ -54,17 +57,17 @@ public static class MenuTreeBuilder
     }
 
     /// <summary>
-    /// منوهای مجاز یک کاربر بر اساس نقش‌های بارگذاری‌شدهٔ او.
+    /// منوهای مجاز یک کاربر در ناحیهٔ مشخص (سایت یا پنل مدیریت) بر اساس نقش‌های بارگذاری‌شدهٔ او.
     /// </summary>
-    public static IReadOnlyList<MenuNodeDto> Resolve(User user) =>
+    public static IReadOnlyList<MenuNodeDto> Resolve(User user, MenuArea area) =>
         Resolve(user.UserRoles
             .Select(ur => ur.Role)
-            .Where(role => role is not null));
+            .Where(role => role is not null), area);
 
     /// <summary>
-    /// منوهای مجاز: منوهای فعالِ تخصیص‌یافته به نقش‌ها که مجوز لازم آن‌ها نیز در دسترس باشد.
+    /// منوهای مجاز ناحیهٔ داده‌شده: منوهای فعالِ تخصیص‌یافته به نقش‌ها که مجوز لازم آن‌ها نیز در دسترس باشد.
     /// </summary>
-    public static IReadOnlyList<MenuNodeDto> Resolve(IEnumerable<Role> roles)
+    public static IReadOnlyList<MenuNodeDto> Resolve(IEnumerable<Role> roles, MenuArea area)
     {
         var roleList = roles.ToList();
 
@@ -76,6 +79,7 @@ public static class MenuTreeBuilder
         var allowed = roleList
             .SelectMany(role => role.RoleMenuItems)
             .Select(rm => rm.MenuItem)
+            .Where(menu => menu.Area == area)
             .Where(menu => menu.IsActive)
             .Where(menu => string.IsNullOrWhiteSpace(menu.RequiredPermission) ||
                            permissions.Contains(menu.RequiredPermission))

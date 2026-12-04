@@ -8,6 +8,7 @@ using QalamAkhar.Application.Common.Security;
 using QalamAkhar.Application.Features.Auth.DTOs;
 using QalamAkhar.Application.Features.Menus.Services;
 using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Auth.Services;
 
@@ -207,5 +208,7 @@ public sealed class AuthService : IAuthService
         user.IsActive,
         GetRoles(user),
         GetPermissions(user),
-        MenuTreeBuilder.Resolve(user));
+        // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
+        MenuTreeBuilder.Resolve(user, MenuArea.Site),
+        MenuTreeBuilder.Resolve(user, MenuArea.Admin));
 }

@@ -1,9 +1,11 @@
 using QalamAkhar.Domain.Common;
+using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Domain.Entities;
 
 /// <summary>
 /// آیتم منوی ناوبری سامانه؛ ساختار درختی با ارجاع به والد.
+/// هر منو به یکی از دو ناحیهٔ جداگانهٔ «سایت» یا «پنل مدیریت» تعلق دارد و
 /// دسترسی به هر آیتم بر اساس مجوز اختیاری آن و تخصیص به نقش‌ها (RoleMenuItem) تعیین می‌شود.
 /// </summary>
 public class MenuItem : AuditableEntity
@@ -25,6 +27,9 @@ public class MenuItem : AuditableEntity
 
     /// <summary>کلید مجوز لازم برای مشاهده منو؛ null یعنی بدون نیاز به مجوز.</summary>
     public string? RequiredPermission { get; set; }
+
+    /// <summary>ناحیهٔ مالک منو؛ منوهای Site و Admin هرگز در یک منو ترکیب نمی‌شوند.</summary>
+    public MenuArea Area { get; set; } = MenuArea.Site;
 
     /// <summary>آیا منو فعال است (منوهای غیرفعال نمایش داده نمی‌شوند).</summary>
     public bool IsActive { get; set; } = true;
