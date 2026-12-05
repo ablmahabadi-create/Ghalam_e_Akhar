@@ -200,35 +200,39 @@ function BottomNav() {
       aria-label="ناوبری اصلی موبایل"
       className="q-safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-q-line bg-q-surface/95 backdrop-blur lg:hidden"
     >
-      <ul className="grid grid-cols-5">
-        {NAV_ITEMS.map((item) => {
-          const active = isActive(pathname, item.href, item.exact)
-          const Icon = item.icon
+      <div className="relative">
+        <div className="pointer-events-none absolute inset-y-0 start-0 z-10 w-5 bg-gradient-to-r from-q-surface/95 to-transparent" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-5 bg-gradient-to-l from-q-surface/95 to-transparent" aria-hidden="true" />
+        <ul className="flex min-w-0 items-stretch overflow-x-auto scroll-smooth snap-x snap-mandatory touch-pan-x px-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(pathname, item.href, item.exact)
+            const Icon = item.icon
 
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition',
-                  active ? 'text-q-brand-ink' : 'text-q-faint hover:text-q-ink',
-                )}
-              >
-                <span
+            return (
+              <li key={item.href} className="snap-start shrink-0 sm:shrink">
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex h-7 w-12 items-center justify-center rounded-full transition',
-                    active && 'bg-q-brand-soft',
+                    'flex h-16 min-w-[72px] flex-col items-center justify-center gap-1 px-2 text-[10.5px] font-semibold transition touch-manipulation',
+                    active ? 'text-q-brand-ink' : 'text-q-faint hover:text-q-ink',
                   )}
                 >
-                  <Icon className="size-[18px]" />
-                </span>
-                <span className="max-w-full truncate px-1">{item.shortLabel}</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+                  <span
+                    className={cn(
+                      'flex h-8 w-14 items-center justify-center rounded-full transition',
+                      active && 'bg-q-brand-soft',
+                    )}
+                  >
+                    <Icon className="size-[20px]" />
+                  </span>
+                  <span className="max-w-full truncate px-1">{item.shortLabel}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </nav>
   )
 }
@@ -276,7 +280,7 @@ export function DocsShell({ children }: { children: ReactNode }) {
             </div>
           )}
 
-          <div className="min-w-0 flex-1 pb-16 lg:pb-0">{children}</div>
+          <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0">{children}</div>
         </div>
 
         <BottomNav />

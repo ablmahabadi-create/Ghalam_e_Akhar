@@ -39,7 +39,7 @@ function ToolButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-[3px] text-[13px] font-semibold transition',
+        'inline-flex size-8 sm:size-7 items-center justify-center rounded-[3px] text-[13px] font-semibold transition touch-manipulation',
         active ? 'bg-q-brand-soft text-q-brand-ink' : 'text-[#5a6572] hover:bg-q-hover hover:text-q-ink',
         disabled && 'cursor-not-allowed opacity-40',
       )}
@@ -79,8 +79,10 @@ export function EditorToolbar({
   }
 
   return (
-    <div className="q-no-print relative flex h-11 shrink-0 items-center gap-1 border-t border-q-line bg-q-surface px-2 sm:px-3">
-      <div className="q-no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+    <div className="q-no-print relative flex h-12 shrink-0 items-center gap-1 border-t border-q-line bg-q-surface px-2 sm:px-3">
+      <div className="pointer-events-none absolute inset-y-0 start-0 z-10 w-6 bg-gradient-to-r from-q-surface to-transparent sm:hidden" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-8 bg-gradient-to-l from-q-surface to-transparent sm:hidden" aria-hidden="true" />
+      <div className="q-no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scroll-smooth snap-x snap-mandatory touch-pan-x px-1">
       <ToolButton label="درشت" active={editor?.isActive('bold')} disabled={!canEdit} onClick={() => editor?.chain().focus().toggleBold().run()}>
         <Bold className="size-[15px]" />
       </ToolButton>
