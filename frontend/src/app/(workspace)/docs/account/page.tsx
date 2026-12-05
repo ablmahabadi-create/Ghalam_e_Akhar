@@ -5,6 +5,7 @@ import { DocsHeader } from '@/components/docs/docs-header'
 import { qBtn } from '@/components/docs/ui'
 import { useAuth } from '@/hooks/use-auth'
 import { useTheme } from '@/providers/theme-provider'
+import { DesignSettingsPanel } from '@/components/settings/design-settings-panel'
 import { faNumber } from '@/lib/documents/format'
 
 export default function AccountPage() {
@@ -106,6 +107,16 @@ export default function AccountPage() {
           <p className="mt-2 text-[11px] text-q-faint">
             حالت فعال در این نشست: {resolvedTheme === 'dark' ? 'تاریک' : 'روشن'}
           </p>
+        </section>
+
+        <section className="rounded-xl border border-q-line bg-q-surface p-4 sm:p-6">
+          <h3 className="text-[14px] font-bold text-q-ink">تنظیمات طراحی رابط کاربری</h3>
+          <p className="mt-1 text-[11.5px] leading-5 text-q-soft">
+            فونت، اندازهٔ متن، فاصلهٔ خط‌ها، گردی گوشه‌ها، عمق سایه و فاصلهٔ حروف را تغییر دهید. تغییرات بلافاصله اعمال و ذخیره می‌شوند.
+          </p>
+          <div className="mt-3">
+            <DesignSettingsPanel />
+          </div>
         </section>
 
         <section className="rounded-xl border border-q-line bg-q-surface p-4 sm:p-6">

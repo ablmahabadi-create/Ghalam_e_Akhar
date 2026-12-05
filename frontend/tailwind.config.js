@@ -63,8 +63,9 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)',
       },
       fontFamily: {
-        sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
-        display: ['Vazirmatn', 'sans-serif'],
+        sans: ['var(--uipm-font-body)', 'Vazirmatn', 'system-ui', 'sans-serif'],
+        display: ['var(--uipm-font-heading)', 'Vazirmatn', 'sans-serif'],
+        heading: ['var(--uipm-font-heading)', 'Vazirmatn', 'sans-serif'],
       },
       boxShadow: {
         'q-sm': 'var(--q-shadow-sm)',

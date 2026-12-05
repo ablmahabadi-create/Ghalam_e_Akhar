@@ -2,6 +2,7 @@
 import type { Metadata } from 'next'
 import { AuthProvider } from '@/providers/auth-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
+import { DesignSettingsProvider } from '@/providers/design-settings-provider'
 
 export const metadata: Metadata = {
   title: 'قلم آخر | Qalam Akhar',
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <DesignSettingsProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </DesignSettingsProvider>
         </ThemeProvider>
       </body>
     </html>
