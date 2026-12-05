@@ -251,7 +251,7 @@ export function UserManagement() {
                 pageUsers.map((user) => (
                   <tr
                     key={user.id}
-                    onClick={() => router.push(`${ROUTES.users}/${user.id}`)}
+                    onClick={() => router.push(`${ROUTES.adminUsers}/${user.id}`)}
                     className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/40"
                   >
                     <td className="px-5 py-3">
@@ -300,12 +300,12 @@ export function UserManagement() {
                           }
                         >
                           <DropdownItem
-                            onSelect={() => router.push(`${ROUTES.users}/${user.id}`)}
+                            onSelect={() => router.push(`${ROUTES.adminUsers}/${user.id}`)}
                           >
                             مشاهدهٔ پروفایل
                           </DropdownItem>
                           <DropdownItem
-                            onSelect={() => router.push(`${ROUTES.users}/${user.id}`)}
+                            onSelect={() => router.push(`${ROUTES.adminUsers}/${user.id}`)}
                           >
                             تخصیص نقش
                           </DropdownItem>

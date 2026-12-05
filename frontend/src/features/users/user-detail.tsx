@@ -103,7 +103,7 @@ export function UserDetail() {
               خانه
             </Link>
             <ChevronLeft className="size-3" />
-            <Link href={ROUTES.users} className="transition-colors hover:text-primary">
+            <Link href={ROUTES.adminUsers} className="transition-colors hover:text-primary">
               مدیریت کاربران
             </Link>
             <ChevronLeft className="size-3" />
@@ -195,7 +195,7 @@ export function UserDetail() {
           <div className="rounded-xl border border-border bg-card p-10 text-center">
             <p className="text-sm text-muted-foreground">کاربری با این شناسه یافت نشد.</p>
             <Link
-              href={ROUTES.users}
+              href={ROUTES.adminUsers}
               className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
             >
               بازگشت به فهرست کاربران
