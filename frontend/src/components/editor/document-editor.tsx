@@ -70,7 +70,14 @@ function estimateReadingMinutes(words: number): number {
 export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
   const router = useRouter()
   const documentId = initial.id
-  const { creating, uploading, createDocumentAndOpen, uploadAndOpen } = useDocumentCreation()
+  const {
+    creating,
+    uploading,
+    error: creationError,
+    clearError: clearCreationError,
+    createDocumentAndOpen,
+    uploadAndOpen,
+  } = useDocumentCreation()
 
   const [title, setTitle] = useState(initial.title)
   const [score, setScore] = useState(initial.overallScore)
@@ -491,9 +498,15 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
           previewOpen={printOpen}
         />
 
-        {error && (
+        {(creationError || error) && (
           <div className="q-no-print border-b border-q-line px-3 py-2">
-            <ErrorBanner message={error} onClose={() => setError(null)} />
+            <ErrorBanner
+              message={creationError || error || ''}
+              onClose={() => {
+                clearCreationError()
+                setError(null)
+              }}
+            />
           </div>
         )}
 
@@ -541,6 +554,8 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
         documentId={documentId}
         title={title}
         onCreate={() => void createDocumentAndOpen()}
+        creating={creating}
+        uploading={uploading}
         onUpload={(file) => void uploadAndOpen(file)}
         onDownload={() => void handleDownload()}
         onPrint={() => window.print()}

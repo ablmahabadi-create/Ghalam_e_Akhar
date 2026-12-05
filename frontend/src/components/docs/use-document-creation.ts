@@ -57,7 +57,9 @@ export function useDocumentCreation() {
     [router, uploading],
   )
 
-  return { creating, uploading, error, createDocumentAndOpen, uploadAndOpen }
+  const clearError = useCallback(() => setError(null), [])
+
+  return { creating, uploading, error, clearError, createDocumentAndOpen, uploadAndOpen }
 }
 
 /** بازکردن پنجرهٔ انتخاب فایل با پسوندهای مجاز. */
@@ -65,9 +67,16 @@ export function pickFile(accept: string, onPick: (file: File) => void): void {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = accept
+  input.style.position = 'fixed'
+  input.style.left = '-9999px'
+  document.body.appendChild(input)
+
+  const cleanup = () => input.remove()
   input.onchange = () => {
     const file = input.files?.[0]
+    cleanup()
     if (file) onPick(file)
   }
+  input.oncancel = cleanup
   input.click()
 }

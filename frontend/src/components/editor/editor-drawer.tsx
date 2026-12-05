@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
-import { useDocumentCreation, pickFile } from '@/components/docs/use-document-creation'
+import { pickFile } from '@/components/docs/use-document-creation'
 
 function Row({
   icon,
@@ -99,6 +99,8 @@ export function EditorDrawer({
   documentId,
   title,
   onCreate,
+  creating,
+  uploading,
   onUpload,
   onDownload,
   onPrint,
@@ -118,6 +120,8 @@ export function EditorDrawer({
   documentId: string
   title: string
   onCreate: () => void
+  creating: boolean
+  uploading: boolean
   onUpload: (file: File) => void
   onDownload: () => void
   onPrint: () => void
@@ -133,7 +137,6 @@ export function EditorDrawer({
   onPaste: () => void
 }) {
   const { user, logout } = useAuth()
-  const { creating, uploading } = useDocumentCreation()
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   if (!open) return null
