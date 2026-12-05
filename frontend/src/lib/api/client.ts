@@ -1,6 +1,7 @@
 import axios, {
   AxiosError,
   AxiosInstance,
+  AxiosRequestConfig,
   InternalAxiosRequestConfig,
 } from 'axios'
 import type { ApiResponse } from '@/types/api'
@@ -110,78 +111,94 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
+/** گزینه‌های عمومی درخواست. */
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+  timeout?: number
+  headers?: Record<string, string>
+  responseType?: 'json' | 'blob'
+  fallbackMessage?: string
+  /** آیا بررسی null بودن data ضروری است (پیش‌فرض: true برای GET، false برای POST/PUT/DELETE). */
+  requireData?: boolean
+}
+
+/**
+ * پوشش عمومی درخواست: فراخوانی axios، بررسی موفقیت پاسخ، تبدیل خطا به پیام فارسی.
+ * همهٔ توابع کمکی (apiGet, apiPost, ...) از این تابع استفاده می‌کنند.
+ */
+async function apiRequest<T>(url: string, options: RequestOptions = {}): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    timeout,
+    headers,
+    responseType = 'json',
+    fallbackMessage = 'خطا در دریافت اطلاعات',
+    requireData,
+  } = options
+
+  const checkData = requireData ?? (method === 'GET')
+
+  try {
+    const config: AxiosRequestConfig = {
+      method,
+      url,
+      data: body,
+      responseType,
+      ...(timeout ? { timeout } : {}),
+      ...(headers ? { headers } : {}),
+    }
+
+    const response = await axiosInstance.request<ApiResponse<T> | Blob>(config)
+
+    if (responseType === 'blob') {
+      return response.data as T
+    }
+
+    const payload = response.data as ApiResponse<T>
+    if (!payload.success) {
+      throw new Error(payload.message ?? fallbackMessage)
+    }
+    if (checkData && payload.data == null) {
+      throw new Error(payload.message ?? fallbackMessage)
+    }
+    return payload.data as T
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, fallbackMessage))
+  }
+}
+
 /** درخواست GET؛ داده موفق را بازمی‌گرداند و در شکست خطای فارسی پرتاب می‌کند. */
 export async function apiGet<T>(url: string): Promise<T> {
-  try {
-    const response = await axiosInstance.get<ApiResponse<T>>(url)
-    const body = response.data
-    if (!body.success || body.data == null) {
-      throw new Error(body.message ?? 'خطا در دریافت اطلاعات')
-    }
-    return body.data
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, 'خطا در دریافت اطلاعات'))
-  }
+  return apiRequest<T>(url, { method: 'GET', fallbackMessage: 'خطا در دریافت اطلاعات' })
 }
 
 /** درخواست POST. */
 export async function apiPost<T = unknown>(url: string, body?: unknown): Promise<T> {
-  try {
-    const response = await axiosInstance.post<ApiResponse<T>>(url, body ?? {})
-    const payload = response.data
-    if (!payload.success) {
-      throw new Error(payload.message ?? 'عملیات ناموفق بود')
-    }
-    return payload.data as T
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, 'عملیات ناموفق بود'))
-  }
+  return apiRequest<T>(url, { method: 'POST', body, fallbackMessage: 'عملیات ناموفق بود', requireData: false })
 }
 
 /** درخواست PUT. */
 export async function apiPut<T = unknown>(url: string, body?: unknown): Promise<T> {
-  try {
-    const response = await axiosInstance.put<ApiResponse<T>>(url, body ?? {})
-    const payload = response.data
-    if (!payload.success) {
-      throw new Error(payload.message ?? 'عملیات ناموفق بود')
-    }
-    return payload.data as T
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, 'عملیات ناموفق بود'))
-  }
+  return apiRequest<T>(url, { method: 'PUT', body, fallbackMessage: 'عملیات ناموفق بود', requireData: false })
 }
 
 /** درخواست DELETE. */
 export async function apiDelete<T = unknown>(url: string): Promise<T> {
-  try {
-    const response = await axiosInstance.delete<ApiResponse<T>>(url)
-    const payload = response.data
-    if (!payload.success) {
-      throw new Error(payload.message ?? 'عملیات ناموفق بود')
-    }
-    return payload.data as T
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, 'عملیات ناموفق بود'))
-  }
+  return apiRequest<T>(url, { method: 'DELETE', fallbackMessage: 'عملیات ناموفق بود', requireData: false })
 }
 
 /** بارگذاری فایل به‌صورت multipart/form-data. */
 export async function apiUpload<T>(url: string, formData: FormData): Promise<T> {
-  try {
-    // Content-Type را مرورگر همراه با boundary تنظیم می‌کند.
-    const response = await axiosInstance.post<ApiResponse<T>>(url, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 60000,
-    })
-    const payload = response.data
-    if (!payload.success) {
-      throw new Error(payload.message ?? 'بارگذاری ناموفق بود')
-    }
-    return payload.data as T
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, 'بارگذاری ناموفق بود'))
-  }
+  return apiRequest<T>(url, {
+    method: 'POST',
+    body: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+    fallbackMessage: 'بارگذاری ناموفق بود',
+    requireData: false,
+  })
 }
 
 /** دریافت فایل دودویی همراه نام پیشنهادی سرور. */

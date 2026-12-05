@@ -380,26 +380,8 @@ public sealed class AdminService : IAdminService
         return roles;
     }
 
-    private static UserDto MapUser(User user) => new(
-        user.Id,
-        user.Username,
-        user.Email,
-        user.FullName,
-        user.IsActive,
-        user.UserRoles
-            .Select(ur => ur.Role.Name)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(n => n, StringComparer.Ordinal)
-            .ToList(),
-        user.UserRoles
-            .SelectMany(ur => ur.Role.RolePermissions)
-            .Select(rp => rp.Permission.Key)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(k => k, StringComparer.Ordinal)
-            .ToList(),
-        // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
-        MenuTreeBuilder.Resolve(user, MenuArea.Site),
-        MenuTreeBuilder.Resolve(user, MenuArea.Admin));
+    private static UserDto MapUser(User user) =>
+        MapUserFromRoles(user, user.UserRoles.Select(ur => ur.Role).ToList());
 
     private static UserDto MapUserFromRoles(User user, IReadOnlyList<Role> roles) => new(
         user.Id,
@@ -418,6 +400,7 @@ public sealed class AdminService : IAdminService
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
             .ToList(),
+        // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
         MenuTreeBuilder.Resolve(roles, MenuArea.Site),
         MenuTreeBuilder.Resolve(roles, MenuArea.Admin));
 }

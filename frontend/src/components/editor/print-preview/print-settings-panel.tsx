@@ -32,6 +32,8 @@ import type {
   PageNumberFormat,
   PagePreset,
   PageSetup,
+  PageNumbering,
+  PaperStyle,
   PaperTone,
   PrintSettings,
   RunningHeader,
@@ -336,6 +338,10 @@ export function PrintSettingsPanel({
     onChange({ ...settings, headings: { ...settings.headings, ...values } })
   const patchHeader = (values: Partial<RunningHeader>) =>
     onChange({ ...settings, header: { ...settings.header, ...values } })
+  const patchNumbering = (values: Partial<PageNumbering>) =>
+    onChange({ ...settings, numbering: { ...settings.numbering, ...values } })
+  const patchPaper = (values: Partial<PaperStyle>) =>
+    onChange({ ...settings, paper: { ...settings.paper, ...values } })
 
   const unit = settings.page.unit
   const displayWidth = fromMm(settings.page.widthMm, unit)
@@ -757,9 +763,7 @@ export function PrintSettingsPanel({
           <Toggle
             label="شمارهٔ صفحه"
             checked={settings.numbering.enabled}
-            onChange={(enabled) =>
-              onChange({ ...settings, numbering: { ...settings.numbering, enabled } })
-            }
+            onChange={(enabled) => patchNumbering({ enabled })}
           />
           {settings.numbering.enabled && (
             <>
@@ -768,9 +772,7 @@ export function PrintSettingsPanel({
                   <Select<PageNumberFormat>
                     value={settings.numbering.format}
                     ariaLabel="قالب شمارهٔ صفحه"
-                    onChange={(format) =>
-                      onChange({ ...settings, numbering: { ...settings.numbering, format } })
-                    }
+                    onChange={(format) => patchNumbering({ format })}
                     options={[
                       { value: 'plain', label: '۱' },
                       { value: 'page', label: 'صفحهٔ ۱' },
@@ -786,17 +788,13 @@ export function PrintSettingsPanel({
                   max={20}
                   step={0.5}
                   value={settings.numbering.fontSizePt}
-                  onChange={(fontSizePt) =>
-                    onChange({ ...settings, numbering: { ...settings.numbering, fontSizePt } })
-                  }
+                  onChange={(fontSizePt) => patchNumbering({ fontSizePt })}
                 />
               </div>
               <Field label="موقعیت">
                 <Segmented<EdgeAlign>
                   value={settings.numbering.position}
-                  onChange={(position) =>
-                    onChange({ ...settings, numbering: { ...settings.numbering, position } })
-                  }
+                  onChange={(position) => patchNumbering({ position })}
                   options={[
                     { value: 'outer', label: 'بیرون' },
                     { value: 'center', label: 'وسط' },
@@ -820,7 +818,7 @@ export function PrintSettingsPanel({
               <button
                 key={tone.value}
                 type="button"
-                onClick={() => onChange({ ...settings, paper: { ...settings.paper, tone: tone.value } })}
+                onClick={() => patchPaper({ tone: tone.value })}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-[6px] border p-1.5 text-[10px] transition',
                   settings.paper.tone === tone.value
@@ -839,7 +837,7 @@ export function PrintSettingsPanel({
           <Toggle
             label="بافت کاغذ (Texture)"
             checked={settings.paper.texture}
-            onChange={(texture) => onChange({ ...settings, paper: { ...settings.paper, texture } })}
+            onChange={(texture) => patchPaper({ texture })}
           />
         </Section>
       </div>
