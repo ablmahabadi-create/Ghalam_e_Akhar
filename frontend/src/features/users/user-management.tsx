@@ -11,6 +11,7 @@ import {
   Plus,
   Power,
   Search,
+  Users,
   X,
 } from 'lucide-react'
 import { apiGet, apiPost, apiPut } from '@/lib/api/client'
@@ -136,18 +137,33 @@ export function UserManagement() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2.5 pb-5">
-        <div className="flex flex-col gap-px">
-          <h1 className="text-lg font-semibold text-foreground">کاربران</h1>
-          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Link href="/" className="transition-colors hover:text-primary">
-              خانه
-            </Link>
-            <ChevronLeft className="size-3" />
-            <span>مدیریت کاربران</span>
-          </nav>
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div className="absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,currentColor_1px,transparent_0)] [background-size:20px_20px]" />
+        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users className="size-5" />
+            </span>
+            <div className="space-y-0.5">
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                مدیریت کاربران
+              </h1>
+              <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Link href="/admin" className="transition-colors hover:text-primary">
+                  داشبورد
+                </Link>
+                <ChevronLeft className="size-3" />
+                <span>کاربران</span>
+              </nav>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded-full border border-border bg-muted/50 px-3 py-1">
+              {filtered.length} کاربر
+            </span>
+          </div>
         </div>
-      </div>
+      </header>
 
       {error && (
         <Alert variant="error" className="mb-5 flex items-center justify-between">
