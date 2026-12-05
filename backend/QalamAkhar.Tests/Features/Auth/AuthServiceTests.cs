@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Common.Options;
 using QalamAkhar.Application.Features.Auth.Services;
