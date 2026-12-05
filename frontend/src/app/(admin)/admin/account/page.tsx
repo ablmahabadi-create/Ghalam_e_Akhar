@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { getInitials } from '@/features/users/types'
 import { DesignSettingsPanel } from '@/components/settings/design-settings-panel'
+import { AdminPrintDefaultsPanel } from '@/components/admin/print-defaults-panel'
 
 /** پروفایل کاربر جاری در پنل مدیریت (جدا از حساب پنل سایت در /docs/account). */
 export default function AdminAccountPage() {
@@ -133,6 +134,17 @@ export default function AdminAccountPage() {
           </CardHeader>
           <CardContent>
             <DesignSettingsPanel />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-5">
+        <Card>
+          <CardHeader>
+            <h2 className="text-base font-semibold">تنظیمات پیش‌فرض چاپ کتاب</h2>
+          </CardHeader>
+          <CardContent>
+            <AdminPrintDefaultsPanel />
           </CardContent>
         </Card>
       </div>

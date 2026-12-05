@@ -199,9 +199,12 @@ export function mergeSettings(raw: unknown): PrintSettings {
 export function loadPrintSettings(): PrintSettings {
   if (typeof window === 'undefined') return DEFAULT_PRINT_SETTINGS
   try {
+    // ابتدا تنظیمات شخصی کاربر، سپس پیش‌فرض‌های مدیر، سپس پیش‌فرض‌های کد.
     const raw = window.localStorage.getItem(PRINT_SETTINGS_KEY)
-    if (!raw) return DEFAULT_PRINT_SETTINGS
-    return mergeSettings(JSON.parse(raw))
+    if (raw) return mergeSettings(JSON.parse(raw))
+    const adminRaw = window.localStorage.getItem('qalam-admin-print-defaults')
+    if (adminRaw) return mergeSettings(JSON.parse(adminRaw))
+    return DEFAULT_PRINT_SETTINGS
   } catch {
     return DEFAULT_PRINT_SETTINGS
   }
