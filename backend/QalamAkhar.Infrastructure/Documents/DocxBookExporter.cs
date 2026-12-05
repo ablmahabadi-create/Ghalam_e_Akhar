@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -8,10 +9,13 @@ namespace QalamAkhar.Infrastructure.Documents;
 
 /// <summary>
 /// سازندهٔ خروجی docx ویراسته با حفظ ۱۰۰٪ ساختار سند اصلی:
-/// فایل اصلی به‌صورت کپی باز می‌شود و «فقط» متنِ پاراگراف‌های ویراسته، داخل
-/// Run/Text همان پاراگراف جایگزین می‌گردد. هیچ پاراگراف یا جدولی بازسازی نمی‌شود؛
-/// تصاویر، جدول‌ها، سرصفحه/پاصفحه، پانویس‌ها، سبک‌ها، RTL، فهرست‌ها و شکست صفحه
-/// پاراگراف‌های دست‌نخورده عیناً باقی می‌مانند.
+/// فایل اصلی به‌صورت کپی باز می‌شود و ویرایش هر پاراگراف «در سطح Run» اعمال می‌گردد.
+/// برای هر پاراگراف، متن فعلی از دنبالهٔ <c>w:t</c>ها ساخته می‌شود، تفاوت متن ویراسته
+/// با آن محاسبه می‌گردد و فقط بازهٔ تغییر یافته جایگزین می‌شود؛ بنابراین <c>w:rPr</c>
+/// (بولد، ایتالیک، زیرخط، رنگ، فونت، اندازه و RTL) هر Run دیگری دست‌نخورده می‌ماند.
+/// تصاویر و اشیای گرافیکی (<c>w:drawing</c>/<c>w:pict</c>)، نشانگرهای پاورقی
+/// (<c>w:footnoteReference</c>) و همهٔ المان‌های غیرمتنی هرگز حذف یا بازسازی نمی‌شوند،
+/// و جدول‌ها به‌عنوان بخشی از ساختار سند عیناً باقی می‌مانند.
 /// </summary>
 public sealed class DocxBookExporter : IBookExporter
 {
@@ -26,9 +30,9 @@ public sealed class DocxBookExporter : IBookExporter
 
         using (var package = WordprocessingDocument.Open(buffer, true))
         {
-            var mainPart = package.MainDocumentPart;
-            var document = mainPart?.Document;
+            var document = package.MainDocumentPart?.Document;
             var body = document?.Body;
+
             if (body is not null && document is not null)
             {
                 ApplyEdits(body, edits);
@@ -70,16 +74,7 @@ public sealed class DocxBookExporter : IBookExporter
                     continue;
                 }
 
-                var paragraph = paragraphs[paragraphIndex];
-                var newText = lines[k];
-                var currentText = paragraph.InnerText ?? string.Empty;
-
-                if (string.Equals(newText, currentText, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                ReplaceParagraphText(paragraph, newText);
+                ApplyParagraphText(paragraphs[paragraphIndex], lines[k]);
             }
         }
     }
@@ -98,77 +93,115 @@ public sealed class DocxBookExporter : IBookExporter
     }
 
     /// <summary>
-    /// جایگزینی متن پاراگراف بدون تغییر ساختار: متن کامل به نخستین Run دارای Text می‌رود
-    /// (شکست‌های خط داخل متن به Break تبدیل می‌شوند) و فقط محتوای Text بقیهٔ Runها خالی می‌شود؛
-    /// Runهای بدون متن (تصویر و مانند آن) دست‌نخورده می‌مانند.
+    /// اعمال متن ویراسته روی یک پاراگراف با کمترین تغییر ممکن:
+    /// پیشوند/پسوند مشترک دست‌نخورده می‌ماند و فقط بازهٔ میانی در همان Runهایی که
+    /// آن بازه را پوشش می‌دهند جایگزین می‌شود، بنابراین قالب درون‌خطی حفظ می‌گردد.
     /// </summary>
-    private static void ReplaceParagraphText(Paragraph paragraph, string newText)
+    private static void ApplyParagraphText(Paragraph paragraph, string newText)
     {
-        var textRuns = paragraph.Descendants<Run>()
-            .Where(run => run.Elements<Text>().Any())
-            .ToList();
+        // متن هر پاراگراف چانک بدون شکست خط است؛ برای امنیت، شکست خط احتمالی به فاصله تبدیل می‌شود.
+        var replacementText = newText
+            .Replace("\r\n", " ", StringComparison.Ordinal)
+            .Replace('\r', ' ')
+            .Replace('\n', ' ');
 
-        if (textRuns.Count == 0)
+        var segments = paragraph.Descendants<Text>().ToList();
+        var originalText = Concatenate(segments);
+
+        if (string.Equals(originalText, replacementText, StringComparison.Ordinal))
         {
-            // پاراگراف بدون Run متنی: یک Run ساده به انتها اضافه می‌شود (ساختار پاراگراف حفظ می‌شود).
-            paragraph.Append(BuildRuns(newText));
             return;
         }
 
-        var first = textRuns[0];
-        SetRunText(first, newText);
-
-        foreach (var run in textRuns.Skip(1))
+        if (segments.Count == 0)
         {
-            ClearRunText(run);
+            // پاراگراف بدون Run متنی (مثلاً فقط تصویر): یک Run ساده به انتها افزوده می‌شود.
+            paragraph.Append(new Run(new Text(replacementText) { Space = SpaceProcessingModeValues.Preserve }));
+            return;
         }
-    }
 
-    /// <summary>نوشتن متن جدید در Run: شکست‌های خط به Break تبدیل و فاصله‌ها Preserve می‌شوند.</summary>
-    private static void SetRunText(Run run, string text)
-    {
-        foreach (var child in run.ChildElements.ToList())
+        var prefix = 0;
+        while (prefix < originalText.Length &&
+               prefix < replacementText.Length &&
+               originalText[prefix] == replacementText[prefix])
         {
-            if (child is Text or Break or TabChar or CarriageReturn)
+            prefix++;
+        }
+
+        var suffix = 0;
+        while (suffix < originalText.Length - prefix &&
+               suffix < replacementText.Length - prefix &&
+               originalText[originalText.Length - 1 - suffix] == replacementText[replacementText.Length - 1 - suffix])
+        {
+            suffix++;
+        }
+
+        var endExclusive = originalText.Length - suffix;
+        var replacement = replacementText.Substring(prefix, replacementText.Length - prefix - suffix);
+
+        // Run لنگر: Runی که بازهٔ تغییر از آن آغاز می‌شود؛ متن جایگزین قالب همان Run را می‌گیرد.
+        var anchorIndex = segments.Count - 1;
+        var runningOffset = 0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var length = segments[i].Text.Length;
+            if (prefix >= runningOffset && prefix <= runningOffset + length)
             {
-                run.RemoveChild(child);
-            }
-        }
-
-        foreach (var element in BuildRuns(text))
-        {
-            run.Append(element);
-        }
-    }
-
-    /// <summary>خالی‌کردن فقط محتوای متنی Run (خود Run و قالب آن باقی می‌ماند).</summary>
-    private static void ClearRunText(Run run)
-    {
-        foreach (var child in run.ChildElements.ToList())
-        {
-            if (child is Text or Break or TabChar or CarriageReturn)
-            {
-                run.RemoveChild(child);
-            }
-        }
-    }
-
-    private static IEnumerable<OpenXmlElement> BuildRuns(string text)
-    {
-        var parts = text.Replace("\r\n", "\n").Split('\n');
-        for (var i = 0; i < parts.Length; i++)
-        {
-            if (i > 0)
-            {
-                yield return new Break();
+                anchorIndex = i;
+                break;
             }
 
-            if (parts[i].Length == 0)
+            runningOffset += length;
+        }
+
+        runningOffset = 0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            var original = segment.Text;
+            var segmentStart = runningOffset;
+            var segmentEnd = runningOffset + original.Length;
+            runningOffset = segmentEnd;
+
+            if (i == anchorIndex)
+            {
+                var localStart = Math.Clamp(prefix - segmentStart, 0, original.Length);
+                var localEnd = Math.Clamp(endExclusive - segmentStart, localStart, original.Length);
+
+                segment.Text = string.Concat(
+                    original.AsSpan(0, localStart),
+                    replacement,
+                    original.AsSpan(localEnd));
+
+                segment.Space = SpaceProcessingModeValues.Preserve;
+                continue;
+            }
+
+            // Runهای دیگر فقط در همان بازهٔ حذف‌شده تغییر می‌کنند؛ قالبشان دست‌نخورده است.
+            if (segmentEnd <= prefix || segmentStart >= endExclusive)
             {
                 continue;
             }
 
-            yield return new Text(parts[i]) { Space = SpaceProcessingModeValues.Preserve };
+            var cutStart = Math.Clamp(prefix - segmentStart, 0, original.Length);
+            var cutEnd = Math.Clamp(endExclusive - segmentStart, cutStart, original.Length);
+
+            segment.Text = string.Concat(
+                original.AsSpan(0, cutStart),
+                original.AsSpan(cutEnd));
+
+            segment.Space = SpaceProcessingModeValues.Preserve;
         }
+    }
+
+    private static string Concatenate(IEnumerable<Text> segments)
+    {
+        var builder = new StringBuilder();
+        foreach (var segment in segments)
+        {
+            builder.Append(segment.Text);
+        }
+
+        return builder.ToString();
     }
 }

@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddSingleton<IDocxProcessor, DocxDocumentProcessor>();
 
         // خط پردازش کتاب: صف، چانک‌بند، خروجی، ذخیره‌سازی، پروف‌ریدرها و کارگر پس‌زمینه.
+        services.Configure<ChunkingOptions>(configuration.GetSection(ChunkingOptions.SectionName));
+        services.AddSingleton<IPersianTextNormalizer, PersianTextNormalizer>();
         services.AddSingleton<BookProcessingChannel>();
         services.AddSingleton<IBookChunker, DocxBookChunker>();
         services.AddSingleton<IBookExporter, DocxBookExporter>();

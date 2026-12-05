@@ -1,7 +1,9 @@
+using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.Processing;
 using QalamAkhar.Infrastructure.Documents;
@@ -9,11 +11,15 @@ using QalamAkhar.Infrastructure.Documents;
 namespace QalamAkhar.Tests.Features.Books;
 
 /// <summary>
-/// آزمون‌های چانک‌بند docx: مرز فصل با Heading 1/2 و شکست فصل بلند در مرز پاراگراف.
+/// آزمون‌های چانک‌بند docx: مرز فصل با Heading 1/2، بازهٔ واژهٔ پیکربندی‌شده،
+/// شکست فقط در مرز پاراگراف، یکپارچگی جدول و جلوگیری از تیتر تنها.
 /// </summary>
 [TestClass]
 public sealed class DocxBookChunkerTests
 {
+    private static DocxBookChunker CreateChunker(ChunkingOptions? options = null) =>
+        new(Options.Create(options ?? new ChunkingOptions()), new PersianTextNormalizer());
+
     private static byte[] BuildDocx(Action<Body> build)
     {
         using var stream = new MemoryStream();
@@ -29,7 +35,7 @@ public sealed class DocxBookChunkerTests
         return stream.ToArray();
     }
 
-    private static void AppendParagraph(Body body, string text, string? style = null, bool bold = false)
+    private static Paragraph Paragraph(string text, string? style = null, bool bold = false)
     {
         var paragraph = new Paragraph();
         if (style is not null)
@@ -45,9 +51,13 @@ public sealed class DocxBookChunkerTests
 
         run.Append(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
         paragraph.Append(run);
-        body.Append(paragraph);
+        return paragraph;
     }
 
+    private static void AppendParagraph(Body body, string text, string? style = null, bool bold = false) =>
+        body.Append(Paragraph(text, style, bold));
+
+    /// <summary>پاراگراف‌های هم‌اندازه برای ساختن فصل بلند.</summary>
     private static IReadOnlyList<string> RepeatParagraphs(Body body, string prefix, int count, int wordsPerParagraph)
     {
         var result = new List<string>(count);
@@ -61,13 +71,16 @@ public sealed class DocxBookChunkerTests
         return result;
     }
 
+    private static List<int> Mapping(BookChunkDraft chunk) =>
+        JsonSerializer.Deserialize<List<int>>(chunk.ElementMappingJson)!;
+
     [TestMethod]
     public void Chunk_WithHeadings_ShouldSplitAtHeading1And2()
     {
-        var chunker = new DocxBookChunker();
+        var chunker = CreateChunker();
         using var stream = new MemoryStream(BuildDocx(body =>
         {
-            AppendParagraph(body, "مقدمهٔ کتاب به فارسی.", null);
+            AppendParagraph(body, "مقدمهٔ کتاب به فارسی.");
             AppendParagraph(body, "فصل اول: آشنایی", "Heading1");
             AppendParagraph(body, "پاراگراف اول فصل اول.");
             AppendParagraph(body, "پاراگراف دوم فصل اول.");
@@ -97,7 +110,7 @@ public sealed class DocxBookChunkerTests
     [TestMethod]
     public void Chunk_WithLongChapter_ShouldSplitAtParagraphBoundaryOnly()
     {
-        var chunker = new DocxBookChunker();
+        var chunker = CreateChunker();
         var sentences = new List<string>();
         using var stream = new MemoryStream(BuildDocx(body =>
         {
@@ -107,33 +120,131 @@ public sealed class DocxBookChunkerTests
 
         var result = chunker.Chunk(stream);
 
-        // هر پاراگراف ۶۲ واژه دارد؛ ۴۰ پاراگراف ≈ ۲۴۸۰ واژه و سقف چانک ۱۸۰۰ است.
         Assert.IsTrue(result.Chunks.Count >= 2, "فصل بلند باید به چند چانک بشکند.");
         Assert.AreEqual("فصل بلند", result.Chunks[0].ChapterTitle);
-        Assert.IsTrue(result.Chunks[1].ChapterTitle.StartsWith("فصل بلند (ادامه)"));
+        Assert.IsTrue(result.Chunks[1].ChapterTitle.StartsWith("فصل بلند (ادامه)", StringComparison.Ordinal));
 
+        var options = new ChunkingOptions();
         foreach (var chunk in result.Chunks)
         {
-            Assert.IsTrue(chunk.WordCount <= DocxBookChunker.MaxChunkWords + 70,
-                "چانک نباید به‌طور معنادار از سقف بزرگ‌تر شود.");
+            // سقف سخت ۱۲۰۰ واژه رعایت شده است.
+            Assert.IsTrue(chunk.WordCount <= options.MaxWords,
+                $"چانک {chunk.ChunkIndex} با {chunk.WordCount} واژه از سقف گذشت.");
 
-            // هیچ جمله‌ای نصف نشده باشد: هر جملهٔ کامل سرجایش در یکی از چانک‌ها دیده شود.
+            // هیچ جمله‌ای نصف نشده باشد: هر پاراگراف کامل سرجایش در یکی از چانک‌ها دیده شود.
             foreach (var sentence in sentences)
             {
-                var contained = result.Chunks.Any(c => c.Text.Contains(sentence, StringComparison.Ordinal));
-                Assert.IsTrue(contained, "یک پاراگراف کامل بین دو چانک گم یا نصف شده است.");
+                Assert.IsTrue(
+                    result.Chunks.Any(c => c.Text.Contains(sentence, StringComparison.Ordinal)),
+                    "یک پاراگراف کامل بین دو چانک گم یا نصف شده است.");
             }
         }
 
         // مجموع واژه‌ها حفظ شده باشد: واژه‌های همهٔ پاراگراف‌ها + سرتیترها، بدون گم شدن.
-        var totalChunkWords = result.Chunks.Sum(c => c.WordCount);
-        Assert.AreEqual(result.TotalWords, totalChunkWords);
+        Assert.AreEqual(result.TotalWords, result.Chunks.Sum(c => c.WordCount));
+    }
+
+    [TestMethod]
+    public void Chunk_WithShortChapterTail_ShouldKeepChunksInsideMinAndMax()
+    {
+        var chunker = CreateChunker();
+        using var stream = new MemoryStream(BuildDocx(body =>
+        {
+            AppendParagraph(body, "فصل موازنه", "Heading1");
+            RepeatParagraphs(body, "بند آزمایشی", 15, 85);
+        }));
+
+        var result = chunker.Chunk(stream);
+        var options = new ChunkingOptions();
+
+        Assert.IsTrue(result.Chunks.Count >= 2, "فصل باید به چند چانک بشکند.");
+        foreach (var chunk in result.Chunks)
+        {
+            Assert.IsTrue(chunk.WordCount <= options.MaxWords,
+                $"چانک {chunk.ChunkIndex} از سقف گذشت: {chunk.WordCount}");
+            Assert.IsTrue(chunk.WordCount >= options.MinWords,
+                $"چانک ادامهٔ {chunk.ChunkIndex} از کمینه کمتر است: {chunk.WordCount}");
+        }
+    }
+
+    [TestMethod]
+    public void Chunk_ShouldNeverSplitTableBetweenChunks()
+    {
+        var chunker = CreateChunker();
+        const int bodyParagraphsBefore = 14;
+        const int tableParagraphs = 8;
+        const int bodyParagraphsAfter = 5;
+
+        var tableTexts = Enumerable.Range(0, tableParagraphs)
+            .Select(i => $"سلول جدول {i} {string.Join(' ', Enumerable.Repeat("واژه", 60))}")
+            .ToList();
+
+        using var stream = new MemoryStream(BuildDocx(body =>
+        {
+            AppendParagraph(body, "فصل با جدول", "Heading1");
+            RepeatParagraphs(body, "بند پیش از جدول", bodyParagraphsBefore, 80);
+
+            body.Append(new Table(
+                new TableGrid(new GridColumn { Width = "4000" }),
+                new TableRow(new TableCell(tableTexts
+                    .Select(text => new Paragraph(new Run(new Text(text) { Space = SpaceProcessingModeValues.Preserve })))
+                    .ToList()))));
+
+            RepeatParagraphs(body, "بند پس از جدول", bodyParagraphsAfter, 80);
+        }));
+
+        var result = chunker.Chunk(stream);
+
+        var tableIndices = Enumerable
+            .Range(1 + bodyParagraphsBefore, tableParagraphs)
+            .ToList();
+
+        var chunkOfTable = result.Chunks
+            .Where(chunk => Mapping(chunk).Contains(tableIndices[0]))
+            .ToList();
+
+        Assert.AreEqual(1, chunkOfTable.Count, "پاراگراف نخست جدول باید تنها در یک چانک باشد.");
+        foreach (var index in tableIndices)
+        {
+            Assert.IsTrue(Mapping(chunkOfTable[0]).Contains(index),
+                $"پاراگراف جدول {index} از چانک جدول جدا شده است؛ جدول نباید نصف شود.");
+        }
+
+        // جدول در خروجی یکپارچه و کامل است.
+        Assert.IsTrue(chunkOfTable[0].Text.Contains(tableTexts[^1], StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Chunk_ShouldNotLeaveHeadingAloneAtEndOfChunk()
+    {
+        var chunker = CreateChunker();
+        using var stream = new MemoryStream(BuildDocx(body =>
+        {
+            AppendParagraph(body, "فصل نخست", "Heading1");
+            RepeatParagraphs(body, "بند بلند", 14, 80);
+            AppendParagraph(body, "بخش پایانی", "Heading2");
+            AppendParagraph(body, "پاراگراف زیر بخش پایانی.");
+        }));
+
+        var result = chunker.Chunk(stream);
+
+        foreach (var chunk in result.Chunks)
+        {
+            Assert.IsFalse(
+                chunk.Text.EndsWith("بخش پایانی", StringComparison.Ordinal),
+                $"چانک {chunk.ChunkIndex} با تیتر تنها و بدون پاراگراف زیرمجموعه تمام شده است.");
+        }
+
+        // سرتیتر همراه پاراگراف زیرمجموعهٔ خودش در یک چانک است.
+        var headingChunk = result.Chunks.Single(c => c.ChapterTitle == "بخش پایانی");
+        Assert.IsTrue(headingChunk.Text.Contains("پاراگراف زیر بخش پایانی", StringComparison.Ordinal));
+        Assert.IsTrue(headingChunk.Text.StartsWith("بخش پایانی", StringComparison.Ordinal));
     }
 
     [TestMethod]
     public void Chunk_ShouldMapAllParagraphsInDocumentOrder()
     {
-        var chunker = new DocxBookChunker();
+        var chunker = CreateChunker();
         using var stream = new MemoryStream(BuildDocx(body =>
         {
             AppendParagraph(body, "پاراگراف صفر");
@@ -143,17 +254,14 @@ public sealed class DocxBookChunkerTests
 
             // جدول: پاراگراف‌های سلول هم باید در نگاشت بیایند.
             var cell = new TableCell(new Paragraph(new Run(new Text("متن داخل جدول"))));
-            body.Append(new Table(new TableRow(cell)));
+            body.Append(new Table(new TableGrid(new GridColumn { Width = "4000" }), new TableRow(cell)));
 
             AppendParagraph(body, "پاراگراف پس از جدول");
         }));
 
         var result = chunker.Chunk(stream);
 
-        var allIndices = result.Chunks
-            .SelectMany(c => System.Text.Json.JsonSerializer.Deserialize<List<int>>(c.ElementMappingJson)!)
-            .OrderBy(i => i)
-            .ToList();
+        var allIndices = result.Chunks.SelectMany(Mapping).OrderBy(i => i).ToList();
 
         Assert.AreEqual(6, result.TotalParagraphs);
         CollectionAssert.AreEqual(Enumerable.Range(0, 6).ToList(), allIndices);
@@ -161,9 +269,42 @@ public sealed class DocxBookChunkerTests
     }
 
     [TestMethod]
+    public void Chunk_ShouldRespectConfiguredWordBounds()
+    {
+        var options = new ChunkingOptions { MinWords = 120, TargetWords = 260, MaxWords = 300 };
+        var chunker = CreateChunker(options);
+
+        using var stream = new MemoryStream(BuildDocx(body =>
+        {
+            AppendParagraph(body, "فصل کوتاه‌سقف", "Heading1");
+            RepeatParagraphs(body, "بند", 20, 40);
+        }));
+
+        var result = chunker.Chunk(stream);
+
+        Assert.IsTrue(result.Chunks.Count >= 2);
+        foreach (var chunk in result.Chunks)
+        {
+            Assert.IsTrue(chunk.WordCount <= options.MaxWords,
+                $"چانک {chunk.ChunkIndex} با {chunk.WordCount} واژه از سقف پیکربندی گذشت.");
+        }
+    }
+
+    [TestMethod]
+    public void ChunkingOptions_ShouldUseRequestedDefaults()
+    {
+        var options = new ChunkingOptions();
+
+        Assert.AreEqual(300, options.MinWords);
+        Assert.AreEqual(1000, options.TargetWords);
+        Assert.AreEqual(1200, options.MaxWords);
+        Assert.AreEqual("BookChunking", ChunkingOptions.SectionName);
+    }
+
+    [TestMethod]
     public void Chunk_WithEmptyDocument_ShouldThrowValidation()
     {
-        var chunker = new DocxBookChunker();
+        var chunker = CreateChunker();
         using var stream = new MemoryStream(BuildDocx(body => { }));
 
         Assert.ThrowsException<ValidationException>(() => chunker.Chunk(stream));

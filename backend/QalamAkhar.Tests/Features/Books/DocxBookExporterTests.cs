@@ -1,0 +1,133 @@
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Infrastructure.Documents;
+
+namespace QalamAkhar.Tests.Features.Books;
+
+/// <summary>
+/// آزمون‌های خروجی docx: ویرایش در سطح Run و حفظ قالب درون‌خطی،
+/// دست‌نخوردگی فایل اصلی و رد ایمن نگاشت ناسازگار.
+/// </summary>
+[TestClass]
+public sealed class DocxBookExporterTests
+{
+    private static byte[] BuildDocx(Action<Body> build)
+    {
+        using var stream = new MemoryStream();
+        using (var package = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
+        {
+            var mainPart = package.AddMainDocumentPart();
+            var body = new Body();
+            mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(body);
+            build(body);
+            mainPart.Document.Save();
+        }
+
+        return stream.ToArray();
+    }
+
+    [TestMethod]
+    public void Export_ShouldKeepFormattingOfUntouchedRuns()
+    {
+        var docx = BuildDocx(body =>
+        {
+            var paragraph = new Paragraph(
+                new Run(new Text("مقدمه ") { Space = SpaceProcessingModeValues.Preserve }),
+                new Run(
+                    new RunProperties(
+                        new Bold(),
+                        new Italic(),
+                        new RunFonts { Ascii = "Arial" },
+                        new FontSize { Val = "28" }),
+                    new Text("کلیدواژه")),
+                new Run(new Text(" پایان") { Space = SpaceProcessingModeValues.Preserve }));
+
+            body.Append(paragraph);
+        });
+
+        const string edited = "پیش‌گفتار تازه کلیدواژه پایان";
+        var exporter = new DocxBookExporter();
+
+        var result = exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", edited)]);
+
+        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
+        var paragraph = package.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().Single();
+
+        Assert.AreEqual(edited, paragraph.InnerText);
+
+        var runs = paragraph.Descendants<Run>().ToList();
+        Assert.AreEqual(3, runs.Count, "هیچ Runی نباید حذف یا اضافه شود.");
+
+        // Run بولد/ایتالیک با فونت و اندازهٔ اختصاصی خودش دست‌نخورده است.
+        var keyword = runs.Single(run => run.InnerText == "کلیدواژه");
+        Assert.IsNotNull(keyword.RunProperties?.Bold);
+        Assert.IsNotNull(keyword.RunProperties?.Italic);
+        Assert.AreEqual("Arial", keyword.RunProperties?.RunFonts?.Ascii?.Value);
+        Assert.AreEqual("28", keyword.RunProperties?.FontSize?.Val?.Value);
+
+        // Run پایانی بدون قالب باقی مانده و پسوند متنش حفظ شده است.
+        Assert.IsNull(runs[^1].RunProperties);
+        Assert.AreEqual(" پایان", runs[^1].InnerText);
+    }
+
+    [TestMethod]
+    public void Export_WithMismatchedMapping_ShouldLeaveDocumentUntouched()
+    {
+        var docx = BuildDocx(body =>
+            body.Append(new Paragraph(new Run(new Text("متن اصلی دست‌نخورده.")))));
+
+        var exporter = new DocxBookExporter();
+
+        // نگاشت یک پاراگراف است اما متن ویراسته دو پاراگراف دارد: خروجی باید بی‌تغییر بماند.
+        var result = exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "خط اول\n\nخط دوم")]);
+
+        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
+        var paragraph = package.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().Single();
+
+        Assert.AreEqual("متن اصلی دست‌نخورده.", paragraph.InnerText);
+    }
+
+    [TestMethod]
+    public void Export_ShouldNotModifyOriginalStreamContent()
+    {
+        var docx = BuildDocx(body =>
+            body.Append(new Paragraph(new Run(new Text("متن اصلی.")))));
+
+        var snapshot = docx.ToArray();
+        var exporter = new DocxBookExporter();
+
+        _ = exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "متن ویراسته.")]);
+
+        CollectionAssert.AreEqual(snapshot, docx, "فایل اصلی هرگز نباید تغییر کند.");
+    }
+
+    [TestMethod]
+    public void Export_ShouldKeepRunPropertiesOfRunsWhoseTextIsRemoved()
+    {
+        // Runی که متنش با ویرایش حذف می‌شود نباید حذف گردد؛ قالب آن برای ویرایش‌های بعدی می‌ماند.
+        var docx = BuildDocx(body =>
+        {
+            var paragraph = new Paragraph(
+                new Run(new Text("جملهٔ اول.")),
+                new Run(new RunProperties(new Bold()), new Text("جملهٔ دوم.")));
+
+            body.Append(paragraph);
+        });
+
+        var exporter = new DocxBookExporter();
+        var result = exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "جملهٔ اول ویراسته.")]);
+
+        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
+        var paragraphs = package.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().ToList();
+
+        Assert.AreEqual(1, paragraphs.Count);
+        Assert.AreEqual("جملهٔ اول ویراسته.", paragraphs[0].InnerText);
+
+        var runs = paragraphs[0].Descendants<Run>().ToList();
+        Assert.AreEqual(2, runs.Count, "Runها هرگز حذف نمی‌شوند.");
+        Assert.IsNotNull(runs[1].RunProperties?.Bold, "قالب Run دوم باید باقی بماند.");
+    }
+}
