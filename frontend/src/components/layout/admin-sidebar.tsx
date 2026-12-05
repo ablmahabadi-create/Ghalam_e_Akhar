@@ -11,12 +11,12 @@ import { filterMenuByPermissions } from '@/lib/menu'
 import { PERMISSIONS, ROUTES } from '@/lib/constants'
 
 const itemBase =
-  'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-medium text-accent-foreground transition-colors hover:bg-transparent hover:text-primary'
+  'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-medium text-accent-foreground transition-all duration-200 hover:bg-muted/50 hover:text-primary cursor-pointer'
 const itemActive = 'bg-muted text-primary'
 const childBase =
-  'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-start text-[13px] text-accent-foreground transition-colors hover:bg-transparent hover:text-primary'
+  'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-start text-[13px] text-accent-foreground transition-all duration-200 hover:bg-muted/50 hover:text-primary cursor-pointer'
 const railItem =
-  'flex size-10 items-center justify-center rounded-lg text-accent-foreground transition-colors hover:bg-transparent hover:text-primary'
+  'flex size-10 items-center justify-center rounded-lg text-accent-foreground transition-all duration-200 hover:bg-muted/50 hover:text-primary cursor-pointer'
 
 function isPathActive(path: string | undefined, pathname: string): boolean {
   if (!path) return false

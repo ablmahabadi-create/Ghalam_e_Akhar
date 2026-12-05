@@ -46,7 +46,7 @@ function AdminNavbar({
   const displayName = user?.fullName || user?.username || 'کاربر'
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6 transition-colors duration-200">
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"
@@ -66,7 +66,7 @@ function AdminNavbar({
         {hasSiteAccess && (
           <Link
             href={ROUTES.siteHome}
-            className="hidden h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
+            className="hidden h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-all duration-200 hover:bg-muted hover:shadow-sm cursor-pointer sm:inline-flex"
           >
             پنل سایت
           </Link>
@@ -80,7 +80,7 @@ function AdminNavbar({
           <button
             type="button"
             onClick={() => setMenuOpen((value) => !value)}
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-all duration-200 hover:bg-muted cursor-pointer"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
           >
@@ -96,7 +96,7 @@ function AdminNavbar({
           </button>
 
           {menuOpen && (
-            <div className="absolute end-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg">
+            <div className="absolute end-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg transition-all duration-200">
               <div className="border-b border-border px-4 py-3">
                 <p className="text-sm font-semibold">{displayName}</p>
                 <p className="truncate text-xs text-muted-foreground" dir="ltr">

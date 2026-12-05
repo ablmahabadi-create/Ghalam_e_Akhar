@@ -74,7 +74,7 @@ export default function AdminHomePage() {
               <Link
                 key={link.href}
                 href={link.href}
-                className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition-all duration-200 hover:bg-primary/90 hover:shadow-md cursor-pointer"
               >
                 {link.label}
               </Link>

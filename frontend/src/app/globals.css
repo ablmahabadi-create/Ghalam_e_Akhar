@@ -5,6 +5,23 @@
 @layer base {
   :root {
     /* ===== UI UX Pro Max Design Tokens ===== */
+    /* Colors (Dark Mode OLED) */
+    --uipm-color-primary: #1E293B;
+    --uipm-color-primary-fg: #FFFFFF;
+    --uipm-color-secondary: #334155;
+    --uipm-color-secondary-fg: #FFFFFF;
+    --uipm-color-accent: #22C55E;
+    --uipm-color-accent-fg: #0F172A;
+    --uipm-color-background: #0F172A;
+    --uipm-color-foreground: #F8FAFC;
+    --uipm-color-card: #1B2336;
+    --uipm-color-card-fg: #F8FAFC;
+    --uipm-color-muted: #272F42;
+    --uipm-color-muted-fg: #94A3B8;
+    --uipm-color-border: #475569;
+    --uipm-color-destructive: #EF4444;
+    --uipm-color-destructive-fg: #000000;
+    /* Spacing */
     --uipm-space-xs: 4px;
     --uipm-space-sm: 8px;
     --uipm-space-md: 16px;
