@@ -17,7 +17,7 @@ import { ROUTES } from '@/lib/constants'
  */
 const DEV_ACCOUNTS = {
   admin: { username: 'admin', password: 'Qalam@1404', destination: ROUTES.admin },
-  site: { username: 'editor', password: 'Editor@1404', destination: ROUTES.docs },
+  site: { username: 'veni', password: 'Veni@1404', destination: ROUTES.docs },
 } as const
 
 type DevAccountKey = keyof typeof DEV_ACCOUNTS
@@ -180,7 +180,7 @@ export function LoginForm() {
             </Button>
           </div>
           <p className="text-center text-[10px] text-muted-foreground" dir="ltr">
-            admin · editor
+            admin · veni
           </p>
         </div>
       )}
