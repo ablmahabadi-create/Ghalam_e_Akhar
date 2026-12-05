@@ -103,3 +103,7 @@
 - [x] اجرای مجدد پس از تعمیر فایل تست: «Build succeeded. 0 Warning(s), 0 Error(s)» و
       «Passed! - Failed: 0, Passed: 106, Skipped: 0, Total: 106»؛ push نسخهٔ سالم
       `AuthServiceTests.cs` به مخزن و تطبیق blob SHA پس از push
+- [x] بازبینی حرفه‌ای چانک‌بندی/بازسازی (این دور): ویرایش سطح Run در خروجی، بازهٔ واژه از پیکربندی،
+      جدول اتمیک، تیتر تنها، موازنهٔ کمینه، نرمال‌سازی عنوان با DNTPersianUtils.Core و آزمون Round-Trip واقعی؛
+      ساخت: «0 Warning(s), 0 Error(s) — Build succeeded.» و آزمون: «Passed! - Failed: 0, Passed: 117,
+      Skipped: 0, Total: 117»؛ commit `673b012` و push به `main`: `80199fb..673b012`
