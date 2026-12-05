@@ -11,6 +11,7 @@ export const ROUTES = {
   // پنل سایت (ویراستار)
   siteHome: '/docs',
   docs: '/docs',
+  books: '/books',
   docsTrash: '/docs/trash',
   docsVersions: '/docs/versions',
   docsAccount: '/docs/account',

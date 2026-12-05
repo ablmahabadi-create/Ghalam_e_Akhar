@@ -4,6 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
+  BookOpen,
   CircleUser,
   Download,
   FileText,
@@ -22,6 +23,7 @@ import { PERMISSIONS, ROUTES } from '@/lib/constants'
 
 const NAV_ITEMS = [
   { href: '/docs', label: 'اسناد', shortLabel: 'اسناد', icon: FileText, exact: true },
+  { href: '/books', label: 'کتاب‌ها', shortLabel: 'کتاب‌ها', icon: BookOpen, exact: false },
   {
     href: '/docs/versions',
     label: 'تاریخچهٔ نسخه‌ها',
@@ -198,7 +200,7 @@ function BottomNav() {
       aria-label="ناوبری اصلی موبایل"
       className="q-safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-q-line bg-q-surface/95 backdrop-blur lg:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item.href, item.exact)
           const Icon = item.icon
