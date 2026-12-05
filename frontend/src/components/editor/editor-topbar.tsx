@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Check, CloudOff, Loader2, Menu, PanelLeft, Target } from 'lucide-react'
+import { BookOpen, Check, CloudOff, Loader2, Menu, PanelLeft, Target } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CATEGORY_ORDER, CATEGORY_META } from '@/lib/documents/categories'
 import { faNumber } from '@/lib/documents/format'
@@ -49,6 +49,8 @@ export function EditorTopbar({
   onOpenGoals,
   onOpenPanel,
   panelOpen,
+  onTogglePreview,
+  previewOpen,
 }: {
   title: string
   onTitleChange: (value: string) => void
@@ -61,6 +63,8 @@ export function EditorTopbar({
   onOpenGoals: () => void
   onOpenPanel: () => void
   panelOpen: boolean
+  onTogglePreview: () => void
+  previewOpen: boolean
 }) {
   const [scoreOpen, setScoreOpen] = useState(false)
   const scoreRef = useRef<HTMLDivElement>(null)
@@ -178,6 +182,22 @@ export function EditorTopbar({
         )}
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={onTogglePreview}
+        className={cn(
+          'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-1.5 text-[11.5px] font-medium transition sm:px-2',
+          previewOpen
+            ? 'border-q-brand bg-q-brand-soft text-q-brand-ink'
+            : 'border-[#cfd4dc] text-[#3f4a57] hover:bg-q-hover',
+        )}
+        aria-pressed={previewOpen}
+        title="پیش‌نمایش چاپ کتاب"
+      >
+        <BookOpen className="size-3.5" />
+        <span className="hidden md:inline">پیش‌نمایش چاپ</span>
+      </button>
 
       <button
         type="button"

@@ -11,6 +11,7 @@ import { EditorTopbar, type SaveState } from '@/components/editor/editor-topbar'
 import { EditorToolbar } from '@/components/editor/editor-toolbar'
 import { SuggestionPanel, type PanelTab } from '@/components/editor/suggestion-panel'
 import { EditorDrawer } from '@/components/editor/editor-drawer'
+import { PrintPreviewPanel } from '@/components/editor/print-preview/print-preview-panel'
 import { GoalsDialog, shouldShowGoalsOnNew } from '@/components/editor/goals-dialog'
 import { VersionsDialog } from '@/components/editor/versions-dialog'
 import { SuggestionHighlight, type HighlightState } from '@/components/editor/suggestion-highlight'
@@ -91,6 +92,8 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md')
+  const [printOpen, setPrintOpen] = useState(false)
+  const [previewHtml, setPreviewHtml] = useState(initial.content)
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -100,6 +103,7 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const analyzeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contentRef = useRef(initial.content)
   const savingRef = useRef(false)
 
@@ -169,6 +173,12 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
         void persistContent(editor.getHTML())
       }, 1000)
 
+      // به‌روزرسانی زندهٔ پیش‌نمایش چاپ با تأخیر کوتاه تا تایپ روان بماند.
+      if (previewTimer.current) clearTimeout(previewTimer.current)
+      previewTimer.current = setTimeout(() => {
+        setPreviewHtml(editor.getHTML())
+      }, 250)
+
       scheduleAnalysis(3500)
     },
     [persistContent, scheduleAnalysis],
@@ -237,6 +247,7 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
       if (saveTimer.current) clearTimeout(saveTimer.current)
       if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
       if (titleTimer.current) clearTimeout(titleTimer.current)
+      if (previewTimer.current) clearTimeout(previewTimer.current)
     }
   }, [runAnalysis])
 
@@ -476,6 +487,8 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
           onOpenGoals={() => setGoalsOpen(true)}
           onOpenPanel={() => setPanelOpen((value) => !value)}
           panelOpen={panelOpen}
+          onTogglePreview={() => setPrintOpen((value) => !value)}
+          previewOpen={printOpen}
         />
 
         {error && (
@@ -495,7 +508,19 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
         <EditorToolbar editor={editor} words={wordCount} readingMinutes={readingMinutes} />
       </div>
 
-      {renderPanel('hidden w-[362px] shrink-0 border-s border-q-line lg:flex')}
+      {!printOpen && renderPanel('hidden w-[362px] shrink-0 border-s border-q-line lg:flex')}
+
+      {printOpen && (
+        <div className="fixed inset-0 z-[70] xl:static xl:inset-auto xl:z-auto xl:w-[clamp(640px,52vw,1000px)] xl:shrink-0 xl:border-s xl:border-q-line">
+          <div className="h-full w-full bg-q-surface shadow-2xl xl:shadow-none">
+            <PrintPreviewPanel
+              html={previewHtml}
+              title={title}
+              onClose={() => setPrintOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {panelOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">

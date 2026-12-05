@@ -353,6 +353,322 @@
   display: none;
 }
 
+/* ==========================================================================
+   پیش‌نمایش چاپ کتاب — صفحهٔ واقعی، حاشیهٔ عطف‌محور، نمای دوصفحه‌ای
+   ========================================================================== */
+.q-pp-canvas {
+  background-color: #eceef2;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .q-pp-canvas {
+  background-color: #0b0d11;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+}
+
+.q-pp-page {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--pp-paper, #ffffff);
+  color: var(--pp-ink, #1b1b1b);
+  box-shadow:
+    0 1px 1px rgba(16, 24, 40, 0.07),
+    0 18px 34px -24px rgba(16, 24, 40, 0.5),
+    0 0 0 1px rgba(16, 24, 40, 0.06);
+}
+
+.q-pp-page[data-tone='white'] {
+  --pp-paper: #ffffff;
+  --pp-ink: #1b1b1b;
+  --pp-ink-muted: #6c6c6c;
+  --pp-rule: rgba(0, 0, 0, 0.18);
+  --pp-guide: rgba(37, 99, 235, 0.34);
+}
+
+.q-pp-page[data-tone='cream'] {
+  --pp-paper: #f6f1e4;
+  --pp-ink: #26221b;
+  --pp-ink-muted: #7c7261;
+  --pp-rule: rgba(60, 45, 20, 0.18);
+  --pp-guide: rgba(180, 83, 9, 0.35);
+}
+
+.q-pp-page[data-tone='dark'] {
+  --pp-paper: #171a1f;
+  --pp-ink: #d8dce3;
+  --pp-ink-muted: #8b95a3;
+  --pp-rule: rgba(255, 255, 255, 0.16);
+  --pp-guide: rgba(96, 165, 250, 0.42);
+}
+
+.q-pp-page[data-texture='on']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.014) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: multiply;
+}
+
+.q-pp-page[data-tone='dark'][data-texture='on']::after {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.02) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: normal;
+}
+
+/* ناحیهٔ متن صفحه */
+.q-pp-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-gap, 6px);
+  box-sizing: border-box;
+  font-family: var(--pp-body-font);
+  font-size: var(--pp-body-size, 14.6px);
+  line-height: var(--pp-line, 1.95);
+  color: var(--pp-ink);
+  text-align: var(--pp-align, start);
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.q-pp-item {
+  margin: 0;
+}
+
+.q-pp-item > * {
+  margin: 0 !important;
+}
+
+.q-pp-flow p {
+  margin: 0;
+  text-indent: var(--pp-indent, 0);
+  text-align: var(--pp-align, start);
+}
+
+.q-pp-flow h1,
+.q-pp-flow h2,
+.q-pp-flow h3,
+.q-pp-flow h4,
+.q-pp-flow h5,
+.q-pp-flow h6 {
+  font-family: var(--pp-head-font);
+  color: var(--pp-ink);
+  text-indent: 0;
+  text-align: var(--pp-h-align, center);
+}
+
+.q-pp-flow h1 {
+  font-size: var(--pp-h1, 25px);
+  font-weight: var(--pp-h-weight, 800);
+  line-height: var(--pp-h-line, 1.55);
+  padding-block-start: var(--pp-h-space, 0);
+}
+
+.q-pp-flow h2,
+.q-pp-flow h3 {
+  font-size: var(--pp-h2, 18px);
+  font-weight: var(--pp-h2-weight, 700);
+  line-height: var(--pp-h-line, 1.55);
+  padding-block-start: calc(var(--pp-h-space, 0) * 0.62);
+}
+
+.q-pp-flow ul,
+.q-pp-flow ol {
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+
+.q-pp-flow ul {
+  list-style: disc;
+}
+
+.q-pp-flow ol {
+  list-style: decimal;
+}
+
+.q-pp-flow li {
+  margin: 0.15em 0;
+}
+
+.q-pp-flow li p {
+  text-indent: 0;
+}
+
+.q-pp-flow blockquote {
+  margin: 0;
+  padding-inline-start: 0.9em;
+  border-inline-start: 2px solid var(--pp-rule);
+  color: var(--pp-ink-muted);
+}
+
+.q-pp-flow blockquote p {
+  text-indent: 0;
+}
+
+.q-pp-flow a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.q-pp-flow img {
+  max-width: 100%;
+  height: auto;
+}
+
+.q-pp-flow table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94em;
+}
+
+.q-pp-flow th,
+.q-pp-flow td {
+  border: 1px solid var(--pp-rule);
+  padding: 0.25em 0.4em;
+  text-align: start;
+}
+
+.q-pp-flow pre,
+.q-pp-flow code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+
+.q-pp-flow hr {
+  border: 0;
+  border-top: 1px solid var(--pp-rule);
+}
+
+.q-pp-flow > .q-pp-item:first-child > p {
+  text-indent: 0;
+}
+
+.q-pp-item:has(> h1) + .q-pp-item > p,
+.q-pp-item:has(> h2) + .q-pp-item > p,
+.q-pp-item:has(> ul) + .q-pp-item > p,
+.q-pp-item:has(> blockquote) + .q-pp-item > p {
+  text-indent: 0;
+}
+
+/* سرصفحه و شمارهٔ صفحه در حاشیه */
+.q-pp-runhead,
+.q-pp-runfoot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--pp-ink-muted);
+  letter-spacing: 0.005em;
+}
+
+.q-pp-runhead > span[data-rule='on'] {
+  border-bottom: 1px solid var(--pp-rule);
+  padding-bottom: 2px;
+}
+
+/* خطوط راهنما */
+.q-pp-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.q-pp-guides__box {
+  position: absolute;
+  border: 1px dashed var(--pp-guide);
+}
+
+.q-pp-guides__mark {
+  position: absolute;
+  background: var(--pp-guide);
+  opacity: 0.35;
+}
+
+/* عطف کتاب در نمای دوصفحه‌ای */
+.q-pp-spread__fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 38px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0) 0%,
+    rgba(15, 23, 42, 0.07) 32%,
+    rgba(15, 23, 42, 0.2) 50%,
+    rgba(15, 23, 42, 0.07) 68%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  mix-blend-mode: multiply;
+}
+
+/* ظرف پنهان اندازه‌گیری ارتفاع بلوک‌ها */
+.q-pp-measure {
+  position: fixed;
+  top: 0;
+  right: auto;
+  left: -20000px;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+/* خروجی چاپ: فقط صفحه‌های کتاب */
+.q-pp-print-host {
+  display: none;
+}
+
+@media print {
+  body.q-pp-printing > *:not(.q-pp-print-host) {
+    display: none !important;
+  }
+
+  body.q-pp-printing {
+    background: #fff !important;
+  }
+
+  body.q-pp-printing > .q-pp-print-host {
+    display: block !important;
+  }
+
+  body.q-pp-printing .q-pp-page {
+    box-shadow: none !important;
+    break-after: page;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.q-pp-printing .q-pp-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  body.q-pp-printing .q-pp-page[data-texture='on']::after {
+    display: none;
+  }
+
+  body.q-pp-printing .q-pp-flow {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* چاپ */
 @media print {
   .q-no-print {
