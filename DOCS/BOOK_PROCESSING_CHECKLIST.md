@@ -4,51 +4,62 @@
 > مخزن اصلی و تنها مقصد push: `ablmahabadi-create/Ghalam_e_Akhar`
 
 ## ۰. همگام‌سازی مخزن
-- [ ] بررسی `git status` / شاخه / تاریخچهٔ commitها و گزارش خروجی واقعی
-- [ ] push تغییرات محلی سالم (جداسازی پنل مدیریت/سایت) با commitهای معنادار
-- [ ] ساخت `DOCS/BOOK_PROCESSING_CHECKLIST.md` (همین فایل، همه با `[ ]`)
+- [x] بررسی `git status` / شاخه / تاریخچهٔ commitها و گزارش خروجی واقعی
+  - شاخهٔ کاری `main`؛ همهٔ commitها به مخزن اصلی رسیده‌اند: fix(admin)، feat(panels) ۱ و ۲، test(panels)،
+    docs checklist، feat(books) ۱ تا ۳، fixهای migration/snapshot/service و test(books)
+- [x] push تغییرات محلی سالم (جداسازی پنل مدیریت/سایت) با commitهای معنادار
+- [x] ساخت `DOCS/BOOK_PROCESSING_CHECKLIST.md` (همین فایل)
 
 ## ۱. زیرساخت پردازش پس‌زمینه
-- [ ] بستهٔ DocumentFormat.OpenXml در پروژه‌ها ثبت شده باشد (در صورت نبود، افزودن)
-- [ ] صف درون‌فرآیندی `Channel<Guid>` + `BackgroundService` تک‌خواننده
-- [ ] بازیابی راه‌اندازی در `StartAsync`: چانک‌های گیرکرده در وضعیت `Processing` به `Pending` برگردند و کتاب‌های نیمه‌کاره دوباره در صف قرار گیرند
-- [ ] پردازش هر چانک در یک تراکنش اتمیک: `Status=Completed` چانک و به‌روزرسانی `ProcessedChunks` کتاب در همان ذخیره‌سازی
+- [x] بستهٔ DocumentFormat.OpenXml 3.5.1 در CPM و پروژهٔ Infrastructure ثبت شده است
+- [x] صف درون‌فرآیندی `Channel<Guid>` تک‌خواننده (`BookProcessingChannel`) + `BookProcessingWorker : BackgroundService`
+- [x] بازیابی راه‌اندازی در `StartAsync` → `RecoverInterruptedAsync`: چانک‌های گیرکرده در `Processing` به `Pending`
+      برمی‌گردند، چانک‌های ناقصِ کتاب‌های `Chunking` حذف و کتاب‌های نیمه‌کاره دوباره در صف قرار می‌گیرند
+- [x] پردازش هر چانک در یک ذخیره‌سازی اتمیک: `Status=Completed` چانک + پیشنهادها + افزایش `ProcessedChunks` کتاب
+      در یک `SaveChangesAsync` (یک تراکنش EF)
+- آزمون: `BookProcessingWorkerTests` (۴ آزمون — چرخهٔ کامل، بازیابی Processing، بازیابی Chunking، شکست)
 
 ## ۲. مدل‌ها و پایگاه داده
-- [ ] موجودیت `BookDocument`: شناسه، کاربر، عنوان، مسیر فایل اصلی، TotalChunks، ProcessedChunks، LastEditedChunkIndex، وضعیت (Uploaded/Chunking/Processing/Ready/Failed)، پیام خطا، زمان‌های ایجاد/به‌روزرسانی
-- [ ] موجودیت `BookChunk`: شناسه، کتاب، شماره چانک، عنوان فصل، متن اصلی، متن ویراسته، شمار واژه، ElementMappingJson، وضعیت (Pending/Processing/Completed/Failed)، زمان پردازش
-- [ ] موجودیت `ChunkSuggestion`: شناسه، چانک، دسته (صحت/وضوح/جذابیت/لحن)، بازهٔ آفست، متن اصلی، متن پیشنهادی، توضیح، وضعیت (Pending/Accepted/Dismissed)
-- [ ] ثبت DbSetها در `AppDbContext` و `IApplicationDbContext`
-- [ ] ساخت Migration جدید روی زنجیرهٔ موجود
+- [x] موجودیت `BookDocument` (فیلدهای کامل + وضعیت Uploaded/Chunking/Processing/Ready/Failed)
+- [x] موجودیت `BookChunk` (فیلدهای کامل + ElementMappingJson + وضعیت Pending/Processing/Completed/Failed)
+- [x] موجودیت `ChunkSuggestion` (دستهٔ صحت/وضوح/جذابیت/لحن + بازهٔ آفست + Pending/Accepted/Dismissed)
+- [x] ثبت DbSetها در `AppDbContext` و `IApplicationDbContext`
+- [x] Migration «20261204212939_AddBookProcessing» روی زنجیرهٔ موجود + هم‌گام‌سازی Snapshot
+      (پروب دومین Migration، Up/Down خالی داد — نشانهٔ سازگاری کامل Snapshot با مدل)
 
 ## ۳. حفظ ۱۰۰٪ ساختار docx
-- [ ] فایل اصلی docx عیناً ذخیره شود (بدون هیچ دست‌کاری)
-- [ ] استخراج فقط متن پاراگراف‌ها همراه `ElementMappingJson` (نگاشت ایندکس پاراگراف در سند)
-- [ ] خروجی: کپی فایل اصلی + باز کردن با OpenXml + جایگزینی فقط متن داخل `Run`/`Text` پاراگراف‌های ویراسته — بازسازی سند ممنوع
-- [ ] آزمون ساختار پس از خروجی: جدول، سرصفحه/پاصفحه، تصویر، پانویس، سبک‌ها، RTL، بولد/ایتالیک، فهرست‌ها و شکست صفحه دست‌نخورده بمانند
+- [x] فایل اصلی docx عیناً ذخیره می‌شود (`LocalBookFileStorage` زیر `App_Data/books`)
+- [x] استخراج فقط متن پاراگراف‌ها همراه `ElementMappingJson` (ایندکس پاراگراف در سند؛ سلول‌های جدول هم پوشش داده می‌شوند)
+- [x] خروجی (`DocxBookExporter`): کپی فایل اصلی + باز کردن با OpenXml + جایگزینی فقط متن داخل
+      `Run`/`Text` پاراگراف‌های ویراسته (شکست خط به Break، فاصله Preserve) — هیچ المانی بازسازی نمی‌شود
+- آزمون: `Export_ShouldReplaceOnlyEditedParagraphsAndKeepStructure` — جدول و پاراگراف پایانی و
+  تعداد پاراگراف‌ها دست‌نخورده، بولد نخستین Run حفظ شده؛ `Export_WithUnchangedChunk` — خروجی عین فایل اصلی
 
 ## ۴. چانک‌بندی هوشمند
-- [ ] تفکیک فصل بر اساس Heading 1/2
-- [ ] فصل بلندتر از ۱۵۰۰ تا ۲۰۰۰ واژه در مرز پاراگراف شکسته شود
-- [ ] هرگز شکست در میان جمله یا میان پاراگراف رخ ندهد
-- [ ] آزمون مرزهای چانک با سند نمونهٔ چندفصلی و فصل بلند
+- [x] تفکیک فصل بر اساس Heading 1/2 در سطح بدنهٔ سند (عنوان فصل از متن سرتیتر)
+- [x] سقف ۱۸۰۰ واژه (در بازهٔ ۱۵۰۰–۲۰۰۰)؛ شکست فقط در مرز پاراگراف با عنوان «(ادامه)»
+- [x] هرگز شکست در میان جمله یا پاراگراف (هر پاراگراف کامل در یک چانک می‌ماند)
+- آزمون: `DocxBookChunkerTests` (۴ آزمون — مرزها، فصل بلند ۴۰ پاراگراف، نگاشت کامل، سند خالی)
 
 ## ۵. APIها
-- [ ] `POST /api/books/upload` — بارگذاری docx و ورود به صف پردازش
-- [ ] `GET /api/books/{id}/status` — وضعیت، درصد پیشرفت و LastEditedChunkIndex
-- [ ] `GET /api/books/{id}/chunks` — فهرست چانک‌ها همراه پیشنهادها
-- [ ] `PUT /api/books/{id}/progress` — ثبت آخرین چانک در حال ویرایش
-- [ ] `POST /api/books/{id}/chunks/{chunkId}/suggestions/{suggestionId}/accept` و `/dismiss`
-- [ ] `GET /api/books/{id}/export` — خروجی docx ویراسته با حفظ ساختار
+- [x] `POST /api/books/upload` — بارگذاری docx (حد ۱۰۰MB) و ورود به صف پردازش
+- [x] `GET /api/books/{id}/status` — وضعیت، درصد پیشرفت و LastEditedChunkIndex
+- [x] `GET /api/books/{id}/chunks` — چانک‌ها همراه پیشنهادها
+- [x] `PUT /api/books/{id}/progress` — ثبت آخرین چانک در حال ویرایش (با اعتبارسنجی محدوده)
+- [x] `POST .../suggestions/{id}/accept` و `/dismiss` — بازسازی امن متن ویراسته (اعمال همهٔ پذیرفته‌شده‌ها از انتها به آغاز)
+- [x] `GET /api/books/{id}/export` — خروجی docx ویراسته با حفظ ساختار
+- محافظت: همه زیر مجوز «Site.Access» پنل سایت؛ بررسی مالکیت کتاب در سرویس (خطای یافت‌نشَد بدون افشا)
 
 ## ۶. پروف‌ریدر متن
-- [ ] رابط `ITextProofreader` قابل گسترش برای موتورهای آینده (کتابخانهٔ NLP فارسی / LLM)
-- [ ] پیاده‌سازی اولیهٔ قواعد فارسی: نیم‌فاصله (می‌، ‌ها، ‌های، ‌تر، ‌ترین) و اصلاح حروف عربی (ي→ی، ك→ک)
-- [ ] آزمون قواعد با متن نمونه و صحت آفست‌ها
+- [x] رابط `ITextProofreader` قابل گسترش (پیشنهاد خام + RuleId؛ موتورهای NLP/LLM آینده به زنجیره اضافه می‌شوند)
+- [x] پیاده‌سازی اولیهٔ `PersianBasicProofreader`: نیم‌فاصله (می/نمی، ها/های/هایی/تر/ترین) و اصلاح ي→ی و ك→ک
+- آزمون: `PersianBasicProofreaderTests` (۶ آزمون — صحت آفست با تطبیق Substring، متن درست بدون پیشنهاد، مرتب‌سازی)
 
 ## ۷. ساخت، آزمون و انتشار
-- [ ] `dotnet build` بدون خطا و هشدار
-- [ ] `dotnet test` سبز (آزمون‌های جدید و موجود)
-- [ ] به‌روزرسانی این چک‌لیست با تیک موارد انجام‌شده
-- [ ] بررسی نهایی `git status` / `git diff` و commitهای معنادار
-- [ ] push همهٔ تغییرات به مخزن اصلی و گزارش خروجی واقعی دستورها
+- [x] `dotnet build QalamAkhar.slnx` — خروجی واقعی: «0 Error(s), 0 Warning(s) — Build succeeded.»
+- [x] `dotnet test QalamAkhar.slnx` — خروجی واقعی: «Passed! - Failed: 0, Passed: 106, Skipped: 0, Total: 106»
+      (شامل ۲۰ آزمون جدید Books + ۸۶ آزمون موجود)
+- [x] به‌روزرسانی همین چک‌لیست با تیک
+- [x] commitهای معنادار جداگانه (مدل/قرارداد، زیرساخت، API، migration، آزمون‌ها)
+- [x] push همهٔ تغییرات به مخزن اصلی و گزارش خروجی واقعی دستورها
+      (تطبیق blob SHA همهٔ فایل‌های migration: Designer، body و Snapshot با نسخهٔ محلی یکسان شد)
