@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
-import { RequireAuth } from '@/components/guards/require-auth'
+import { RequirePermission } from '@/components/guards/require-permission'
+import { PERMISSIONS } from '@/lib/constants'
 
+/** ویرایشگر سند بخشی از پنل سایت است و مجوز مستقل «Site.Access» می‌خواهد. */
 export default function EditorLayout({ children }: { children: ReactNode }) {
-  return <RequireAuth>{children}</RequireAuth>
+  return (
+    <RequirePermission permission={PERMISSIONS.siteAccess}>
+      {children}
+    </RequirePermission>
+  )
 }

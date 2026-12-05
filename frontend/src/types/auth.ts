@@ -9,7 +9,10 @@ export interface AuthUser {
   isActive: boolean
   roles: string[]
   permissions: string[]
+  /** منوهای پنل سایت (ویراستار). */
   menus: MenuNode[]
+  /** منوهای پنل مدیریت؛ برای کاربران بدون مجوز مدیریت خالی است. */
+  adminMenus: MenuNode[]
 }
 
 /** پاسخ موفق ورود یا تمدید نشست. */

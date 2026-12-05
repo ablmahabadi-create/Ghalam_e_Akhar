@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
+import { PERMISSIONS, ROUTES } from '@/lib/constants'
 
 const NAV_ITEMS = [
   { href: '/docs', label: 'اسناد', icon: FileText, exact: true },
@@ -70,7 +71,7 @@ function TopBar() {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? '/docs'
-  const { user, logout } = useAuth()
+  const { user, logout, hasPermission } = useAuth()
 
   const initials = user?.fullName?.trim().charAt(0) ?? 'ق'
 
@@ -144,14 +145,16 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </span>
         </button>
 
-        <Link
-          href="/"
-          onClick={onNavigate}
-          className="flex h-9 items-center gap-2.5 rounded-[4px] px-2.5 text-[13px] text-[#3f4a57] transition hover:bg-q-hover"
-        >
-          <LayoutDashboard className="size-4 text-[#5a6572]" />
-          پنل مدیریت
-        </Link>
+        {hasPermission(PERMISSIONS.adminAccess) && (
+          <Link
+            href={ROUTES.admin}
+            onClick={onNavigate}
+            className="flex h-9 items-center gap-2.5 rounded-[4px] px-2.5 text-[13px] text-[#3f4a57] transition hover:bg-q-hover"
+          >
+            <LayoutDashboard className="size-4 text-[#5a6572]" />
+            پنل مدیریت
+          </Link>
+        )}
       </div>
     </div>
   )

@@ -1,5 +1,11 @@
 import type { LucideIcon } from 'lucide-react'
-import { FileText, History, KeyRound, ShieldUser, Trash2, Users } from 'lucide-react'
+import {
+  CircleUser,
+  KeyRound,
+  LayoutDashboard,
+  ShieldUser,
+  Users,
+} from 'lucide-react'
 
 /** آیتم منوی ناوبری به سبک مترونیک. */
 export interface MenuItem {
@@ -16,31 +22,35 @@ export interface MenuItem {
 export type MenuConfig = MenuItem[]
 
 /**
- * منوی سایدبار: میزکار ویرایش برای همهٔ کاربران واردشده و بخش مدیریت بر اساس مجوز.
- * آیتم‌ها بر اساس مجوزهای دریافتی از بک‌اند فیلتر می‌شوند.
+ * منوی سایدبار «پنل مدیریت» — این پنل از پنل سایت (ویراستار) کاملاً جدا است و
+ * آیتم‌های آن بر اساس مجوزهای دریافتی از بک‌اند فیلتر می‌شوند.
+ * منوهای پنل سایت در components/docs/docs-shell.tsx نگهداری می‌شوند و هرگز
+ * با منوهای مدیریت ترکیب نمی‌شوند.
  */
-export const MENU_SIDEBAR: MenuConfig = [
+export const ADMIN_SIDEBAR: MenuConfig = [
   {
-    title: 'میزکار ویرایش',
-    icon: FileText,
-    children: [
-      { title: 'اسناد من', icon: FileText, path: '/docs' },
-      { title: 'تاریخچهٔ نسخه‌ها', icon: History, path: '/docs/versions' },
-      { title: 'سطل زباله', icon: Trash2, path: '/docs/trash' },
-    ],
+    title: 'داشبورد',
+    icon: LayoutDashboard,
+    path: '/admin',
+    requiredPermission: 'Admin.Access',
   },
   {
-    title: 'مدیریت کاربران',
+    title: 'مدیریت سامانه',
     icon: ShieldUser,
     children: [
-      { title: 'کاربران', icon: Users, path: '/users', requiredPermission: 'Users.Manage' },
-      { title: 'نقش‌ها', icon: ShieldUser, path: '/roles', requiredPermission: 'Roles.Manage' },
+      { title: 'کاربران', icon: Users, path: '/admin/users', requiredPermission: 'Users.Manage' },
+      { title: 'نقش‌ها', icon: ShieldUser, path: '/admin/roles', requiredPermission: 'Roles.Manage' },
       {
         title: 'مجوزها',
         icon: KeyRound,
-        path: '/permissions',
+        path: '/admin/permissions',
         requiredPermission: 'Roles.Manage',
       },
     ],
+  },
+  {
+    title: 'حساب کاربری',
+    icon: CircleUser,
+    path: '/admin/account',
   },
 ]
