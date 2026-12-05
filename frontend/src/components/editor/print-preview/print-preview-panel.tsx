@@ -241,10 +241,22 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
     const container = rowsRef.current
     if (!viewport || !container) return
 
-    const threshold = viewport.scrollTop + viewport.clientHeight * 0.35
+    // موقعیت صفحه‌ها با مستطیل دید سنجیده می‌شود؛ offsetTop نسبت به ردیف خودش است
+    // و در چند ردیف، شمارهٔ صفحه را اشتباه نشان می‌داد.
+    const threshold = viewport.getBoundingClientRect().top + viewport.clientHeight * 0.4
     let visible = 1
+    let rowTop = Number.NEGATIVE_INFINITY
     container.querySelectorAll<HTMLElement>('[data-page-number]').forEach((node) => {
-      if (node.offsetTop <= threshold) visible = Number(node.dataset.pageNumber ?? 1)
+      const top = node.getBoundingClientRect().top
+      if (top > threshold) return
+      const number = Number(node.dataset.pageNumber ?? 1)
+      if (top > rowTop + 1) {
+        rowTop = top
+        visible = number
+      } else if (Math.abs(top - rowTop) <= 1 && number < visible) {
+        // در نمای دوصفحه‌ای، صفحهٔ کوچک‌تر (صفحهٔ سمت راست) صفحهٔ جاری است.
+        visible = number
+      }
     })
     setCurrentPage(visible)
   }, [])
@@ -325,9 +337,9 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
   const zoomIn = () => setZoom(Math.min(300, scalePercent + 10))
   const zoomOut = () => setZoom(Math.max(15, scalePercent - 10))
 
-  const overlaySettings = panelWidth > 0 && panelWidth < 760
-  // فقط وقتی جای کافی هست، تنظیمات بخشی از عرض صفحه را می‌گیرد.
-  const reserveForSettings = overlaySettings && settingsOpen && panelWidth >= 620
+  // در پنل‌های بسیار باریک تنظیمات تمام‌عرض روی صفحه می‌لغزد؛ در بقیهٔ حالت‌ها
+  // ستون تنظیمات جای خودش را در چیدمان می‌گیرد تا صفحهٔ کتاب زیرش پنهان نشود.
+  const overlaySettings = panelWidth > 0 && panelWidth < 620
   const settingsNode = (
     <PrintSettingsPanel
       settings={settings}
@@ -346,7 +358,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
 
   return (
     <div ref={panelRef} className="flex h-full min-h-0 flex-col bg-q-surface">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-q-line px-2.5">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-q-line bg-q-surface px-2.5">
         <BookOpen className="size-4 text-q-brand-ink" />
         <span className="text-[12.5px] font-semibold text-q-ink">پیش‌نمایش چاپ</span>
         <span className="rounded-full bg-q-hover px-2 py-0.5 text-[10px] tabular-nums text-q-soft">
@@ -372,7 +384,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
         </div>
       </header>
 
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-q-line px-2">
+      <div className="q-no-scrollbar flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-q-line bg-q-surface px-2">
         <div className="flex items-center rounded-[5px] border border-q-line">
           <button
             type="button"
@@ -441,9 +453,8 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
           ref={viewportRef}
           onScroll={handleScroll}
           className="q-pp-canvas q-scroll relative min-w-0 flex-1 overflow-auto"
-          style={{ paddingInlineEnd: reserveForSettings ? 286 : 0 }}
         >
-          <div className="flex min-h-full flex-col items-center gap-5 px-5 py-6">
+          <div className="flex min-h-full flex-col items-center gap-7 px-5 py-6">
             {blocks.length === 0 ? (
               <div className="mt-16 max-w-[260px] text-center">
                 <p className="text-[12px] font-medium text-q-soft">هنوز متنی برای صفحه‌بندی نیست</p>
@@ -452,7 +463,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
                 </p>
               </div>
             ) : (
-              <div ref={rowsRef} className="relative flex flex-col items-center gap-5">
+              <div ref={rowsRef} className="relative flex flex-col items-center gap-7">
                 {rows.map((row) => {
                   const isSpreadRow = spread && row.pageIndexes.length === 2
                   const lonePage = spread && row.pageIndexes.length === 1 ? (row.pageIndexes[0] ?? 0) : null
@@ -485,7 +496,9 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
                                 width: geo.widthPx,
                                 height: geo.heightPx,
                                 transform: `scale(${scale})`,
-                                transformOrigin: 'top left',
+                                // در چیدمان راست‌به‌چپ صفحه از لبهٔ راست مقیاس می‌شود،
+                                // وگرنه در زوم‌های کمتر از ۱۰۰٪ محتوا از کادر بیرون می‌زند.
+                                transformOrigin: 'top right',
                               }}
                             >
                               <PrintPage
@@ -539,12 +552,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
 
         {settingsOpen &&
           (overlaySettings ? (
-            <div
-              className={cn(
-                'absolute inset-y-0 z-20 flex flex-col border-s border-q-line bg-q-surface shadow-2xl',
-                panelWidth >= 620 ? 'end-0 w-[286px]' : 'inset-x-0 w-full',
-              )}
-            >
+            <div className="absolute inset-x-0 inset-y-0 z-20 flex w-full flex-col border-s border-q-line bg-q-surface shadow-2xl">
               {settingsNode}
             </div>
           ) : (

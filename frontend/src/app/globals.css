@@ -357,8 +357,8 @@
    پیش‌نمایش چاپ کتاب — صفحهٔ واقعی، حاشیهٔ عطف‌محور، نمای دوصفحه‌ای
    ========================================================================== */
 .q-pp-canvas {
-  background-color: #eceef2;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.1) 1px, transparent 1px);
+  background-color: #e9ebef;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.075) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -447,6 +447,15 @@
 
 .q-pp-item > * {
   margin: 0 !important;
+}
+
+/* زیرخط پیشنهادهای ویرایشگر در صفحهٔ چاپ دیده نمی‌شود؛ متن باید تمیز چاپ شود. */
+.q-pp-flow .q-underline,
+.q-pp-flow [data-suggestion-id] {
+  text-decoration: none !important;
+  background: none !important;
+  padding: 0 !important;
+  cursor: inherit;
 }
 
 .q-pp-flow p {
