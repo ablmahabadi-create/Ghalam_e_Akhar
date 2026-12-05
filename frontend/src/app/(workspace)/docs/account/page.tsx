@@ -17,28 +17,32 @@ export default function AccountPage() {
     <>
       <DocsHeader title="حساب کاربری" subtitle="مشخصات و تنظیمات نمایش میزکار" />
 
-      <main className="w-full max-w-[760px] space-y-4 px-6 pb-20 pt-5 lg:px-9">
-        <section className="rounded-[6px] border border-q-line bg-q-surface p-5">
-          <div className="flex items-center gap-4">
-            <span className="flex size-14 items-center justify-center rounded-full bg-q-brand-soft text-xl font-extrabold text-q-brand-ink">
+      <main className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-20 pt-5 sm:px-6 lg:px-9 lg:pb-16">
+        <section className="rounded-xl border border-q-line bg-q-surface p-4 sm:p-6">
+          <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-q-brand-soft text-lg font-extrabold text-q-brand-ink sm:size-14 sm:text-xl">
               {initials}
             </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-[16px] font-extrabold text-q-ink">{user?.fullName ?? 'کاربر'}</h2>
-              <p className="mt-0.5 truncate text-[12px] text-q-soft">{user?.email ?? '—'}</p>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[16px] font-extrabold leading-6 text-q-ink sm:text-[17px]">
+                {user?.fullName ?? 'کاربر'}
+              </h2>
+              <p className="mt-0.5 truncate text-[12px] leading-5 text-q-soft" dir="ltr">
+                {user?.email ?? '—'}
+              </p>
             </div>
-            <span className="ms-auto inline-flex items-center gap-1 rounded-full bg-q-brand-soft px-2.5 py-1 text-[11px] font-semibold text-q-brand-ink">
+            <span className="inline-flex items-center gap-1 rounded-full bg-q-brand-soft px-2.5 py-1 text-[11px] font-semibold text-q-brand-ink">
               <span className="size-1.5 rounded-full bg-q-brand" />
               {user?.isActive === false ? 'غیرفعال' : 'فعال'}
             </span>
           </div>
 
-          <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-q-line bg-q-canvas px-3 py-2.5">
+          <dl className="mt-5 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+            <div className="rounded-lg border border-q-line bg-q-canvas px-3 py-2.5">
               <dt className="text-[10.5px] text-q-faint">نام کاربری</dt>
               <dd className="mt-0.5 text-[13px] font-semibold text-q-ink">{user?.username ?? '—'}</dd>
             </div>
-            <div className="rounded-xl border border-q-line bg-q-canvas px-3 py-2.5">
+            <div className="rounded-lg border border-q-line bg-q-canvas px-3 py-2.5">
               <dt className="text-[10.5px] text-q-faint">تعداد مجوزهای فعال</dt>
               <dd className="mt-0.5 text-[13px] font-semibold text-q-ink">
                 {faNumber(user?.permissions.length ?? 0)}
@@ -66,9 +70,9 @@ export default function AccountPage() {
           </div>
         </section>
 
-        <section className="rounded-[6px] border border-q-line bg-q-surface p-5">
+        <section className="rounded-xl border border-q-line bg-q-surface p-4 sm:p-6">
           <h3 className="text-[14px] font-bold text-q-ink">ظاهر میزکار</h3>
-          <p className="mt-0.5 text-[11.5px] text-q-soft">
+          <p className="mt-1 text-[11.5px] leading-5 text-q-soft">
             حالت نمایش را انتخاب کنید. ویرایشگر و کارت‌ها با همان حالت هم‌رنگ می‌شوند.
           </p>
 
@@ -104,9 +108,9 @@ export default function AccountPage() {
           </p>
         </section>
 
-        <section className="rounded-[6px] border border-q-line bg-q-surface p-5">
+        <section className="rounded-xl border border-q-line bg-q-surface p-4 sm:p-6">
           <h3 className="text-[14px] font-bold text-q-ink">خروج از حساب</h3>
-          <p className="mt-0.5 text-[11.5px] text-q-soft">
+          <p className="mt-1 text-[11.5px] leading-5 text-q-soft">
             با خروج، توکن‌های نشست از مرورگر پاک می‌شوند و برای ادامه باید دوباره وارد شوید.
           </p>
           <button

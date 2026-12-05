@@ -78,10 +78,10 @@ export function EditorTopbar({
   const categoryMap = new Map(categories.map((item) => [item.categoryKey, item]))
 
   return (
-    <header className="q-no-print relative z-30 flex h-12 shrink-0 items-center gap-1 border-b border-q-line bg-q-surface px-2 sm:px-3">
+    <header className="q-no-print relative z-30 flex h-12 shrink-0 items-center gap-1 border-b border-q-line bg-q-surface px-2 sm:gap-1.5 sm:px-3">
       <Link
         href="/docs"
-        className="flex size-[26px] items-center justify-center rounded-full bg-q-brand text-[11px] font-extrabold text-white"
+        className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-q-brand text-[11px] font-extrabold text-white"
         aria-label="بازگشت به اسناد"
         title="بازگشت به اسناد"
       >
@@ -111,31 +111,31 @@ export function EditorTopbar({
           }}
           aria-label="عنوان سند"
           placeholder="سند بدون عنوان"
-          className="w-[170px] truncate rounded-[4px] border border-transparent bg-transparent px-2 py-1 text-center text-[13px] text-[#3f4a57] outline-none transition hover:border-q-line focus:border-[#cfd4dc] focus:bg-q-surface sm:w-[260px]"
+          className="w-full max-w-[120px] truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-center text-[13px] text-[#3f4a57] outline-none transition hover:border-q-line focus:border-[#cfd4dc] focus:bg-q-surface sm:max-w-[260px]"
         />
         <SaveIndicator state={saveState} />
 
         <button
           type="button"
           onClick={onOpenGoals}
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-[#cfd4dc] px-2 text-[11.5px] font-medium text-[#3f4a57] transition hover:bg-q-hover"
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#cfd4dc] px-1.5 text-[11.5px] font-medium text-[#3f4a57] transition hover:bg-q-hover sm:px-2"
           title="اهداف نگارشی"
         >
           <Target className="size-3.5" />
-          اهداف
+          <span className="hidden sm:inline">اهداف</span>
         </button>
 
         <div className="relative shrink-0" ref={scoreRef}>
           <button
             type="button"
             onClick={() => setScoreOpen((value) => !value)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[4px] border border-[#cfd4dc] px-2 text-[11.5px] text-[#3f4a57] transition hover:bg-q-hover"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#cfd4dc] px-1.5 text-[11.5px] text-[#3f4a57] transition hover:bg-q-hover sm:px-2"
             aria-expanded={scoreOpen}
             title="امتیاز کلی سند"
           >
             {analyzing && <Loader2 className="size-3 animate-spin text-q-faint" />}
             <span className="font-semibold tabular-nums">{faNumber(score)}</span>
-            امتیاز کلی
+            <span className="hidden sm:inline">امتیاز کلی</span>
           </button>
 
         {scoreOpen && (

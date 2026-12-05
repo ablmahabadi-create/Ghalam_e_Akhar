@@ -485,7 +485,7 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
         )}
 
         <main className="q-print-area min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[810px] px-5 pb-24 pt-14 sm:px-10">
+          <div className="mx-auto w-full max-w-[810px] px-4 pb-24 pt-8 sm:px-10 sm:pt-12">
             <div className="q-editor" data-size={fontSize}>
               <EditorContent editor={editor} className="min-h-[62vh]" />
             </div>

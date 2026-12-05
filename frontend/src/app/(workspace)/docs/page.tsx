@@ -166,7 +166,7 @@ export default function DocumentsPage() {
         end={<SearchBox value={search} onChange={setSearch} />}
       />
 
-      <main className="px-6 pb-20 pt-7 lg:px-9">
+      <main className="px-4 pb-20 pt-6 sm:px-6 lg:px-9 lg:pb-16">
         {error && (
           <div className="mb-5">
             <ErrorBanner message={error} onClose={() => setError(null)} />
@@ -174,7 +174,7 @@ export default function DocumentsPage() {
         )}
 
         {loading ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {Array.from({ length: 6 }).map((_, index) => (
               <CardSkeleton key={index} />
             ))}
@@ -210,12 +210,17 @@ export default function DocumentsPage() {
             />
           )
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-9">
             {groups.map((group) => (
               <section key={group.label}>
-                <h2 className="mb-3 text-[12.5px] font-medium text-q-soft">{group.label}</h2>
+                <div className="mb-3 flex items-baseline gap-1.5">
+                  <h2 className="text-[12.5px] font-bold text-q-ink">{group.label}</h2>
+                  <span className="text-[11.5px] font-medium text-q-faint tabular-nums">
+                    {faNumber(group.items.length)}
+                  </span>
+                </div>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                   {group.items.map((doc) => (
                     <div key={doc.id} className="relative">
                       <DocCard

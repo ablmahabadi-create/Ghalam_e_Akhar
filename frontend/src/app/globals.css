@@ -54,11 +54,49 @@
 
   html {
     font-family: 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    font-optical-sizing: auto;
   }
 
   body {
     background-color: rgb(var(--background));
     color: rgb(var(--foreground));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
+  }
+
+  /* سلسله‌مراتب تایپوگرافی: عنوان‌ها متعادل، متن‌ها بدون خط تنها */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    text-wrap: balance;
+    letter-spacing: -0.011em;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* اعداد فارسی هم‌عرض تا ستون‌ها نلرزند */
+  .tabular-nums,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -298,6 +336,21 @@
 /* پیمایش نرم و پنهان‌کاری اسکرول‌بار باریک */
 .q-scroll {
   scrollbar-width: thin;
+}
+
+/* احترام به ناحیهٔ ایمن دستگاه‌های همراه */
+.q-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* اسکرول افقی بدون اسکرول‌بار (نوارهای زبانه در موبایل) */
+.q-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.q-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* چاپ */

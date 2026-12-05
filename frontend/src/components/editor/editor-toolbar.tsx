@@ -79,7 +79,8 @@ export function EditorToolbar({
   }
 
   return (
-    <div className="q-no-print relative flex h-11 shrink-0 items-center gap-0.5 border-t border-q-line bg-q-surface px-3">
+    <div className="q-no-print relative flex h-11 shrink-0 items-center gap-1 border-t border-q-line bg-q-surface px-2 sm:px-3">
+      <div className="q-no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
       <ToolButton label="درشت" active={editor?.isActive('bold')} disabled={!canEdit} onClick={() => editor?.chain().focus().toggleBold().run()}>
         <Bold className="size-[15px]" />
       </ToolButton>
@@ -125,7 +126,9 @@ export function EditorToolbar({
         <Eraser className="size-[15px]" />
       </ToolButton>
 
-      <div className="relative ms-auto">
+      </div>
+
+      <div className="relative ms-1 shrink-0">
         <button
           type="button"
           onClick={() => setStatsOpen((value) => !value)}

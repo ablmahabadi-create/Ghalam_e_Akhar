@@ -72,14 +72,14 @@ export default function VersionsPage() {
         }
       />
 
-      <main className="px-6 pb-20 pt-5 lg:px-9">
+      <main className="px-4 pb-20 pt-5 sm:px-6 lg:px-9 lg:pb-16">
         {error && (
           <div className="mb-4">
             <ErrorBanner message={error} onClose={() => setError(null)} />
           </div>
         )}
 
-        <p className="mb-4 text-[12px] leading-6 text-q-soft">
+        <p className="mb-5 max-w-2xl rounded-xl border border-q-line bg-q-canvas px-3.5 py-3 text-[12px] leading-6 text-q-soft">
           قلم آخر هنگام ویرایش، به‌طور خودکار نسخه‌های تاریخی می‌سازد. با بازگردانی یک نسخه، محتوای
           سند به همان لحظه برمی‌گردد و نسخهٔ فعلی هم پیش از بازگردانی ثبت می‌شود.
         </p>
@@ -102,34 +102,45 @@ export default function VersionsPage() {
             }
           />
         ) : (
-          <ol className="divide-y divide-q-line border-y border-q-line">
+          <ol className="divide-y divide-q-line overflow-hidden rounded-xl border border-q-line">
             {versions.map((version) => (
               <li
                 key={version.id}
-                className="flex flex-wrap items-center gap-3 bg-q-surface px-2 py-3 transition hover:bg-q-hover"
+                className="flex flex-col gap-3 bg-q-surface px-3.5 py-4 transition hover:bg-q-hover sm:flex-row sm:items-center sm:gap-4 sm:px-3 sm:py-3.5"
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-[4px] bg-q-brand-soft text-[11px] font-bold text-q-brand-ink">
-                  v{faNumber(version.versionNumber)}
-                </span>
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-q-brand-soft text-[11px] font-bold text-q-brand-ink tabular-nums">
+                    v{faNumber(version.versionNumber)}
+                  </span>
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-q-ink">{version.documentTitle}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-q-soft">
-                    {version.changeNote ?? 'ذخیرهٔ خودکار'} · {faNumber(version.wordCount)} واژه ·{' '}
-                    {formatDateTime(version.createdAt)}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-bold leading-5 text-q-ink">
+                      {version.documentTitle}
+                    </p>
+                    <p className="mt-1 truncate text-[11px] leading-4 text-q-soft">
+                      {version.changeNote ?? 'ذخیرهٔ خودکار'} · {faNumber(version.wordCount)} واژه ·{' '}
+                      {formatDateTime(version.createdAt)}
+                    </p>
+                  </div>
                 </div>
 
-                <span className="text-[11px] text-q-faint">{timeAgo(version.createdAt)}</span>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <span className="text-[11px] leading-4 text-q-faint sm:hidden">
+                    {timeAgo(version.createdAt)}
+                  </span>
+                  <span className="hidden w-16 shrink-0 text-end text-[11px] leading-4 text-q-faint sm:block">
+                    {timeAgo(version.createdAt)}
+                  </span>
 
-                <button
-                  type="button"
-                  className={qBtn.outline}
-                  onClick={() => void openPreview(version)}
-                  disabled={previewLoading}
-                >
-                  مشاهده
-                </button>
+                  <button
+                    type="button"
+                    className={`${qBtn.outline} flex-1 sm:flex-none`}
+                    onClick={() => void openPreview(version)}
+                    disabled={previewLoading}
+                  >
+                    مشاهده
+                  </button>
+                </div>
               </li>
             ))}
           </ol>

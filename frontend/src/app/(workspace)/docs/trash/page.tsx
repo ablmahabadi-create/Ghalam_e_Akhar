@@ -74,20 +74,20 @@ export default function TrashPage() {
         }
       />
 
-      <main className="px-6 pb-20 pt-5 lg:px-9">
+      <main className="px-4 pb-20 pt-5 sm:px-6 lg:px-9 lg:pb-16">
         {error && (
           <div className="mb-4">
             <ErrorBanner message={error} onClose={() => setError(null)} />
           </div>
         )}
 
-        <p className="mb-4 text-[12px] leading-6 text-q-soft">
+        <p className="mb-5 max-w-2xl rounded-xl border border-q-line bg-q-canvas px-3.5 py-3 text-[12px] leading-6 text-q-soft">
           اسناد حذف‌شده تا زمانی که به‌صورت دائمی پاک نشوند در این بخش می‌مانند. بازگردانی، سند را به
           فهرست اسناد شما برمی‌گرداند.
         </p>
 
         {loading ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {Array.from({ length: 3 }).map((_, index) => (
               <CardSkeleton key={index} />
             ))}
@@ -104,7 +104,7 @@ export default function TrashPage() {
             }
           />
         ) : (
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {documents.map((doc) => (
               <div key={doc.id} className="relative">
                 <DocCard
