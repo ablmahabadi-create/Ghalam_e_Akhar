@@ -4,6 +4,7 @@ using QalamAkhar.Application.Features.Admin.Services;
 using QalamAkhar.Application.Features.Auth.Services;
 using QalamAkhar.Application.Features.Auth.Validators;
 using QalamAkhar.Application.Features.Documents.Analysis;
+using QalamAkhar.Application.Features.Books.Services;
 using QalamAkhar.Application.Features.Documents.Services;
 using QalamAkhar.Application.Features.Menus.Services;
 
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentAnalysisService, DocumentAnalysisService>();
         services.AddScoped<IRewriteService, LocalRewriteService>();
         services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<IBookService, BookService>();
 
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
