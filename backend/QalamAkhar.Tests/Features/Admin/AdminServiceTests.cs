@@ -354,6 +354,18 @@ public sealed class AdminServiceTests
     }
 
     [TestMethod]
+    public async Task GetUsers_ShouldReturnSeededUsers()
+    {
+        var db = CreateSeededDb();
+        var service = CreateService(db);
+
+        var users = await service.GetUsersAsync();
+
+        Assert.IsTrue(users.Count >= 1);
+        Assert.IsTrue(users.Any(u => u.Username == "mahdi"));
+    }
+
+    [TestMethod]
     public async Task ReplaceUserRoles_WithUnknownRole_ShouldThrowValidation()
     {
         var db = CreateSeededDb();

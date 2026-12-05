@@ -93,6 +93,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
   const [fontBusy, setFontBusy] = useState(false)
   const [fontRevision, setFontRevision] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
+  const [pendingFont, setPendingFont] = useState<StoredFont | null>(null)
 
   const panelRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -286,17 +287,9 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
           return
         }
 
-        const next = [...customFonts, stored]
-        setCustomFonts(next)
-        const persisted = persistFonts(next)
-        setFontRevision((value) => value + 1)
-        setSettings((current) => ({
-          ...current,
-          body: { ...current.body, fontFamily: fontStack(stored.family) },
-        }))
-        if (!persisted) {
-          setNotice('فضای ذخیره‌سازی مرورگر برای این فونت کافی نبود؛ تا پایان این نشست در دسترس است.')
-        }
+        // پیش‌نمایش قبل از اعمال: فونت ثبت می‌شود اما تا تأیید کاربر ذخیره نمی‌گردد.
+        setPendingFont(stored)
+        setNotice(null)
       } catch (cause) {
         setNotice(cause instanceof Error ? cause.message : 'بارگذاری فونت ناموفق بود.')
       } finally {
@@ -334,6 +327,26 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
     [customFonts],
   )
 
+  const confirmFont = useCallback(() => {
+    if (!pendingFont) return
+    const next = [...customFonts, pendingFont]
+    setCustomFonts(next)
+    const persisted = persistFonts(next)
+    setFontRevision((value) => value + 1)
+    setSettings((current) => ({
+      ...current,
+      body: { ...current.body, fontFamily: fontStack(pendingFont.family) },
+    }))
+    if (!persisted) {
+      setNotice('فضای ذخیره‌سازی مرورگر برای این فونت کافی نبود؛ تا پایان این نشست در دسترس است.')
+    }
+    setPendingFont(null)
+  }, [pendingFont, customFonts])
+
+  const cancelFont = useCallback(() => {
+    setPendingFont(null)
+  }, [])
+
   const zoomIn = () => setZoom(Math.min(300, scalePercent + 10))
   const zoomOut = () => setZoom(Math.max(15, scalePercent - 10))
 
@@ -353,6 +366,9 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
       onRemoveFont={removeFont}
       fontBusy={fontBusy}
       notice={notice}
+      pendingFont={pendingFont}
+      onConfirmFont={confirmFont}
+      onCancelFont={cancelFont}
     />
   )
 

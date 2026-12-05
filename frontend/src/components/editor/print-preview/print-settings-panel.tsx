@@ -308,6 +308,9 @@ export interface PrintSettingsPanelProps {
   onRemoveFont: (id: string) => void
   fontBusy: boolean
   notice: string | null
+  pendingFont: StoredFont | null
+  onConfirmFont: () => void
+  onCancelFont: () => void
 }
 
 /** ستون تنظیمات پیش‌نمایش چاپ: قطع، حاشیه، تایپوگرافی، سرصفحه، کاغذ. */
@@ -320,6 +323,9 @@ export function PrintSettingsPanel({
   onRemoveFont,
   fontBusy,
   notice,
+  pendingFont,
+  onConfirmFont,
+  onCancelFont,
 }: PrintSettingsPanelProps) {
   const [presets, setPresets] = useState<PagePreset[]>([])
   const [presetName, setPresetName] = useState('')
@@ -578,6 +584,26 @@ export function PrintSettingsPanel({
                   </button>
                 </span>
               ))}
+            </div>
+          )}
+
+          {pendingFont && (
+            <div className="space-y-2 rounded-[6px] border border-q-brand/40 bg-q-brand-soft/40 p-2.5">
+              <p className="text-[10.5px] font-semibold text-q-brand-ink">پیش‌نمایش فونت: {pendingFont.label}</p>
+              <p
+                style={{ fontFamily: `"${pendingFont.family}"` }}
+                className="text-[13px] leading-7 text-q-ink"
+              >
+                نمونهٔ متن فارسی — The quick brown fox jumps over the lazy dog ۰۱۲۳۴۵۶۷۸۹
+              </p>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={onConfirmFont} className={cn(miniButton, 'flex-1 bg-q-brand text-white hover:bg-q-brand-ink')}>
+                  اعمال فونت
+                </button>
+                <button type="button" onClick={onCancelFont} className={cn(miniButton, 'flex-1')}>
+                  انصراف
+                </button>
+              </div>
             </div>
           )}
 

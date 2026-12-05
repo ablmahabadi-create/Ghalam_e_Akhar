@@ -68,8 +68,17 @@ builder.Services.AddCors(options =>
 // مستندسازی OpenAPI و رابط Scalar
 builder.Services.AddOpenApi();
 
+// ثبت لاگ درخواست‌ها برای مانیتورینگ (بدون بدنهٔ حساس)
+builder.Services.AddHttpLogging(options =>
+{
+    options.LoggingFields = Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.RequestPath
+        | Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.ResponseStatusCode
+        | Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
+});
+
 var app = builder.Build();
 
+app.UseHttpLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseCors("Frontend");
 app.UseAuthentication();
