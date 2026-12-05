@@ -1,0 +1,295 @@
+using System.Text.Json;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using QalamAkhar.Application.Common.Exceptions;
+using QalamAkhar.Application.Common.Interfaces;
+using QalamAkhar.Application.Features.Books.DTOs;
+using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Application.Features.Books.Services;
+using QalamAkhar.Application.Features.Books.Validators;
+using QalamAkhar.Domain.Entities;
+using QalamAkhar.Domain.Enums;
+using QalamAkhar.Infrastructure.Documents;
+using QalamAkhar.Infrastructure.Persistence;
+using QalamAkhar.Tests.Fakes;
+
+namespace QalamAkhar.Tests.Features.Books;
+
+/// <summary>
+/// آزمون‌های سرویس کتاب: تصمیم پیشنهاد، پیشرفت ویرایش و خروجی docx با حفظ ساختار.
+/// </summary>
+[TestClass]
+public sealed class BookServiceTests
+{
+    private const string ParagraphSeparator = "\n\n";
+
+    private static byte[] BuildDocx(Action<Body> build)
+    {
+        using var stream = new MemoryStream();
+        using (var package = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
+        {
+            var mainPart = package.AddMainDocumentPart();
+            var body = new Body();
+            mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(body);
+            build(body);
+            mainPart.Document.Save();
+        }
+
+        return stream.ToArray();
+    }
+
+    private static string CurrentUserId => "11111111-1111-1111-1111-111111111111";
+
+    private static (BookService Service, AppDbContext Db, InMemoryBookFileStorage Storage) CreateService()
+    {
+        var db = TestDb.Create();
+        var storage = new InMemoryBookFileStorage();
+        var service = new BookService(
+            db,
+            new FakeCurrentUser(Guid.Parse(CurrentUserId)),
+            storage,
+            new DocxBookExporter(),
+            new BookProcessingChannel(),
+            new UpdateProgressRequestValidator());
+
+        return (service, db, storage);
+    }
+
+    private static async Task<(Guid BookId, Guid ChunkId)> SeedChunkedBookAsync(
+        AppDbContext db,
+        InMemoryBookFileStorage storage,
+        byte[] docx)
+    {
+        var bookId = Guid.NewGuid();
+        var storagePath = storage.SaveBytes(bookId, docx);
+
+        var book = new BookDocument
+        {
+            Id = bookId,
+            UserId = Guid.Parse(CurrentUserId),
+            Title = "کتاب آزمایشی",
+            OriginalFilePath = storagePath,
+            OriginalFileName = "book.docx",
+            TotalChunks = 1,
+            ProcessedChunks = 1,
+            Status = BookDocumentStatus.Ready
+        };
+
+        db.BookDocuments.Add(book);
+
+        // متن چانک مطابق خروجی واقعی چانک‌بند: دو پاراگراف با جداکننده.
+        var chunk = new BookChunk
+        {
+            BookDocumentId = bookId,
+            ChunkIndex = 0,
+            ChapterTitle = "فصل آزمایشی",
+            OriginalText = $"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.",
+            EditedText = null,
+            WordCount = 10,
+            ElementMappingJson = "[0,1]",
+            Status = BookChunkStatus.Completed
+        };
+
+        db.BookChunks.Add(chunk);
+
+        db.ChunkSuggestions.Add(new ChunkSuggestion
+        {
+            BookChunkId = chunk.Id,
+            Category = SuggestionCategory.Correctness,
+            Status = SuggestionStatus.Pending,
+            StartOffset = 1,
+            EndOffset = 2,
+            OriginalText = "ي",
+            SuggestedText = "ی",
+            Explanation = "اصلاح حرف عربی."
+        });
+
+        db.ChunkSuggestions.Add(new ChunkSuggestion
+        {
+            BookChunkId = chunk.Id,
+            Category = SuggestionCategory.Correctness,
+            Status = SuggestionStatus.Pending,
+            StartOffset = 20,
+            EndOffset = 21,
+            OriginalText = "ك",
+            SuggestedText = "ک",
+            Explanation = "اصلاح حرف عربی."
+        });
+
+        await db.SaveChangesAsync();
+        return (book.Id, chunk.Id);
+    }
+
+    [TestMethod]
+    public async Task DecideSuggestion_Accept_ShouldRebuildEditedTextWithoutBreakingOtherOffsets()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body =>
+        {
+            body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
+            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
+        });
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+
+        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
+        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true);
+
+        Assert.AreEqual(SuggestionStatus.Accepted, decision.Status);
+        Assert.AreEqual($"این جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.", decision.EditedText);
+
+        // متن ویراسته در پایگاه داده هم ذخیره شده باشد.
+        var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
+        Assert.AreEqual(decision.EditedText, chunk.EditedText);
+
+        // پذیرش پیشنهاد دوم روی آفست پیش از خودش باید بدون تداخل کار کند.
+        var second = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 20);
+        var decision2 = await service.DecideSuggestionAsync(bookId, chunkId, second.Id, accept: true);
+        Assert.AreEqual($"این جملهٔ اول است.{ParagraphSeparator}کتاب در حال ویرایش است.", decision2.EditedText);
+    }
+
+    [TestMethod]
+    public async Task DecideSuggestion_Dismiss_ShouldKeepTextUnchanged()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body =>
+        {
+            body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
+            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
+        });
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+
+        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
+        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: false);
+
+        Assert.AreEqual(SuggestionStatus.Dismissed, decision.Status);
+        Assert.AreEqual($"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.", decision.EditedText);
+    }
+
+    [TestMethod]
+    public async Task DecideSuggestion_WithForeignBook_ShouldThrowNotFound()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("اين است.")))));
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+
+        // کاربر دیگری سعی می‌کند به کتاب دسترسی پیدا کند.
+        var service2 = new BookService(
+            db,
+            new FakeCurrentUser(Guid.NewGuid()),
+            storage,
+            new DocxBookExporter(),
+            new BookProcessingChannel(),
+            new UpdateProgressRequestValidator());
+
+        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
+
+        await Assert.ThrowsExceptionAsync<NotFoundException>(
+            () => service2.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true));
+    }
+
+    [TestMethod]
+    public async Task UpdateProgress_WithOutOfRangeIndex_ShouldThrowValidation()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("اين است.")))));
+        var (bookId, _) = await SeedChunkedBookAsync(db, storage, docx);
+
+        await Assert.ThrowsExceptionAsync<ValidationException>(
+            () => service.UpdateProgressAsync(bookId, new(5)));
+
+        var status = await service.UpdateProgressAsync(bookId, new(0));
+        Assert.AreEqual(0, status.LastEditedChunkIndex);
+    }
+
+    [TestMethod]
+    public async Task Export_ShouldReplaceOnlyEditedParagraphsAndKeepStructure()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body =>
+        {
+            // پاراگراف ویراستهٔ نخست با دو Run (بولد + عادی).
+            var paragraph = new Paragraph();
+            paragraph.Append(new Run(
+                new RunProperties(new Bold()),
+                new Text("اين") { Space = SpaceProcessingModeValues.Preserve }));
+            paragraph.Append(new Run(new Text(" جملهٔ اول است.") { Space = SpaceProcessingModeValues.Preserve }));
+            body.Append(paragraph);
+
+            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
+
+            // جدول و پاراگراف پایانی: پس از خروجی باید دست‌نخورده بمانند.
+            var cell = new TableCell(new Paragraph(new Run(new Text("متن جدول"))));
+            body.Append(new Table(new TableRow(cell)));
+            body.Append(new Paragraph(new Run(new Text("پاراگراف پایانی دست‌نخورده."))));
+        });
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+
+        // پیشنهاد سوم برای پاراگراف جدول — نباید پذیرفته شود چون جدول نباید تغییر کند؛ در واقع
+        // آفست‌ها به متن چانک اشاره دارند و جدول در متن چانک نیست (متن چانک دو پاراگراف بدنه است).
+        var first = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
+        var second = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 20);
+        await service.DecideSuggestionAsync(bookId, chunkId, first.Id, accept: true);
+        await service.DecideSuggestionAsync(bookId, chunkId, second.Id, accept: true);
+
+        var (content, fileName, contentType) = await service.ExportAsync(bookId);
+
+        Assert.IsTrue(fileName.EndsWith(".docx"));
+        Assert.AreEqual("application/vnd.openxmlformats-officedocument.wordprocessingml.document", contentType);
+
+        using var stream = new MemoryStream(content);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var body = package.MainDocumentPart!.Document!.Body!;
+
+        var paragraphs = body.Descendants<Paragraph>().ToList();
+
+        // پاراگراف نخست: متن ویراسته در همان پاراگراف و قالب بولد نخستین Run حفظ شده است.
+        Assert.AreEqual("این جملهٔ اول است.", paragraphs[0].InnerText);
+        Assert.IsNotNull(paragraphs[0].Descendants<Run>().First().RunProperties?.Bold);
+
+        // پاراگراف دوم: متن ویراستهٔ دوم.
+        Assert.AreEqual("کتاب در حال ویرایش است.", paragraphs[1].InnerText);
+
+        // جدول: متن آن عیناً مانده و ساختار جدول حفظ شده است.
+        var table = body.Elements<Table>().Single();
+        Assert.AreEqual("متن جدول", table.Descendants<Paragraph>().First().InnerText);
+        Assert.AreEqual("متن جدول", paragraphs[2].InnerText);
+
+        // پاراگراف پایانی: کاملاً دست‌خورده.
+        Assert.AreEqual("پاراگراف پایانی دست‌نخورده.", paragraphs[3].InnerText);
+
+        // هیچ پاراگرافی اضافه یا کم نشده باشد.
+        Assert.AreEqual(4, paragraphs.Count);
+    }
+
+    [TestMethod]
+    public async Task Export_WithUnchangedChunk_ShouldLeaveParagraphRunsUntouched()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body =>
+        {
+            body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
+            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
+        });
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+
+        // هر دو پیشنهاد رد می‌شوند؛ خروجی باید عین فایل اصلی باشد.
+        foreach (var suggestion in await db.ChunkSuggestions.Where(s => s.BookChunkId == chunkId).ToListAsync())
+        {
+            await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: false);
+        }
+
+        var (content, _, _) = await service.ExportAsync(bookId);
+
+        using var stream = new MemoryStream(content);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var paragraphs = package.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().ToList();
+
+        Assert.AreEqual("اين جملهٔ اول است.", paragraphs[0].InnerText);
+        Assert.AreEqual("كتاب در حال ویرایش است.", paragraphs[1].InnerText);
+    }
+}
