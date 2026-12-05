@@ -6,7 +6,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:p-10">
-        <Card className="w-full max-w-[400px] rounded-2xl">
+        <Card className="w-full max-w-[400px] rounded-2xl fade-in-up">
           <CardContent className="p-5 sm:p-7">{children}</CardContent>
         </Card>
       </div>

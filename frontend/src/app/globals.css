@@ -161,7 +161,7 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm;
+    @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm transition-shadow duration-200 hover:shadow-md;
   }
 
   .card-header {
@@ -169,11 +169,11 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98];
   }
 
   .btn-primary {
-    @apply bg-primary text-primary-foreground hover:opacity-90;
+    @apply bg-primary text-primary-foreground hover:opacity-90 hover:shadow-md;
   }
 
   .btn-secondary {
@@ -186,6 +186,26 @@
 
   .input-field {
     @apply h-[2.125rem] w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring;
+  }
+
+  /* ظهور تدریجی برای بلوک‌های صفحه (بدون تغییر رنگ/تم) */
+  .fade-in-up {
+    animation: fadeInUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .fade-in-up-delay-1 { animation-delay: 60ms; }
+  .fade-in-up-delay-2 { animation-delay: 120ms; }
+  .fade-in-up-delay-3 { animation-delay: 180ms; }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
