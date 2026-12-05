@@ -9,6 +9,11 @@
     docs checklist، feat(books) ۱ تا ۳، fixهای migration/snapshot/service و test(books)
 - [x] push تغییرات محلی سالم (جداسازی پنل مدیریت/سایت) با commitهای معنادار
 - [x] ساخت `DOCS/BOOK_PROCESSING_CHECKLIST.md` (همین فایل)
+- [x] بازبینی مجدد تطابق کامل مخزن (blob SHA همهٔ ۲۵۷ فایل با بازسازی درخت‌های git در ۱۴۰۴/۰۹/۱۴):
+      همهٔ مسیرها یکسان، به‌جز `AuthServiceTests.cs` که در مخزن نسخهٔ خراب قرار گرفته بود
+      (حذف اشتباهی `using Microsoft.Extensions.Options` و `Assert` → خطای کامپایل و شکست تست)
+      که با نسخهٔ سالم محلی جایگزین شد؛ فایل اضافی `frontend/package-lock.json` در نسخهٔ محلی
+      نیز حذف شد تا دقیقاً با مخزن یکسان شود
 
 ## ۱. زیرساخت پردازش پس‌زمینه
 - [x] بستهٔ DocumentFormat.OpenXml 3.5.1 در CPM و پروژهٔ Infrastructure ثبت شده است
@@ -63,3 +68,6 @@
 - [x] commitهای معنادار جداگانه (مدل/قرارداد، زیرساخت، API، migration، آزمون‌ها)
 - [x] push همهٔ تغییرات به مخزن اصلی و گزارش خروجی واقعی دستورها
       (تطبیق blob SHA همهٔ فایل‌های migration: Designer، body و Snapshot با نسخهٔ محلی یکسان شد)
+- [x] اجرای مجدد پس از تعمیر فایل تست: «Build succeeded. 0 Warning(s), 0 Error(s)» و
+      «Passed! - Failed: 0, Passed: 106, Skipped: 0, Total: 106»؛ push نسخهٔ سالم
+      `AuthServiceTests.cs` به مخزن و تطبیق blob SHA پس از push
