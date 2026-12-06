@@ -333,13 +333,14 @@ public sealed class BookService : IBookService
         foreach (var chunk in chunks)
         {
             var originalEditorText = chunk.EditedText ?? chunk.OriginalText;
-            var editedText = chunk.EditorHtml is not null && chunk.EditorHtml != HtmlText.FromPlainText(originalEditorText)
+            var editorChanged = chunk.EditorHtml is not null && chunk.EditorHtml != HtmlText.FromPlainText(originalEditorText);
+            var editedText = editorChanged
                 ? HtmlText.ToPlainText(chunk.EditorHtml)
                 : chunk.EditedText;
 
             if (editedText is not null)
             {
-                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText));
+                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText, editorChanged));
             }
         }
 

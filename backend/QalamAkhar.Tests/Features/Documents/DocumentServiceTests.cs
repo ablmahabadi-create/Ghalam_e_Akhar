@@ -43,6 +43,44 @@ public sealed class DocumentServiceTests
     }
 
     [TestMethod]
+    public async Task OpenBookChunk_ReopensSavedEditsAndChecksBookOwnershipAndTrash()
+    {
+        var (db, service, owner) = CreateContext();
+        using var context = db;
+        var book = new QalamAkhar.Domain.Entities.BookDocument
+        {
+            UserId = owner,
+            Title = "کتاب آزمایشی",
+            Status = BookDocumentStatus.Ready
+        };
+        var chunk = new QalamAkhar.Domain.Entities.BookChunk
+        {
+            BookDocument = book,
+            OriginalText = "متن اولیه",
+            EditedText = "متن اصلاح‌شده",
+            Status = BookChunkStatus.Completed
+        };
+        db.BookChunks.Add(chunk);
+        await db.SaveChangesAsync();
+
+        var editor = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
+        Assert.AreEqual("متن اصلاح‌شده", editor.PlainText);
+        await service.UpdateDocumentAsync(editor.Id, new UpdateDocumentRequest(null, SampleHtml, null), CancellationToken.None);
+        var reopened = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
+        Assert.AreEqual(editor.Id, reopened.Id);
+        Assert.AreEqual(SampleHtml, reopened.Content);
+        Assert.IsTrue((await service.GetVersionsAsync(editor.Id, CancellationToken.None)).Count > 0);
+
+        var other = CreateService(db, Guid.NewGuid());
+        await Assert.ThrowsExceptionAsync<NotFoundException>(
+            () => other.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None));
+        book.IsDeleted = true;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsExceptionAsync<NotFoundException>(
+            () => service.GetDocumentAsync(editor.Id, CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task CreateDocument_PersistsAndCreatesInitialVersion()
     {
         var (db, service, _) = CreateContext();

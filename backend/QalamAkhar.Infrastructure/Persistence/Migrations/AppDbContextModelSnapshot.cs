@@ -215,6 +215,9 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BookChunkId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("text");
@@ -257,6 +260,9 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BookChunkId")
+                        .IsUnique();
 
                     b.HasIndex("UserId", "Title");
 
@@ -701,11 +707,18 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("QalamAkhar.Domain.Entities.Document", b =>
                 {
+                    b.HasOne("QalamAkhar.Domain.Entities.BookChunk", "BookChunk")
+                        .WithOne()
+                        .HasForeignKey("QalamAkhar.Domain.Entities.Document", "BookChunkId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("QalamAkhar.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("BookChunk");
 
                     b.Navigation("User");
                 });

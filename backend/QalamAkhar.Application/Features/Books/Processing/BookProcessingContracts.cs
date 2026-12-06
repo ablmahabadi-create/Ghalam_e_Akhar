@@ -21,7 +21,7 @@ public sealed record BookChunkingResult(
 /// <summary>
 /// ویرایش یک چانک برای اعمال در خروجی؛ نگاشت ایندکس پاراگراف‌ها + متن ویراسته.
 /// </summary>
-public sealed record BookChunkEdit(string ElementMappingJson, string EditedText);
+public sealed record BookChunkEdit(string ElementMappingJson, string EditedText, bool AllowParagraphChanges = false);
 
 /// <summary>
 /// قرارداد چانک‌بندی سند docx؛ پیاده‌سازی در لایهٔ Infrastructure با DocumentFormat.OpenXml.

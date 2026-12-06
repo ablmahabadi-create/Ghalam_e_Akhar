@@ -60,6 +60,11 @@ public sealed class DocxBookExporter : IBookExporter
             }
 
             var lines = edit.EditedText.Split(ParagraphSeparator);
+            if (lines.Length != mapping.Count && !edit.AllowParagraphChanges)
+            {
+                continue;
+            }
+
             for (var k = 0; k < mapping.Count; k++)
             {
                 var paragraphIndex = mapping[k];

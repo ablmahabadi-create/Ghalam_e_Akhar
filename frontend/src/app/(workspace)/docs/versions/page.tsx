@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
 
 export default function LegacyVersionsPage() {
-  redirect('/docs')
+  redirect('/docs/legacy/versions')
 }

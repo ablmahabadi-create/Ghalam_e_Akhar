@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { BookOpen, FileUp, Loader2, SearchX } from 'lucide-react'
 import { DocsHeader, SearchBox } from '@/components/docs/docs-header'
 import { BookCard } from '@/features/books/book-card'
@@ -146,6 +147,8 @@ export default function BooksPage() {
           loading ? 'در حال بارگذاری…' : `${faNumber(books.length)} کتاب بارگذاری‌شده`
         }
         actions={
+          <>
+          <Link href="/docs/legacy" className={qBtn.outline}>نوشته‌های قبلی</Link>
           <span className="relative inline-flex">
             <button type="button" className={qBtn.primary} disabled={uploading} onClick={() => pickFile('.docx', pickUploadFile)}>
               {uploading ? (
@@ -157,6 +160,7 @@ export default function BooksPage() {
             </button>
             {!uploading && <FilePickOverlay accept=".docx" onPick={pickUploadFile} />}
           </span>
+          </>
         }
         end={<SearchBox value={search} onChange={setSearch} placeholder="جستجو در کتاب‌ها" />}
       />
