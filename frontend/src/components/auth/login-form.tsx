@@ -10,18 +10,6 @@ import { Input } from '@/components/ui/input'
 import { Alert } from '@/components/ui/alert'
 import { ROUTES } from '@/lib/constants'
 
-/**
- * حساب‌های آزمایشی مرحلهٔ توسعه.
- * این میان‌بر فقط در حالت توسعه نمایش داده می‌شود (`process.env.NODE_ENV !== 'production'`)
- * و در بیلد تولیدی دیده نمی‌شود؛ پیش از انتشار، رمزها باید عوض شوند.
- */
-const DEV_ACCOUNTS = {
-  admin: { username: 'admin', password: 'Qalam@1404', destination: ROUTES.admin },
-  site: { username: 'veni', password: 'Veni@1404', destination: ROUTES.docs },
-} as const
-
-type DevAccountKey = keyof typeof DEV_ACCOUNTS
-
 /** فقط مسیرهای داخلی و نسبی به‌عنوان مقصد بازگشت پذیرفته می‌شوند. */
 function safeNextPath(raw: string | null): string {
   if (!raw) return ROUTES.home
@@ -40,9 +28,6 @@ export function LoginForm() {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [quickAccount, setQuickAccount] = useState<DevAccountKey | null>(null)
-
-  const showDevShortcuts = process.env.NODE_ENV !== 'production'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -59,28 +44,7 @@ export function LoginForm() {
     }
   }
 
-  async function handleQuickLogin(key: DevAccountKey): Promise<void> {
-    const account = DEV_ACCOUNTS[key]
-    setError(null)
-    setQuickAccount(key)
-    setUsernameOrEmail(account.username)
-    setPassword(account.password)
-    try {
-      const user = await login(account.username, account.password)
-      const destination = user.permissions.includes('Admin.Access')
-        ? account.destination
-        : ROUTES.docs
-      router.replace(destination)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'ورود ناموفق بود. دوباره تلاش کنید.')
-    } finally {
-      setQuickAccount(null)
-    }
-  }
-
   const canSubmit = usernameOrEmail.trim().length > 0 && password.length > 0 && !isSubmitting
-  const isBusy = isSubmitting || quickAccount !== null
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5" noValidate>
@@ -149,41 +113,6 @@ export function LoginForm() {
         {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
         {isSubmitting ? 'در حال ورود…' : 'ورود به سامانه'}
       </Button>
-
-      {showDevShortcuts && (
-        <div className="space-y-2 rounded-lg border border-dashed border-input bg-muted/40 p-3">
-          <p className="text-center text-[11px] font-medium text-muted-foreground">
-            ورود سریع مرحلهٔ توسعه
-          </p>
-          <div className="grid gap-2 min-[380px]:grid-cols-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full"
-              disabled={isBusy}
-              onClick={() => void handleQuickLogin('admin')}
-            >
-              {quickAccount === 'admin' && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
-              ورود به پنل مدیریت
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full"
-              disabled={isBusy}
-              onClick={() => void handleQuickLogin('site')}
-            >
-              {quickAccount === 'site' && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
-              ورود به سایت
-            </Button>
-          </div>
-          <p className="text-center text-[10px] text-muted-foreground" dir="ltr">
-            admin · veni
-          </p>
-        </div>
-      )}
 
       <p className="text-center text-xs text-muted-foreground">
         دسترسی شما بر اساس نقش و مجوزهای پویا تعیین می‌شود
