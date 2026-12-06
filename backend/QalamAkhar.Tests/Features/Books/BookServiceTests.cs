@@ -15,6 +15,7 @@ using QalamAkhar.Application.Features.Books.Validators;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.Documents;
+using QalamAkhar.Infrastructure;
 using QalamAkhar.Infrastructure.Persistence;
 using QalamAkhar.Tests.Fakes;
 
@@ -52,6 +53,7 @@ public sealed class BookServiceTests
         var service = new BookService(
             db,
             new FakeCurrentUser(Guid.Parse(CurrentUserId)),
+            new DateTimeService(),
             storage,
             new DocxBookExporter(),
             new BookProcessingChannel(),
@@ -181,6 +183,7 @@ public sealed class BookServiceTests
         var service2 = new BookService(
             db,
             new FakeCurrentUser(Guid.NewGuid()),
+            new DateTimeService(),
             storage,
             new DocxBookExporter(),
             new BookProcessingChannel(),
