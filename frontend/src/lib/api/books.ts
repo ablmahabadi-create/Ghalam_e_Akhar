@@ -1,4 +1,5 @@
-import { apiDelete, apiDownload, apiGet, apiPost, apiUpload, saveBlob } from './client'
+import { apiDelete, apiDownload, apiGet, apiPost, apiPut, apiUpload, saveBlob } from './client'
+import type { DocumentDetail } from '@/types/document'
 import type {
   BookChunk,
   BookDocumentSummary,
@@ -36,6 +37,14 @@ export function getBookStatus(id: string): Promise<BookStatus> {
 /** فهرست چانک‌های کتاب همراه پیشنهادها. */
 export function getBookChunks(id: string): Promise<BookChunk[]> {
   return apiGet<BookChunk[]>(`/api/books/${id}/chunks`)
+}
+
+export function openBookChunkEditor(bookId: string, chunkId: string): Promise<DocumentDetail> {
+  return apiPost<DocumentDetail>(`/api/books/${bookId}/chunks/${chunkId}/editor`)
+}
+
+export function updateBookProgress(bookId: string, lastEditedChunkIndex: number): Promise<BookStatus> {
+  return apiPut<BookStatus>(`/api/books/${bookId}/progress`, { lastEditedChunkIndex })
 }
 
 /** پذیرش پیشنهاد و دریافت متن ویراستهٔ تازهٔ چانک. */

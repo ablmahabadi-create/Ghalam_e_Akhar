@@ -127,6 +127,12 @@ interface RequestOptions {
  * پوشش عمومی درخواست: فراخوانی axios، بررسی موفقیت پاسخ، تبدیل خطا به پیام فارسی.
  * همهٔ توابع کمکی (apiGet, apiPost, ...) از این تابع استفاده می‌کنند.
  */
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
+
 async function apiRequest<T>(url: string, options: RequestOptions = {}): Promise<T> {
   const {
     method = 'GET',
@@ -165,7 +171,7 @@ async function apiRequest<T>(url: string, options: RequestOptions = {}): Promise
     }
     return payload.data as T
   } catch (error) {
-    throw new Error(extractErrorMessage(error, fallbackMessage))
+    throw new ApiError(extractErrorMessage(error, fallbackMessage), axios.isAxiosError(error) ? error.response?.status : undefined)
   }
 }
 
