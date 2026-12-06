@@ -205,5 +205,4 @@ public sealed class BookProcessingWorkerTests
         Assert.AreEqual(1, finished.TotalChunks);
     }
 
-    [TestMethod]
 }
