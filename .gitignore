@@ -29,6 +29,7 @@ env/
 
 # Logs and local databases
 *.log
+App_Data/
 logs/
 *.sqlite
 *.sqlite3
