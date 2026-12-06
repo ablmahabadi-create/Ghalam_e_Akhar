@@ -11,7 +11,7 @@ import {
 import { DocsHeader } from '@/components/docs/docs-header'
 import { EmptyState, ErrorBanner } from '@/components/docs/empty-state'
 import { qBtn } from '@/components/docs/ui'
-import { pickFile } from '@/components/docs/use-document-creation'
+import { FilePickButton } from '@/components/docs/file-pick-button'
 import { ChunkReview } from '@/features/books/chunk-review'
 import {
   acceptBookSuggestion,
@@ -252,19 +252,15 @@ export default function BooksPage() {
         title="کتاب‌ها"
         subtitle="بارگذاری فایل Word، پیگیری پردازش و ویرایش فصل‌به‌فصل"
         actions={
-          <button
-            type="button"
+          <FilePickButton
+            accept=".docx"
             className={qBtn.primary}
             disabled={uploading}
-            onClick={() =>
-              pickFile('.docx', (file) => {
-                void handleUpload(file)
-              })
-            }
+            onPick={(file) => void handleUpload(file)}
           >
             {uploading ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}
             بارگذاری کتاب
-          </button>
+          </FilePickButton>
         }
       />
 
@@ -281,19 +277,15 @@ export default function BooksPage() {
             title="هنوز کتابی بارگذاری نکرده‌اید"
             description="یک فایل docx انتخاب کنید تا به فصل‌های ویرایشی شکسته شود و پیشنهادهای ویرایش آماده گردند."
             action={
-              <button
-                type="button"
+              <FilePickButton
+                accept=".docx"
                 className={qBtn.primary}
                 disabled={uploading}
-                onClick={() =>
-                  pickFile('.docx', (file) => {
-                    void handleUpload(file)
-                  })
-                }
+                onPick={(file) => void handleUpload(file)}
               >
                 {uploading ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}
                 انتخاب فایل docx
-              </button>
+              </FilePickButton>
             }
           />
         ) : (

@@ -7,6 +7,7 @@ import { DocsHeader, SearchBox } from '@/components/docs/docs-header'
 import { DocCard } from '@/components/docs/doc-card'
 import { CardSkeleton, EmptyState, ErrorBanner } from '@/components/docs/empty-state'
 import { ConfirmDialog, qBtn } from '@/components/docs/ui'
+import { FilePickOverlay } from '@/components/docs/file-pick-button'
 import { pickFile, useDocumentCreation } from '@/components/docs/use-document-creation'
 import { deleteDocument, downloadDocument, listDocuments } from '@/lib/api/documents'
 import { faNumber } from '@/lib/documents/format'
@@ -107,6 +108,11 @@ export default function DocumentsPage() {
     }
   }
 
+  const pickUploadFile = (file: File) => {
+    setUploadMenu(false)
+    void uploadAndOpen(file)
+  }
+
   const isSearching = query.length > 0
   const groups = useMemo(() => groupDocuments(documents), [documents])
 
@@ -140,24 +146,27 @@ export default function DocumentsPage() {
                 <ChevronDown className="size-3.5 text-q-faint" />
               </button>
 
+              {/* منو به سمت راست باز می‌شود تا در موبایل از لبهٔ صفحه بیرون نزند. */}
               {uploadMenu && (
-                <div className="absolute start-0 top-10 z-30 w-56 overflow-hidden rounded-[6px] border border-q-line bg-q-surface p-1 shadow-q-md">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUploadMenu(false)
-                      pickFile('.docx,.txt', (file) => void uploadAndOpen(file))
-                    }}
-                    className="flex w-full items-start gap-2 rounded-[4px] px-2.5 py-2 text-start transition hover:bg-q-hover"
-                  >
-                    <FileText className="mt-0.5 size-4 text-q-soft" />
-                    <span>
-                      <span className="block text-[12.5px] font-medium text-q-ink">بارگذاری فایل</span>
-                      <span className="mt-0.5 block text-[10.5px] text-q-faint" dir="ltr">
-                        .docx, .txt
+                <div className="absolute end-0 top-10 z-30 w-56 overflow-hidden rounded-[6px] border border-q-line bg-q-surface p-1 shadow-q-md">
+                  <span className="relative block">
+                    <button
+                      type="button"
+                      onClick={() => pickFile('.docx,.txt', pickUploadFile)}
+                      className="flex w-full items-start gap-2 rounded-[4px] px-2.5 py-2 text-start transition hover:bg-q-hover"
+                    >
+                      <FileText className="mt-0.5 size-4 text-q-soft" />
+                      <span>
+                        <span className="block text-[12.5px] font-medium text-q-ink">
+                          بارگذاری فایل
+                        </span>
+                        <span className="mt-0.5 block text-[10.5px] text-q-faint" dir="ltr">
+                          .docx, .txt
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    <FilePickOverlay accept=".docx,.txt" onPick={pickUploadFile} />
+                  </span>
                 </div>
               )}
             </div>

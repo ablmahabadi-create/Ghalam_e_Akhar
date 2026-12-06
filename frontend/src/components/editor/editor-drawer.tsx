@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
+import { FilePickOverlay } from '@/components/docs/file-pick-button'
 import { pickFile } from '@/components/docs/use-document-creation'
 
 function Row({
@@ -176,15 +177,28 @@ export function EditorDrawer({
                   onCreate()
                 }}
               />
-              <Row
-                icon={<Upload className="size-4" />}
-                label={uploading ? 'در حال بارگذاری…' : 'آپلود فایل'}
-                hint=".docx, .txt"
-                onClick={() => {
-                  onClose()
-                  pickFile('.docx,.txt', (file) => onUpload(file))
-                }}
-              />
+              <span className="relative block">
+                <Row
+                  icon={<Upload className="size-4" />}
+                  label={uploading ? 'در حال بارگذاری…' : 'آپلود فایل'}
+                  hint=".docx, .txt"
+                  onClick={() => {
+                    // پنجره پیش از بستن کشو باز می‌شود؛ حذف دکمهٔ لمس‌شده در همان
+                    // اشاره، در موبایل باز شدن انتخاب‌گر فایل را لغو می‌کند.
+                    pickFile('.docx,.txt', (file) => onUpload(file))
+                    onClose()
+                  }}
+                />
+                {!uploading && (
+                  <FilePickOverlay
+                    accept=".docx,.txt"
+                    onPick={(file) => {
+                      onClose()
+                      onUpload(file)
+                    }}
+                  />
+                )}
+              </span>
               <Row
                 icon={<Download className="size-4" />}
                 label="دانلود"
