@@ -7,8 +7,6 @@ import {
   BookOpen,
   CircleUser,
   Download,
-  FileText,
-  History,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -22,15 +20,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { PERMISSIONS, ROUTES } from '@/lib/constants'
 
 const NAV_ITEMS = [
-  { href: '/docs', label: 'اسناد', shortLabel: 'اسناد', icon: FileText, exact: true },
-  { href: '/books', label: 'کتاب‌ها', shortLabel: 'کتاب‌ها', icon: BookOpen, exact: false },
-  {
-    href: '/docs/versions',
-    label: 'تاریخچهٔ نسخه‌ها',
-    shortLabel: 'نسخه‌ها',
-    icon: History,
-    exact: false,
-  },
+  { href: '/docs', label: 'کتاب‌ها', shortLabel: 'کتاب‌ها', icon: BookOpen, exact: true },
   { href: '/docs/trash', label: 'سطل زباله', shortLabel: 'سطل زباله', icon: Trash2, exact: false },
   {
     href: '/docs/account',
@@ -203,7 +193,7 @@ function BottomNav() {
       <div className="relative">
         <div className="pointer-events-none absolute inset-y-0 start-0 z-10 w-5 bg-gradient-to-r from-q-surface/95 to-transparent" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-5 bg-gradient-to-l from-q-surface/95 to-transparent" aria-hidden="true" />
-        <ul className="flex min-w-0 items-stretch overflow-x-auto scroll-smooth snap-x snap-mandatory touch-pan-x px-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
+        <ul className="grid min-w-0 grid-cols-3 items-stretch px-1">
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href, item.exact)
             const Icon = item.icon

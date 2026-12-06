@@ -56,7 +56,7 @@ export function DocsHeader({
 export function SearchBox({
   value,
   onChange,
-  placeholder = 'جستجو در اسناد',
+  placeholder = 'جستجو در کتاب‌ها',
 }: {
   value: string
   onChange: (value: string) => void
@@ -80,7 +80,7 @@ export function SearchBox({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        aria-label="جستجو در اسناد"
+        aria-label={placeholder}
         className="h-10 w-full rounded-lg border border-[#cfd4dc] bg-q-surface ps-9 pe-3 text-[13px] text-q-ink outline-none transition placeholder:text-q-faint focus:border-q-brand focus:ring-2 focus:ring-q-brand/20 sm:h-9"
       />
     </div>

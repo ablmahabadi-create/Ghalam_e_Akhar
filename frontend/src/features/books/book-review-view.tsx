@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, Loader2, RotateCw } from 'lucide-react'
+import { Download, Loader2, RotateCw, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { ErrorBanner } from '@/components/docs/empty-state'
-import { qBtn } from '@/components/docs/ui'
+import { ConfirmDialog, qBtn } from '@/components/docs/ui'
 import { ChunkReview } from '@/features/books/chunk-review'
 import { BOOK_STATUS_LABEL, BOOK_STATUS_TONE, isBookProcessing } from '@/features/books/status'
 import {
   acceptBookSuggestion,
+  deleteBook,
   dismissBookSuggestion,
   downloadBookExport,
   getBookChunks,
@@ -24,6 +26,9 @@ const POLL_INTERVAL_MS = 2000
  * پس از آماده‌شدن کتاب، چانک‌ها بارگذاری و اولین فصل انتخاب می‌شود.
  */
 export function BookReviewView({ bookId }: { bookId: string }) {
+  const router = useRouter()
+  const [confirmTrash, setConfirmTrash] = useState(false)
+  const [trashing, setTrashing] = useState(false)
   const [status, setStatus] = useState<BookStatus | null>(null)
   const [chunks, setChunks] = useState<BookChunk[]>([])
   const [selectedChunkId, setSelectedChunkId] = useState<string | null>(null)
@@ -88,7 +93,7 @@ export function BookReviewView({ bookId }: { bookId: string }) {
     return () => {
       cancelled = true
     }
-  }, [bookId, ready])
+  }, [bookId, ready, refreshKey])
 
   const handleDecide = useCallback(
     async (suggestionId: string, accept: boolean): Promise<void> => {
@@ -145,6 +150,20 @@ export function BookReviewView({ bookId }: { bookId: string }) {
   )
 
   const progress = status?.progressPercent ?? 0
+  const selectedIndex = chunks.findIndex((chunk) => chunk.id === selectedChunkId)
+
+  async function moveToTrash(): Promise<void> {
+    setTrashing(true)
+    try {
+      await deleteBook(bookId)
+      router.replace('/docs')
+    } catch (cause) {
+      setConfirmTrash(false)
+      setError(cause instanceof Error ? cause.message : 'انتقال کتاب به سطل زباله ناموفق بود.')
+    } finally {
+      setTrashing(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -172,6 +191,10 @@ export function BookReviewView({ bookId }: { bookId: string }) {
               </span>
 
               <div className="ms-auto flex items-center gap-2">
+                <button type="button" className={qBtn.danger} onClick={() => setConfirmTrash(true)}>
+                  <Trash2 className="size-4" />
+                  انتقال به سطل زباله
+                </button>
                 <button
                   type="button"
                   className={qBtn.ghost}
@@ -291,6 +314,19 @@ export function BookReviewView({ bookId }: { bookId: string }) {
                 </aside>
 
                 <div className="min-w-0">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <button type="button" className={qBtn.outline} disabled={selectedIndex <= 0}
+                      onClick={() => setSelectedChunkId(chunks[selectedIndex - 1]?.id ?? null)}>
+                      چانک قبلی
+                    </button>
+                    <span className="text-sm text-q-soft">
+                      {faNumber(selectedIndex + 1)} از {faNumber(chunks.length)}
+                    </span>
+                    <button type="button" className={qBtn.outline} disabled={selectedIndex >= chunks.length - 1}
+                      onClick={() => setSelectedChunkId(chunks[selectedIndex + 1]?.id ?? null)}>
+                      چانک بعدی
+                    </button>
+                  </div>
                   {selectedChunk ? (
                     <ChunkReview
                       chunk={selectedChunk}
@@ -314,6 +350,15 @@ export function BookReviewView({ bookId }: { bookId: string }) {
           )}
         </>
       )}
+      <ConfirmDialog
+        open={confirmTrash}
+        title="انتقال کتاب به سطل زباله"
+        description="می‌توانید بعداً کتاب را از سطل زباله بازگردانید."
+        confirmLabel="انتقال به سطل زباله"
+        busy={trashing}
+        onConfirm={() => void moveToTrash()}
+        onClose={() => { if (!trashing) setConfirmTrash(false) }}
+      />
     </div>
   )
 }

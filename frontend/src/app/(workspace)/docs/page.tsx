@@ -51,7 +51,7 @@ function groupBooks(books: BookDocumentSummary[]): BookGroup[] {
 
 export default function BooksPage() {
   const router = useRouter()
-  const { uploading, uploadAndOpen } = useBookUpload()
+  const { uploading, uploadAndOpen, error: uploadError, clearError } = useBookUpload()
 
   const [books, setBooks] = useState<BookDocumentSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -147,7 +147,7 @@ export default function BooksPage() {
         }
         actions={
           <span className="relative inline-flex">
-            <button type="button" className={qBtn.primary} disabled={uploading}>
+            <button type="button" className={qBtn.primary} disabled={uploading} onClick={() => pickFile('.docx', pickUploadFile)}>
               {uploading ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -162,6 +162,7 @@ export default function BooksPage() {
       />
 
       <main className="px-4 pb-20 pt-6 sm:px-6 lg:px-9 lg:pb-16">
+        {uploadError && <ErrorBanner message={uploadError} onClose={clearError} />}
         {error && (
           <div className="mb-5">
             <ErrorBanner message={error} onClose={() => setError(null)} />
@@ -193,7 +194,7 @@ export default function BooksPage() {
               description="فایل Word کتاب خود را بارگذاری کنید تا چانک‌بندی شود و در ویرایشگر بررسی‌اش کنید."
               action={
                 <span className="relative inline-flex">
-                  <button type="button" className={qBtn.primary} disabled={uploading}>
+                  <button type="button" className={qBtn.primary} disabled={uploading} onClick={() => pickFile('.docx', pickUploadFile)}>
                     {uploading ? (
                       <Loader2 className="size-4 animate-spin" />
                     ) : (
