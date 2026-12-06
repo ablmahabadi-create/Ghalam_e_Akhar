@@ -45,13 +45,36 @@ public sealed class BooksController : ControllerBase
         return Ok(ApiResponse<BookDocumentSummaryDto>.Ok(result, "کتاب بارگذاری شد و پردازش آغاز گردید."));
     }
 
-    /// <summary>فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول.</summary>
+    /// <summary>فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول؛ با فیلتر سطل زباله.</summary>
     [HttpGet]
     public async Task<ActionResult<IApiResponse<IReadOnlyList<BookDocumentSummaryDto>>>> List(
+        [FromQuery] bool trash = false,
         CancellationToken cancellationToken)
     {
-        var result = await _books.ListAsync(cancellationToken);
+        var result = await _books.ListAsync(trash, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<BookDocumentSummaryDto>>.Ok(result));
+    }
+
+    /// <summary>انتقال کتاب به سطل زباله یا حذف دائمی آن.</summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult<IApiResponse<object?>>> Delete(
+        Guid id,
+        [FromQuery] bool permanent = false,
+        CancellationToken cancellationToken = default)
+    {
+        await _books.DeleteAsync(id, permanent, cancellationToken);
+        var message = permanent ? "کتاب برای همیشه حذف شد." : "کتاب به سطل زباله منتقل شد.";
+        return Ok(ApiResponse<object?>.Ok(null, message));
+    }
+
+    /// <summary>بازگردانی کتاب از سطل زباله.</summary>
+    [HttpPost("{id:guid}/restore")]
+    public async Task<ActionResult<IApiResponse<object?>>> Restore(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await _books.RestoreAsync(id, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "کتاب بازگردانی شد."));
     }
 
     /// <summary>وضعیت پردازش کتاب همراه درصد پیشرفت و آخرین چانک در حال ویرایش.</summary>

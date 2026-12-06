@@ -22,6 +22,7 @@ public sealed class BookService : IBookService
 
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUserService _currentUser;
+    private readonly IDateTime _dateTime;
     private readonly IBookFileStorage _storage;
     private readonly IBookExporter _exporter;
     private readonly BookProcessingChannel _channel;
@@ -30,6 +31,7 @@ public sealed class BookService : IBookService
     public BookService(
         IApplicationDbContext db,
         ICurrentUserService currentUser,
+        IDateTime dateTime,
         IBookFileStorage storage,
         IBookExporter exporter,
         BookProcessingChannel channel,
@@ -37,6 +39,7 @@ public sealed class BookService : IBookService
     {
         _db = db;
         _currentUser = currentUser;
+        _dateTime = dateTime;
         _storage = storage;
         _exporter = exporter;
         _channel = channel;
@@ -104,14 +107,15 @@ public sealed class BookService : IBookService
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<BookDocumentSummaryDto>> ListAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<BookDocumentSummaryDto>> ListAsync(bool trash = false, CancellationToken cancellationToken = default)
     {
-        var userId = _currentUser.UserId
-            ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
+        var userId = RequireUserId();
 
+        // فیلتر حذف نرم به‌صورت سراسری اعمال می‌شود؛ برای دیدن سطل زباله آن را نادیده می‌گیریم.
         return await _db.BookDocuments
             .AsNoTracking()
-            .Where(b => b.UserId == userId)
+            .IgnoreQueryFilters()
+            .Where(b => b.UserId == userId && b.IsDeleted == trash)
             .OrderByDescending(b => b.CreatedAt)
             .Select(b => new BookDocumentSummaryDto(
                 b.Id,
@@ -122,6 +126,57 @@ public sealed class BookService : IBookService
                 b.ErrorMessage,
                 b.CreatedAt))
             .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteAsync(Guid bookId, bool permanent = false, CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+
+        var book = await _db.BookDocuments
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(b => b.Id == bookId && b.UserId == userId, cancellationToken)
+            ?? throw new NotFoundException("کتاب موردنظر یافت نشد.");
+
+        if (permanent)
+        {
+            if (!book.IsDeleted)
+            {
+                throw new ConflictException("برای حذف دائمی، ابتدا کتاب را به سطل زباله ببرید.");
+            }
+
+            _db.BookDocuments.Remove(book);
+        }
+        else
+        {
+            if (book.IsDeleted)
+            {
+                return;
+            }
+
+            book.IsDeleted = true;
+            book.DeletedAt = _dateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task RestoreAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+
+        var book = await _db.BookDocuments
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(b => b.Id == bookId && b.UserId == userId, cancellationToken)
+            ?? throw new NotFoundException("کتاب موردنظر یافت نشد.");
+
+        if (book.IsDeleted)
+        {
+            book.IsDeleted = false;
+            book.DeletedAt = null;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     /// <inheritdoc />
@@ -291,6 +346,10 @@ public sealed class BookService : IBookService
 
         return book;
     }
+
+    private Guid RequireUserId() =>
+        _currentUser.UserId
+            ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
 
     private static BookStatusDto MapStatus(BookDocument book) => new(
         book.Id,
