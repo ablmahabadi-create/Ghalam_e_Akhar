@@ -8,7 +8,7 @@ namespace QalamAkhar.Domain.Entities;
 /// فایل اصلی docx دست‌نخورده ذخیره می‌شود و پردازش به‌صورت چانک‌به‌چانک انجام می‌گیرد؛
 /// در صورت قطعی فرآیند، کتاب‌های نیمه‌کاره هنگام راه‌اندازی مجدد از صف بازیابی می‌شوند.
 /// </summary>
-public class BookDocument : AuditableEntity
+public class BookDocument : SoftDeletableEntity
 {
     /// <summary>شناسهٔ مالک کتاب.</summary>
     public Guid UserId { get; set; }
