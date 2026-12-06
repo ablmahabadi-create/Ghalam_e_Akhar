@@ -143,34 +143,50 @@ export function EditorTopbar({
           </button>
 
         {scoreOpen && (
-          <div className="absolute end-0 top-9 z-40 w-72 rounded-[8px] border border-q-line bg-q-surface p-3 shadow-q-md">
+          <div className="absolute end-0 top-9 z-40 w-[21rem] rounded-[10px] border border-q-line bg-q-surface p-3.5 shadow-q-md">
             <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-full bg-q-brand-soft text-[17px] font-bold tabular-nums text-q-brand-ink">
+              <span className="flex size-11 items-center justify-center rounded-full bg-q-brand-soft text-[18px] font-bold tabular-nums text-q-brand-ink">
                 {faNumber(score)}
               </span>
               <div>
-                <p className="text-[13px] font-semibold text-q-ink">امتیاز کلی</p>
+                <p className="text-[13.5px] font-bold text-q-ink">امتیاز کلی</p>
                 <p className="text-[11px] text-q-soft">میانگین وزنی چهار دستهٔ ویرایشی</p>
               </div>
             </div>
 
-            <div className="mt-3 space-y-2">
+            <div className="mt-3.5 space-y-3">
               {CATEGORY_ORDER.map((key) => {
                 const meta = CATEGORY_META[key]
+                const Icon = meta.icon
                 const item = categoryMap.get(key)
-                const value = item?.score ?? 100
+                const value = Math.max(0, Math.min(100, item?.score ?? 100))
 
                 return (
                   <div key={key}>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-q-ink">{meta.label}</span>
-                      <span className="tabular-nums text-q-soft">
-                        {faNumber(value)} · {faNumber(item?.issueCount ?? 0)} مورد
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px]"
+                        style={{ background: meta.soft, color: meta.color }}
+                      >
+                        <Icon className="size-[15px]" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold leading-5 text-q-ink">{meta.label}</p>
+                        <p className="truncate text-[10.5px] leading-4 text-q-faint">{meta.hint}</p>
+                      </div>
+                      <span
+                        className="shrink-0 text-[15px] font-extrabold tabular-nums"
+                        style={{ color: meta.color }}
+                      >
+                        {faNumber(value)}
+                      </span>
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-q-faint">
+                        {faNumber(item?.issueCount ?? 0)} مورد
                       </span>
                     </div>
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-q-hover">
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-q-hover">
                       <div
-                        className="h-full rounded-full transition-[width]"
+                        className="h-full rounded-full transition-[width] duration-300"
                         style={{ width: `${value}%`, background: meta.color }}
                       />
                     </div>

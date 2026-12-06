@@ -20,6 +20,13 @@ const CATEGORY_TONE: Record<BookSuggestionCategory, string> = {
   Delivery: 'bg-q-delivery-soft text-q-delivery',
 }
 
+const CATEGORY_DOT: Record<BookSuggestionCategory, string> = {
+  Correctness: 'bg-q-correctness',
+  Clarity: 'bg-q-clarity',
+  Engagement: 'bg-q-engagement',
+  Delivery: 'bg-q-delivery',
+}
+
 /** نمایش یک چانک: متن اصلی، متن ویراسته و پیشنهادهای قابل پذیرش/رد. */
 export function ChunkReview({
   chunk,
@@ -95,10 +102,11 @@ export function ChunkReview({
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
-                        'rounded-md px-1.5 py-[1px] text-[10.5px] font-semibold',
+                        'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] font-bold',
                         CATEGORY_TONE[suggestion.category],
                       )}
                     >
+                      <span className={cn('size-1.5 rounded-full', CATEGORY_DOT[suggestion.category])} />
                       {CATEGORY_LABEL[suggestion.category]}
                     </span>
 

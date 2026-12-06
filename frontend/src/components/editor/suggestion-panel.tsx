@@ -2,13 +2,14 @@
 
 import { CheckCheck, ClipboardCheck, PenLine, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { CATEGORY_META, CATEGORY_ORDER, countByCategory } from '@/lib/documents/categories'
+import { countByCategory } from '@/lib/documents/categories'
+import { CategoryScoreGrid } from '@/components/editor/category-score-grid'
 import { SuggestionCard } from '@/components/editor/suggestion-card'
 import { AiTab } from '@/components/editor/ai-tab'
 import { InsightsTab } from '@/components/editor/insights-tab'
 import { goalsSummary } from '@/components/editor/goals-dialog'
 import { faNumber } from '@/lib/documents/format'
-import type { CategoryKey, DocumentGoals, DocumentSuggestion } from '@/types/document'
+import type { CategoryKey, CategoryScore, DocumentGoals, DocumentSuggestion } from '@/types/document'
 
 export type PanelTab = 'suggestions' | 'ai' | 'insights'
 
@@ -27,6 +28,7 @@ export function SuggestionPanel({
   onTabChange,
   suggestions,
   filteredSuggestions,
+  categories,
   score,
   goals,
   activeCategory,
@@ -46,6 +48,7 @@ export function SuggestionPanel({
   onTabChange: (tab: PanelTab) => void
   suggestions: DocumentSuggestion[]
   filteredSuggestions: DocumentSuggestion[]
+  categories: CategoryScore[]
   score: number
   goals: DocumentGoals
   activeCategory: CategoryKey | null
@@ -103,32 +106,12 @@ export function SuggestionPanel({
             </p>
           </div>
 
-          <div className="grid shrink-0 grid-cols-4 border-b border-q-line">
-            {CATEGORY_ORDER.map((key) => {
-              const meta = CATEGORY_META[key]
-              const active = activeCategory === key
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => onCategoryChange(active ? null : key)}
-                  aria-pressed={active}
-                  className={cn(
-                    'relative flex h-9 items-center justify-center gap-1 text-[11px] transition',
-                    active ? 'font-semibold text-q-ink' : 'text-q-soft hover:text-q-ink',
-                  )}
-                >
-                  {meta.label}
-                  <span className="text-[9px] tabular-nums text-q-faint">{counts[key]}</span>
-                  <span
-                    className="absolute inset-x-1.5 bottom-0 h-[2.5px] rounded-t"
-                    style={{ background: meta.color, opacity: active ? 1 : 0.75 }}
-                  />
-                </button>
-              )
-            })}
-          </div>
+          <CategoryScoreGrid
+            categories={categories}
+            counts={counts}
+            activeCategory={activeCategory}
+            onCategoryChange={onCategoryChange}
+          />
 
           <div className="flex shrink-0 items-center gap-1.5 px-3 pb-1.5 pt-3">
             <span className="text-[11px] text-[#c99a2e]">✦</span>

@@ -456,6 +456,7 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
     onTabChange: setTab,
     suggestions,
     filteredSuggestions,
+    categories,
     score,
     goals,
     activeCategory,
