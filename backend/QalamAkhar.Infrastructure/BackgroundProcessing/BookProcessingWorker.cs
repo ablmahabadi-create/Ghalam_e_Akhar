@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Books.Proofreading;
 using QalamAkhar.Application.Features.Documents.Analysis;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
@@ -25,7 +24,6 @@ public sealed class BookProcessingWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IBookChunker _chunker;
     private readonly IBookFileStorage _storage;
-    private readonly IEnumerable<ITextProofreader> _proofreaders;
     private readonly ILogger<BookProcessingWorker> _logger;
 
     public BookProcessingWorker(
@@ -33,14 +31,12 @@ public sealed class BookProcessingWorker : BackgroundService
         IServiceScopeFactory scopeFactory,
         IBookChunker chunker,
         IBookFileStorage storage,
-        IEnumerable<ITextProofreader> proofreaders,
         ILogger<BookProcessingWorker> logger)
     {
         _channel = channel;
         _scopeFactory = scopeFactory;
         _chunker = chunker;
         _storage = storage;
-        _proofreaders = proofreaders;
         _logger = logger;
     }
 
@@ -168,35 +164,6 @@ public sealed class BookProcessingWorker : BackgroundService
 
             try
             {
-                var drafts = new List<ProofreadSuggestionDraft>();
-                foreach (var proofreader in _proofreaders)
-                {
-                    drafts.AddRange(proofreader.Proofread(chunk.OriginalText));
-                }
-
-                foreach (var draft in drafts)
-                {
-                    if (draft.StartOffset < 0 ||
-                        draft.EndOffset <= draft.StartOffset ||
-                        draft.EndOffset > chunk.OriginalText.Length ||
-                        chunk.OriginalText.Substring(draft.StartOffset, draft.EndOffset - draft.StartOffset) != draft.OriginalText)
-                    {
-                        continue;
-                    }
-
-                    db.ChunkSuggestions.Add(new ChunkSuggestion
-                    {
-                        BookChunkId = chunk.Id,
-                        Category = draft.Category,
-                        Status = SuggestionStatus.Pending,
-                        StartOffset = draft.StartOffset,
-                        EndOffset = draft.EndOffset,
-                        OriginalText = draft.OriginalText,
-                        SuggestedText = draft.SuggestedText,
-                        Explanation = draft.Explanation
-                    });
-                }
-
                 // متن ویراسته آغازاً همان متن اصلی است؛ با پذیرش پیشنهادها بازسازی می‌شود.
                 chunk.EditedText = chunk.OriginalText;
                 chunk.WordCount = chunk.WordCount > 0 ? chunk.WordCount : CountWords(chunk.OriginalText);
@@ -208,10 +175,9 @@ public sealed class BookProcessingWorker : BackgroundService
                 await db.SaveChangesAsync(cancellationToken);
 
                 _logger.LogInformation(
-                    "چانک {ChunkIndex} کتاب {BookId} پردازش شد؛ {Suggestions} پیشنهاد تولید شد.",
+                    "چانک {ChunkIndex} کتاب {BookId} برای ویرایش آماده شد.",
                     chunk.ChunkIndex,
-                    bookId,
-                    drafts.Count);
+                    bookId);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

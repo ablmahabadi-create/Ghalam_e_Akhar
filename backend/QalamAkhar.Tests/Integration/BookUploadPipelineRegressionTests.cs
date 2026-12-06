@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.DTOs;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Books.Proofreading;
 using QalamAkhar.Application.Features.Books.Services;
 using QalamAkhar.Application.Features.Books.Validators;
 using QalamAkhar.Domain.Enums;
@@ -23,8 +22,7 @@ namespace QalamAkhar.Tests.Integration;
 /// <summary>
 /// آزمون رگرسیون مسیر کامل بارگذاری کتاب:
 /// آپلود docx چندفصلی از مسیر واقعی سرویس، سپس پردازش با کارگر واقعی
-/// (چانک‌بند docx + ویرایشگر پایهٔ فارسی) تا وضعیت Ready و بررسی
-/// وجود چانک‌ها، متن فصل‌ها و پیشنهادها از مسیر خواندن API.
+/// (چانک‌بند docx) تا وضعیت Ready و بررسی وجود چانک‌ها و متن فصل‌ها.
 /// </summary>
 [TestClass]
 public sealed class BookUploadPipelineRegressionTests
@@ -94,10 +92,9 @@ public sealed class BookUploadPipelineRegressionTests
             new TestScopeFactory(db),
             new DocxBookChunker(Options.Create(new ChunkingOptions()), new PersianTextNormalizer()),
             storage,
-            [new PersianBasicProofreader()],
             NullLogger<BookProcessingWorker>.Instance);
 
-    /// <summary>چانک باید همان فصل باشد، کامل، پردازش‌شده و با پیشنهادهای معتبر.</summary>
+    /// <summary>چانک باید همان فصل باشد، کامل و پردازش‌شده باشد.</summary>
     private static void AssertChunkMatchesChapter(BookChunkDto chunk, int index)
     {
         var chapter = Chapters[index];
@@ -106,7 +103,7 @@ public sealed class BookUploadPipelineRegressionTests
         Assert.AreEqual(chapter.Title, chunk.ChapterTitle);
         Assert.AreEqual(BookChunkStatus.Completed, chunk.Status);
         Assert.AreEqual(chunk.OriginalText, chunk.EditedText);
-        Assert.IsTrue(chunk.Suggestions.Count > 0, $"چانک «{chapter.Title}» هیچ پیشنهادی تولید نکرد.");
+        Assert.AreEqual(0, chunk.Suggestions.Count);
 
         // همهٔ پاراگراف‌های فصل، بدون گم شدن، در همین چانک‌اند.
         foreach (var paragraph in chapter.Paragraphs)
@@ -160,7 +157,7 @@ public sealed class BookUploadPipelineRegressionTests
         Assert.AreEqual(Chapters.Length, status.ProcessedChunks);
         Assert.IsNull(status.ErrorMessage);
 
-        // ۳) یک چانک برای هر فصل، به ترتیب، با متن و پیشنهادهای همان فصل.
+        // ۳) یک چانک برای هر فصل، به ترتیب، با متن اصلی همان فصل.
         var chunks = await service.GetChunksAsync(uploaded.Id);
         Assert.AreEqual(Chapters.Length, chunks.Count);
         for (var i = 0; i < chunks.Count; i++)
@@ -168,13 +165,9 @@ public sealed class BookUploadPipelineRegressionTests
             AssertChunkMatchesChapter(chunks[i], i);
         }
 
-        // ۴) پیشنهادها در انتظار تصمیم‌اند و خطاهای عمدی ي/ك را گرفته‌اند.
+        // ۴) ویرایش فارسی در مرورگر انجام می‌شود؛ بک‌اند پیشنهاد متنی تولید نمی‌کند.
         var suggestions = chunks.SelectMany(c => c.Suggestions).ToList();
-        Assert.IsTrue(suggestions.Count >= Chapters.Length * 2,
-            $"برای متن پر از خطا فقط {suggestions.Count} پیشنهاد ساخته شد.");
-        Assert.IsTrue(suggestions.All(s => s.Status == SuggestionStatus.Pending));
-        Assert.IsTrue(suggestions.Any(s => s.OriginalText == "ي"), "هیچ پیشنهادی برای «ي» عربی ساخته نشد.");
-        Assert.IsTrue(suggestions.Any(s => s.OriginalText == "ك"), "هیچ پیشنهادی برای «ك» عربی ساخته نشد.");
+        Assert.AreEqual(0, suggestions.Count);
 
         // ۵) خواندن API دقیقاً همان پیشنهادهای ذخیره‌شده در پایگاه داده است.
         var chunkIds = await db.BookChunks

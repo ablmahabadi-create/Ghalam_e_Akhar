@@ -46,6 +46,24 @@ export const SuggestionHighlight = Extension.create<SuggestionHighlightOptions>(
               const range = resolveSuggestionRange(map, suggestion)
               if (!range) continue
 
+              if (!suggestion.originalText) {
+                decorations.push(Decoration.widget(
+                  range.from,
+                  () => {
+                    const marker = document.createElement('span')
+                    marker.className = `q-underline q-underline--${suggestion.categoryKey}${
+                      activeId === suggestion.id ? ' is-active' : ''
+                    }`
+                    marker.dataset.suggestionId = suggestion.id
+                    marker.textContent = '\u200b'
+                    marker.setAttribute('aria-label', suggestion.title)
+                    return marker
+                  },
+                  { key: suggestion.id, side: -1 },
+                ))
+                continue
+              }
+
               decorations.push(
                 Decoration.inline(range.from, range.to, {
                   class: `q-underline q-underline--${suggestion.categoryKey}${

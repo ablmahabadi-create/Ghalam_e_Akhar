@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Options;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Books.Proofreading;
 using QalamAkhar.Infrastructure.BackgroundProcessing;
 using QalamAkhar.Infrastructure.Documents;
 using QalamAkhar.Infrastructure.Identity;
@@ -40,7 +39,6 @@ public static class DependencyInjection
         services.AddSingleton<IBookChunker, DocxBookChunker>();
         services.AddSingleton<IBookExporter, DocxBookExporter>();
         services.AddSingleton<IBookFileStorage, LocalBookFileStorage>();
-        services.AddSingleton<ITextProofreader, PersianBasicProofreader>();
         services.AddHostedService<BookProcessingWorker>();
 
         services.AddHttpContextAccessor();

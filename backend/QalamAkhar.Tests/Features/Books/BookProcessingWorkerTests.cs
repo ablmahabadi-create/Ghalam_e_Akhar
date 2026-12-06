@@ -93,18 +93,16 @@ public sealed class BookProcessingWorkerTests
 
     private static BookProcessingWorker CreateWorker(
         AppDbContext db,
-        InMemoryBookFileStorage storage,
-        IReadOnlyList<ITextProofreader>? proofreaders = null) =>
+        InMemoryBookFileStorage storage) =>
         new(
             new BookProcessingChannel(),
             new TestScopeFactory(db),
             new DocxBookChunker(),
             storage,
-            proofreaders ?? [new PersianBasicProofreader()],
             NullLogger<BookProcessingWorker>.Instance);
 
     [TestMethod]
-    public async Task ProcessAsync_WithUploadedBook_ShouldChunkCompleteAndProduceSuggestions()
+    public async Task ProcessAsync_WithUploadedBook_ShouldChunkCompleteWithoutBackendSuggestions()
     {
         using var db = TestDb.Create();
         var bookId = SeedUploadedBook(db);
@@ -127,9 +125,7 @@ public sealed class BookProcessingWorkerTests
         Assert.IsNotNull(chunk.ProcessedAt);
         Assert.IsTrue(chunk.WordCount > 0);
 
-        var suggestions = await db.ChunkSuggestions.Where(s => s.BookChunkId == chunk.Id).ToListAsync();
-        Assert.IsTrue(suggestions.Count >= 3, "متن نمونه دارای ي، ك و «نمی خواهد» است و باید پیشنهاد بدهد.");
-        Assert.IsTrue(suggestions.All(s => s.Status == SuggestionStatus.Pending));
+        Assert.AreEqual(0, await db.ChunkSuggestions.CountAsync(s => s.BookChunkId == chunk.Id));
     }
 
     [TestMethod]
@@ -210,29 +206,4 @@ public sealed class BookProcessingWorkerTests
     }
 
     [TestMethod]
-    public async Task ProcessAsync_WithThrowingProofreader_ShouldMarkBookFailed()
-    {
-        using var db = TestDb.Create();
-        var bookId = SeedUploadedBook(db);
-        var storage = new InMemoryBookFileStorage();
-        storage.SaveBytes(bookId, BuildSimpleDocx());
-        var worker = CreateWorker(db, storage, [new ThrowingProofreader()]);
-
-        await worker.ProcessAsync(bookId);
-
-        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        Assert.AreEqual(BookDocumentStatus.Failed, book.Status);
-        Assert.IsNotNull(book.ErrorMessage);
-
-        var chunk = await db.BookChunks.SingleAsync(c => c.BookDocumentId == bookId);
-        Assert.AreEqual(BookChunkStatus.Failed, chunk.Status);
-    }
-
-    private sealed class ThrowingProofreader : ITextProofreader
-    {
-        public string Name => "throwing";
-
-        public IReadOnlyList<ProofreadSuggestionDraft> Proofread(string text) =>
-            throw new InvalidOperationException("موتور آزمایشی همیشه شکست می‌خورد.");
-    }
 }

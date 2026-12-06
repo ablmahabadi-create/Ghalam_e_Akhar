@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:proofreading": "node --import tsx --test src/lib/proofreading/virastar.test.ts"
   },
   "dependencies": {
+    "@nekofar/virastar": "^0.3.0",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-placeholder": "^3.35.1",
     "@tiptap/pm": "^3.35.1",
@@ -18,6 +20,7 @@
     "class-variance-authority": "0.7.0",
     "clsx": "2.1.0",
     "date-fns": "3.6.0",
+    "diff": "^9.0.0",
     "lucide-react": "1.87.0",
     "next": "16.0.0",
     "react": "19.2.0",
@@ -34,6 +37,7 @@
     "postcss": "8.4.38",
     "tailwindcss": "3.4.4",
     "tailwindcss-animate": "1.0.7",
+    "tsx": "^4.23.15",
     "typescript": "5.5.2"
   }
 }

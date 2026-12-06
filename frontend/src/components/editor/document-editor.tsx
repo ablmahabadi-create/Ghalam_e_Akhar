@@ -19,8 +19,9 @@ import { ConfirmDialog } from '@/components/docs/ui'
 import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
-import { acceptBookSuggestion, deleteBook, dismissBookSuggestion, downloadBookExport } from '@/lib/api/books'
+import { deleteBook, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
+import { proofreadWithVirastar } from '@/lib/proofreading/virastar'
 import {
   acceptSuggestion,
   analyzeDocument,
@@ -92,22 +93,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
   const [title, setTitle] = useState(initial.title)
   const [score, setScore] = useState(initial.overallScore)
-  const [suggestions, setSuggestions] = useState<DocumentSuggestion[]>(() => bookChunk
-    ? bookChunk.suggestions.map((item) => ({
-        id: item.id,
-        category: item.category,
-        categoryKey: item.category.toLowerCase() as CategoryKey,
-        status: item.status,
-        severity: 'Medium',
-        title: item.category,
-        ruleId: 'book-proofreader',
-        startOffset: item.startOffset,
-        endOffset: item.endOffset,
-        originalText: item.originalText,
-        suggestedText: item.suggestedText,
-        explanation: item.explanation,
-      }))
-    : initial.suggestions)
+  const [suggestions, setSuggestions] = useState<DocumentSuggestion[]>(() =>
+    book ? proofreadWithVirastar(initial.plainText) : initial.suggestions,
+  )
   const [goals, setGoals] = useState<DocumentGoals>(initial.goals)
   const [categories, setCategories] = useState<CategoryScore[]>(DEFAULT_CATEGORIES)
   const [metrics, setMetrics] = useState<AnalysisMetrics>(emptyMetrics)
@@ -131,7 +119,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const highlightRef = useRef<HighlightState>({ suggestions: initial.suggestions, activeId: null })
+  const highlightRef = useRef<HighlightState>({ suggestions, activeId: null })
+  const dismissedVirastarRef = useRef(new Set<string>())
   const updateRef = useRef<(editor: Editor) => void>(() => undefined)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const analyzeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -181,6 +170,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   }, [])
 
   const runAnalysis = useCallback(async () => {
+    if (book) return
     if (savingRef.current) {
       scheduleAnalysis(900)
       return
@@ -199,14 +189,20 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     } finally {
       setAnalyzing(false)
     }
-  }, [documentId, scheduleAnalysis])
+  }, [book, documentId, scheduleAnalysis])
 
   runAnalysisRef.current = runAnalysis
 
   const handleContentChange = useCallback(
     (editor: Editor) => {
       setSaveState('saving')
-      setWordCount(countWords(buildTextMap(editor.state.doc).text))
+      const textMap = buildTextMap(editor.state.doc)
+      setWordCount(countWords(textMap.text))
+      if (book) {
+        setSuggestions(proofreadWithVirastar(textMap.text, textMap.protectedRanges).filter(
+          (suggestion) => !dismissedVirastarRef.current.has(`${suggestion.originalText}\u0000${suggestion.suggestedText}`),
+        ))
+      }
 
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => {
@@ -219,9 +215,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         setPreviewHtml(editor.getHTML())
       }, 250)
 
-      scheduleAnalysis(3500)
+      if (!book) scheduleAnalysis(3500)
     },
-    [persistContent, scheduleAnalysis],
+    [book, persistContent, scheduleAnalysis],
   )
 
   updateRef.current = handleContentChange
@@ -286,6 +282,12 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
   // تحلیل نخستین و پاک‌سازی تایمرها
   useEffect(() => {
+    if (book && editor) {
+      const textMap = buildTextMap(editor.state.doc)
+      setSuggestions(proofreadWithVirastar(textMap.text, textMap.protectedRanges))
+      return
+    }
+    if (book) return
     void runAnalysis()
 
     return () => {
@@ -294,7 +296,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (titleTimer.current) clearTimeout(titleTimer.current)
       if (previewTimer.current) clearTimeout(previewTimer.current)
     }
-  }, [runAnalysis])
+  }, [book, editor, runAnalysis])
 
   // نمایش پنجرهٔ اهداف برای سند تازه (مطابق ترجیح کاربر)
   useEffect(() => {
@@ -355,20 +357,18 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         if (book && bookChunk) {
           const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
           if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ متن چانک را دوباره بارگذاری کنید.')
-          const decision = await acceptBookSuggestion(book.id, bookChunk.id, suggestion.id)
           editor.chain().focus().insertContentAt({ from: range.from, to: range.to }, toInsertContent(suggestion.suggestedText)).run()
           if (saveTimer.current) clearTimeout(saveTimer.current)
           if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
           const updatedHtml = editor.getHTML()
           await updateDocument(documentId, { content: updatedHtml })
           contentRef.current = updatedHtml
+          const updatedText = buildTextMap(editor.state.doc).text
           const updatedChunk = {
             ...bookChunk,
-            editedText: decision.editedText,
-            suggestions: bookChunk.suggestions.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item),
+            editedText: updatedText,
           }
           onBookChunkChange?.(updatedChunk)
-          setSuggestions((items) => items.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item))
           setSaveState('saved')
           setExpandedId(null)
           setActiveId(null)
@@ -414,14 +414,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       try {
         if (book && bookChunk) {
-          const decision = await dismissBookSuggestion(book.id, bookChunk.id, suggestion.id)
-          const updatedChunk = {
-            ...bookChunk,
-            editedText: decision.editedText,
-            suggestions: bookChunk.suggestions.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item),
-          }
-          onBookChunkChange?.(updatedChunk)
-          setSuggestions((items) => items.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item))
+          dismissedVirastarRef.current.add(`${suggestion.originalText}\u0000${suggestion.suggestedText}`)
+          setSuggestions((items) => items.filter((item) => item.id !== suggestion.id))
           setExpandedId(null)
           setActiveId(null)
           setBusyId(null)
@@ -436,7 +430,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       } finally {
         setBusyId(null)
       }
-    },
+  },
     [book, bookChunk, documentId, onBookChunkChange],
   )
 

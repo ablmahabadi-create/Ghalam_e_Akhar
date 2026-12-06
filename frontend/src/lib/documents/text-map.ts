@@ -7,11 +7,13 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 export interface EditorTextMap {
   text: string
   positions: number[]
+  protectedRanges: { start: number; end: number }[]
 }
 
 /** ساخت نقشهٔ متن از سند ویرایشگر. */
 export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
   const positions: number[] = []
+  const protectedRanges: { start: number; end: number }[] = []
   let text = ''
 
   const push = (value: string, position: number): void => {
@@ -22,8 +24,12 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
   const walk = (node: ProseMirrorNode, position: number): void => {
     if (node.isText) {
       const value = node.text ?? ''
+      const start = text.length
       for (let index = 0; index < value.length; index += 1) {
         push(value[index] ?? '', position + index)
+      }
+      if (node.marks.some((mark) => mark.type.name === 'code')) {
+        protectedRanges.push({ start, end: text.length })
       }
       return
     }
@@ -50,7 +56,7 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
     walk(child, offset)
   })
 
-  return { text, positions }
+  return { text, positions, protectedRanges }
 }
 
 /** تبدیل بازهٔ متنی به بازهٔ موقعیت ویرایشگر. */
@@ -70,12 +76,16 @@ function toRange(map: EditorTextMap, start: number, end: number): { from: number
  */
 export function resolveSuggestionRange(
   map: EditorTextMap,
-  suggestion: { startOffset: number; originalText: string },
+  suggestion: { startOffset: number; endOffset?: number; originalText: string },
 ): { from: number; to: number } | null {
   const { originalText } = suggestion
-  if (!originalText) return null
-
   const hint = suggestion.startOffset
+  if (!originalText) {
+    if (suggestion.endOffset !== hint || hint < 0 || hint > map.positions.length) return null
+    const anchor = map.positions[hint] ?? (map.positions.at(-1) ?? 0) + 1
+    return { from: anchor, to: anchor }
+  }
+
   if (map.text.slice(hint, hint + originalText.length) === originalText) {
     return toRange(map, hint, hint + originalText.length)
   }
