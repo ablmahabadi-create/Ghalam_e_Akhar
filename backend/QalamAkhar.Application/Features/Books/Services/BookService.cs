@@ -5,6 +5,7 @@ using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Books.DTOs;
 using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Application.Features.Documents.Analysis;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 
@@ -249,6 +250,11 @@ public sealed class BookService : IBookService
             throw new NotFoundException("چانک موردنظر یافت نشد.");
         }
 
+        if (await _db.Documents.AnyAsync(document => document.BookChunkId == chunkId, cancellationToken))
+        {
+            throw new ConflictException("پیشنهادهای این چانک را در ویرایشگر کتاب بررسی کنید.");
+        }
+
         var suggestion = await _db.ChunkSuggestions
             .SingleOrDefaultAsync(s => s.Id == suggestionId && s.BookChunkId == chunkId, cancellationToken);
 
@@ -309,12 +315,33 @@ public sealed class BookService : IBookService
     {
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);
 
-        var edits = await _db.BookChunks
+        var chunks = await _db.BookChunks
             .AsNoTracking()
-            .Where(c => c.BookDocumentId == bookId && c.Status == BookChunkStatus.Completed && c.EditedText != null)
-            .OrderBy(c => c.ChunkIndex)
-            .Select(c => new BookChunkEdit(c.ElementMappingJson, c.EditedText!))
+            .Where(chunk => chunk.BookDocumentId == bookId && chunk.Status == BookChunkStatus.Completed)
+            .OrderBy(chunk => chunk.ChunkIndex)
+            .Select(chunk => new
+            {
+                chunk.ElementMappingJson,
+                chunk.OriginalText,
+                chunk.EditedText,
+                EditorHtml = _db.Documents.Where(document => document.BookChunkId == chunk.Id)
+                    .Select(document => document.Content).FirstOrDefault()
+            })
             .ToListAsync(cancellationToken);
+
+        var edits = new List<BookChunkEdit>();
+        foreach (var chunk in chunks)
+        {
+            var originalEditorText = chunk.EditedText ?? chunk.OriginalText;
+            var editedText = chunk.EditorHtml is not null && chunk.EditorHtml != HtmlText.FromPlainText(originalEditorText)
+                ? HtmlText.ToPlainText(chunk.EditorHtml)
+                : chunk.EditedText;
+
+            if (editedText is not null)
+            {
+                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText));
+            }
+        }
 
         await using var stream = _storage.Open(book.OriginalFilePath);
         using var buffer = new MemoryStream();

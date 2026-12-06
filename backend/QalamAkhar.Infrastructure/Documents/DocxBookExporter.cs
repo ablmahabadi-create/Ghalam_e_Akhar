@@ -60,12 +60,6 @@ public sealed class DocxBookExporter : IBookExporter
             }
 
             var lines = edit.EditedText.Split(ParagraphSeparator);
-            if (lines.Length != mapping.Count)
-            {
-                // ناسازگاری نگاشت و متن: برای حفظ ساختار، این چانک دست‌نخورده می‌ماند.
-                continue;
-            }
-
             for (var k = 0; k < mapping.Count; k++)
             {
                 var paragraphIndex = mapping[k];
@@ -74,7 +68,10 @@ public sealed class DocxBookExporter : IBookExporter
                     continue;
                 }
 
-                ApplyParagraphText(paragraphs[paragraphIndex], lines[k]);
+                var text = k == mapping.Count - 1 && lines.Length > mapping.Count
+                    ? string.Join(" ", lines.Skip(k))
+                    : k < lines.Length ? lines[k] : string.Empty;
+                ApplyParagraphText(paragraphs[paragraphIndex], text);
             }
         }
     }
