@@ -1,24 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { History, Loader2, RotateCcw } from 'lucide-react'
 import { QDialog, qBtn } from '@/components/docs/ui'
 import { getVersion, listVersions, restoreVersion } from '@/lib/api/documents'
 import { faNumber, formatDateTime } from '@/lib/documents/format'
-import type { DocumentVersionDetail, DocumentVersionSummary } from '@/types/document'
+import type { DocumentDetail, DocumentVersionDetail, DocumentVersionSummary } from '@/types/document'
 
 /** پنجرهٔ تاریخچهٔ نسخه‌های سند جاری با امکان بازگردانی. */
 export function VersionsDialog({
   open,
   documentId,
   onClose,
+  onRestore,
 }: {
   open: boolean
   documentId: string
   onClose: () => void
+  onRestore: (document: DocumentDetail) => void
 }) {
-  const router = useRouter()
   const [versions, setVersions] = useState<DocumentVersionSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,10 +49,12 @@ export function VersionsDialog({
     if (!preview) return
     setRestoring(true)
     try {
-      await restoreVersion(preview.documentId, preview.id)
-      router.push(`/editor/${preview.documentId}`)
+      const restored = await restoreVersion(preview.documentId, preview.id)
+      onRestore(restored)
+      onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'بازگردانی ناموفق بود.')
+    } finally {
       setRestoring(false)
     }
   }

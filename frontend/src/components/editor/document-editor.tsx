@@ -18,6 +18,8 @@ import { SuggestionHighlight, type HighlightState } from '@/components/editor/su
 import { ConfirmDialog } from '@/components/docs/ui'
 import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
+import { useBookUpload } from '@/features/books/use-book-upload'
+import { deleteBook, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
 import {
   acceptSuggestion,
@@ -67,7 +69,12 @@ function estimateReadingMinutes(words: number): number {
  * ویرایشگر سند به سبک گرامرلی (RTL):
  * نوار بالا، برگهٔ ویرایش با زیرخط رنگی، نوار ابزار پایین و ستون پیشنهادها.
  */
-export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
+export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
+  initial: DocumentDetail
+  book?: { id: string; title: string }
+  renderNavigation?: (save: () => Promise<boolean>) => ReactNode
+  onRestore: (document: DocumentDetail) => void
+}) {
   const router = useRouter()
   const documentId = initial.id
   const {
@@ -78,6 +85,7 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
     createDocumentAndOpen,
     uploadAndOpen,
   } = useDocumentCreation()
+  const bookUpload = useBookUpload()
 
   const [title, setTitle] = useState(initial.title)
   const [score, setScore] = useState(initial.overallScore)
@@ -113,27 +121,34 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contentRef = useRef(initial.content)
   const savingRef = useRef(false)
+  const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
 
   const persistContent = useCallback(
-    async (html: string) => {
+    (html: string): Promise<boolean> => {
+      const next = saveQueue.current.then(async () => {
       if (html === contentRef.current) {
         setSaveState('saved')
-        return
+        return true
       }
 
-      contentRef.current = html
       savingRef.current = true
       setSaveState('saving')
 
       try {
         await updateDocument(documentId, { content: html })
+        contentRef.current = html
         setSaveState('saved')
+        return true
       } catch (cause) {
         setSaveState('error')
         setError(cause instanceof Error ? cause.message : 'ذخیرهٔ سند ناموفق بود.')
+        return false
       } finally {
         savingRef.current = false
       }
+      })
+      saveQueue.current = next
+      return next
     },
     [documentId],
   )
@@ -237,6 +252,11 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
       updateRef.current(current)
     },
   })
+
+  const flushSave = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    return editor ? persistContent(editor.getHTML()) : true
+  }, [editor, persistContent])
 
   // همگام‌سازی زیرخط‌ها با وضعیت پنل
   useEffect(() => {
@@ -395,22 +415,31 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
 
   const handleDownload = useCallback(async () => {
     try {
-      await downloadDocument(documentId, title)
+      if (!(await flushSave())) return
+      if (book) await downloadBookExport(book.id, book.title)
+      else await downloadDocument(documentId, title)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'دانلود سند ناموفق بود.')
     }
-  }, [documentId, title])
+  }, [book, documentId, flushSave, title])
 
   const handleDelete = useCallback(async () => {
     setDeleting(true)
     try {
-      await deleteDocument(documentId)
+      if (!(await flushSave())) {
+        setDeleting(false)
+        setDeleteOpen(false)
+        return
+      }
+      if (book) await deleteBook(book.id)
+      else await deleteDocument(documentId)
       router.push('/docs')
     } catch (cause) {
+      setDeleteOpen(false)
       setError(cause instanceof Error ? cause.message : 'حذف سند ناموفق بود.')
       setDeleting(false)
     }
-  }, [documentId, router])
+  }, [book, documentId, flushSave, router])
 
   const filteredSuggestions = useMemo(() => {
     const list = activeCategory
@@ -499,12 +528,15 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
           previewOpen={printOpen}
         />
 
-        {(creationError || error) && (
+        {renderNavigation?.(flushSave)}
+
+        {(creationError || bookUpload.error || error) && (
           <div className="q-no-print border-b border-q-line px-3 py-2">
             <ErrorBanner
-              message={creationError || error || ''}
+              message={creationError || bookUpload.error || error || ''}
               onClose={() => {
                 clearCreationError()
+                bookUpload.clearError()
                 setError(null)
               }}
             />
@@ -554,13 +586,20 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
         onClose={() => setDrawerOpen(false)}
         documentId={documentId}
         title={title}
+        book={Boolean(book)}
         onCreate={() => void createDocumentAndOpen()}
         creating={creating}
-        uploading={uploading}
-        onUpload={(file) => void uploadAndOpen(file)}
+        uploading={book ? bookUpload.uploading : uploading}
+        onUpload={(file) => {
+          void (async () => {
+            if (!(await flushSave())) return
+            if (book) await bookUpload.uploadAndOpen(file)
+            else await uploadAndOpen(file)
+          })()
+        }}
         onDownload={() => void handleDownload()}
         onPrint={() => window.print()}
-        onOpenVersions={() => setVersionsOpen(true)}
+        onOpenVersions={() => void flushSave().then((saved) => { if (saved) setVersionsOpen(true) })}
         onDelete={() => setDeleteOpen(true)}
         fontSize={fontSize}
         onFontSizeChange={setFontSize}
@@ -584,13 +623,14 @@ export function DocumentEditor({ initial }: { initial: DocumentDetail }) {
       <VersionsDialog
         open={versionsOpen}
         documentId={documentId}
+        onRestore={onRestore}
         onClose={() => setVersionsOpen(false)}
       />
 
       <ConfirmDialog
         open={deleteOpen}
-        title="انتقال سند به سطل زباله"
-        description={`سند «${title}» به سطل زباله منتقل می‌شود و می‌توانید از صفحهٔ سطل زباله بازیابی‌اش کنید.`}
+        title={book ? 'انتقال کتاب به سطل زباله' : 'انتقال سند به سطل زباله'}
+        description={`«${book?.title ?? title}» به سطل زباله منتقل می‌شود و می‌توانید آن را بازیابی کنید.`}
         confirmLabel="انتقال به سطل زباله"
         busy={deleting}
         onConfirm={() => void handleDelete()}

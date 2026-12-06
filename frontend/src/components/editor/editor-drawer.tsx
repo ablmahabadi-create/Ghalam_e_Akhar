@@ -99,6 +99,7 @@ export function EditorDrawer({
   onClose,
   documentId,
   title,
+  book = false,
   onCreate,
   creating,
   uploading,
@@ -120,6 +121,7 @@ export function EditorDrawer({
   onClose: () => void
   documentId: string
   title: string
+  book?: boolean
   onCreate: () => void
   creating: boolean
   uploading: boolean
@@ -143,6 +145,7 @@ export function EditorDrawer({
   if (!open) return null
 
   const initials = user?.fullName?.trim().charAt(0) ?? 'ق'
+  const uploadAccept = book ? '.docx' : '.docx,.txt'
 
   return (
     <div className="fixed inset-0 z-[60]">
@@ -167,31 +170,31 @@ export function EditorDrawer({
 
           <div className="mx-2 my-1.5 h-px bg-q-line" />
 
-          <Section label="سند">
+          <Section label={book ? 'کتاب' : 'سند'}>
             <div className="px-2">
-              <Row
+              {!book && <Row
                 icon={<Plus className="size-4" />}
                 label={creating ? 'در حال ساخت…' : 'سند جدید'}
                 onClick={() => {
                   onClose()
                   onCreate()
                 }}
-              />
+              />}
               <span className="relative block">
                 <Row
                   icon={<Upload className="size-4" />}
                   label={uploading ? 'در حال بارگذاری…' : 'آپلود فایل'}
-                  hint=".docx, .txt"
+                  hint={uploadAccept}
                   onClick={() => {
                     // پنجره پیش از بستن کشو باز می‌شود؛ حذف دکمهٔ لمس‌شده در همان
                     // اشاره، در موبایل باز شدن انتخاب‌گر فایل را لغو می‌کند.
-                    pickFile('.docx,.txt', (file) => onUpload(file))
+                    pickFile(uploadAccept, (file) => onUpload(file))
                     onClose()
                   }}
                 />
                 {!uploading && (
                   <FilePickOverlay
-                    accept=".docx,.txt"
+                    accept={uploadAccept}
                     onPick={(file) => {
                       onClose()
                       onUpload(file)
@@ -201,7 +204,7 @@ export function EditorDrawer({
               </span>
               <Row
                 icon={<Download className="size-4" />}
-                label="دانلود"
+                label={book ? 'دانلود کتاب' : 'دانلود'}
                 hint="docx."
                 onClick={() => {
                   onClose()

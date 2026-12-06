@@ -40,7 +40,7 @@ export function getBookChunks(id: string): Promise<BookChunk[]> {
 }
 
 export function openBookChunkEditor(bookId: string, chunkId: string): Promise<DocumentDetail> {
-  return apiPost<DocumentDetail>(`/api/books/${bookId}/chunks/${chunkId}/editor`)
+  return apiPost<DocumentDetail>(`/api/documents/book-chunks/${bookId}/${chunkId}`)
 }
 
 export function updateBookProgress(bookId: string, lastEditedChunkIndex: number): Promise<BookStatus> {
