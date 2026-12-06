@@ -48,8 +48,8 @@ public sealed class BooksController : ControllerBase
     /// <summary>فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول؛ با فیلتر سطل زباله.</summary>
     [HttpGet]
     public async Task<ActionResult<IApiResponse<IReadOnlyList<BookDocumentSummaryDto>>>> List(
-        [FromQuery] bool trash = false,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool trash = false)
     {
         var result = await _books.ListAsync(trash, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<BookDocumentSummaryDto>>.Ok(result));
