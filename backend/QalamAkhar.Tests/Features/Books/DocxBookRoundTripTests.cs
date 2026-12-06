@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Application.Features.Documents.Analysis;
 using QalamAkhar.Infrastructure.Documents;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
@@ -296,5 +297,32 @@ public sealed class DocxBookRoundTripTests
             ParagraphsOf(original).Count,
             body.Descendants<Paragraph>().Count(),
             "تعداد پاراگراف‌ها نباید عوض شود.");
+    }
+
+    [TestMethod]
+    public void Export_FromEditorHtml_ShouldKeepEditedTextInSeparateDocxParagraphs()
+    {
+        using var source = new MemoryStream();
+        using (var package = WordprocessingDocument.Create(source, WordprocessingDocumentType.Document, true))
+        {
+            var main = package.AddMainDocumentPart();
+            main.Document = new Document(new Body(
+                new Paragraph(new Run(new Text("بند اول"))),
+                new Paragraph(new Run(new Text("بند دوم"))),
+                new Paragraph(new Run(new Text("بند سوم")))));
+            main.Document.Save();
+        }
+        source.Position = 0;
+
+        var editorHtml = "<p>بند اول ویرایش‌شده</p><p>بند دوم</p><p>بند سوم جدید</p>";
+        var mappedText = HtmlText.ToParagraphSeparatedPlainText(editorHtml);
+        var exported = new DocxBookExporter().Export(source, [
+            new BookChunkEdit("[0,1,2]", mappedText, AllowParagraphChanges: true)
+        ]);
+
+        var paragraphs = ParagraphsOf(exported);
+        Assert.AreEqual("بند اول ویرایش‌شده", string.Concat(paragraphs[0].Descendants<Text>().Select(item => item.Text)));
+        Assert.AreEqual("بند دوم", string.Concat(paragraphs[1].Descendants<Text>().Select(item => item.Text)));
+        Assert.AreEqual("بند سوم جدید", string.Concat(paragraphs[2].Descendants<Text>().Select(item => item.Text)));
     }
 }

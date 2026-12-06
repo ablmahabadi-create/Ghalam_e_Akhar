@@ -50,9 +50,6 @@ importers:
       tailwind-merge:
         specifier: 2.5.2
         version: 2.5.2
-      virastar:
-        specifier: ^0.22.1
-        version: 0.22.1
     devDependencies:
       '@types/node':
         specifier: 20.14.8
@@ -2239,9 +2236,6 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
-
-  virastar@0.22.1:
-    resolution: {integrity: sha512-hf2NYFpzKCWOPpkrQ4QEVioRvFa8UyMCTNRHlwnJdyEq1tJ3BecGUbYSgVD2E8nKqbDt1fe+4ar/Hb7pkmcsvg==}
 
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
@@ -4738,8 +4732,6 @@ snapshots:
       react: 19.2.0
 
   util-deprecate@1.0.2: {}
-
-  virastar@0.22.1: {}
 
   w3c-keyname@2.2.8: {}
 

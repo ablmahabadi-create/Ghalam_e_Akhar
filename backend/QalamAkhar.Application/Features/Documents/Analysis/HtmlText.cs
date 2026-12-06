@@ -53,6 +53,10 @@ public static partial class HtmlText
         return string.Join('\n', lines).Trim();
     }
 
+    /// <summary>Converts editor blocks to the paragraph delimiter used by DOCX chunk mappings.</summary>
+    public static string ToParagraphSeparatedPlainText(string? html) =>
+        ToPlainText(html).Replace("\n", "\n\n", StringComparison.Ordinal);
+
     /// <summary>ساخت HTML ساده از متن خام (برای فایل‌های txt و بازنویسی‌ها).</summary>
     public static string FromPlainText(string? text)
     {

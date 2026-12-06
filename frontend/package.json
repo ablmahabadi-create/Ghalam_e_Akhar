@@ -22,8 +22,7 @@
     "next": "16.0.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "tailwind-merge": "2.5.2",
-    "virastar": "^0.22.1"
+    "tailwind-merge": "2.5.2"
   },
   "devDependencies": {
     "@types/node": "20.14.8",

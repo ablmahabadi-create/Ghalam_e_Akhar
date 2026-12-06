@@ -335,7 +335,7 @@ public sealed class BookService : IBookService
             var originalEditorText = chunk.EditedText ?? chunk.OriginalText;
             var editorChanged = chunk.EditorHtml is not null && chunk.EditorHtml != HtmlText.FromPlainText(originalEditorText);
             var editedText = editorChanged
-                ? HtmlText.ToPlainText(chunk.EditorHtml)
+                ? HtmlText.ToParagraphSeparatedPlainText(chunk.EditorHtml)
                 : chunk.EditedText;
 
             if (editedText is not null)
