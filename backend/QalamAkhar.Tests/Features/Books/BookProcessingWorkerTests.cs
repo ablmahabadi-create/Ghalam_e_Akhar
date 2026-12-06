@@ -1,8 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Books.Processing;
 using QalamAkhar.Application.Features.Books.Proofreading;
 using QalamAkhar.Domain.Entities;
@@ -10,6 +8,7 @@ using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.BackgroundProcessing;
 using QalamAkhar.Infrastructure.Documents;
 using QalamAkhar.Infrastructure.Persistence;
+using QalamAkhar.Tests.Fakes;
 
 namespace QalamAkhar.Tests.Features.Books;
 
@@ -103,28 +102,6 @@ public sealed class BookProcessingWorkerTests
             storage,
             proofreaders ?? [new PersianBasicProofreader()],
             NullLogger<BookProcessingWorker>.Instance);
-
-    private sealed class TestScopeFactory(AppDbContext db) : IServiceScopeFactory
-    {
-        public IServiceScope CreateScope() => new TestScope(db);
-    }
-
-    private sealed class TestScope(AppDbContext db) : IServiceScope
-    {
-        public IServiceProvider ServiceProvider { get; } = new TestServiceProvider(db);
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class TestServiceProvider(AppDbContext db) : IServiceProvider
-    {
-        public object? GetService(Type serviceType) =>
-            serviceType == typeof(IApplicationDbContext) || serviceType == typeof(AppDbContext)
-                ? db
-                : null;
-    }
 
     [TestMethod]
     public async Task ProcessAsync_WithUploadedBook_ShouldChunkCompleteAndProduceSuggestions()
