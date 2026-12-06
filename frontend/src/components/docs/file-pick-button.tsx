@@ -2,7 +2,7 @@
 
 import type { ChangeEvent, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { expandAccept, pickFile } from '@/components/docs/use-document-creation'
+import { expandAccept, pickFile } from '@/features/books/use-book-upload'
 
 function readPicked(event: ChangeEvent<HTMLInputElement>, onPick: (file: File) => void): void {
   const file = event.target.files?.[0]

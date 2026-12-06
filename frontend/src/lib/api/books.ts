@@ -1,4 +1,4 @@
-import { apiDownload, apiGet, apiPost, apiUpload, saveBlob } from './client'
+import { apiDelete, apiDownload, apiGet, apiPost, apiUpload, saveBlob } from './client'
 import type {
   BookChunk,
   BookDocumentSummary,
@@ -13,9 +13,19 @@ export function uploadBook(file: File): Promise<BookDocumentSummary> {
   return apiUpload<BookDocumentSummary>('/api/books/upload', formData)
 }
 
-/** فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول. */
-export function listBooks(): Promise<BookDocumentSummary[]> {
-  return apiGet<BookDocumentSummary[]>('/api/books')
+/** فهرست کتاب‌های کاربر جاری؛ با فیلتر سطل زباله. */
+export function listBooks(params: { trash?: boolean } = {}): Promise<BookDocumentSummary[]> {
+  return apiGet<BookDocumentSummary[]>(`/api/books${params.trash ? '?trash=true' : ''}`)
+}
+
+/** انتقال کتاب به سطل زباله یا حذف دائمی. */
+export function deleteBook(id: string, permanent = false): Promise<null> {
+  return apiDelete<null>(`/api/books/${id}?permanent=${permanent ? 'true' : 'false'}`)
+}
+
+/** بازگردانی کتاب از سطل زباله. */
+export function restoreBook(id: string): Promise<null> {
+  return apiPost<null>(`/api/books/${id}/restore`)
 }
 
 /** وضعیت پردازش کتاب همراه درصد پیشرفت. */
