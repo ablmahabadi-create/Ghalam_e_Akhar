@@ -250,11 +250,6 @@ public sealed class BookService : IBookService
             throw new NotFoundException("چانک موردنظر یافت نشد.");
         }
 
-        if (await _db.Documents.AnyAsync(document => document.BookChunkId == chunkId, cancellationToken))
-        {
-            throw new ConflictException("پیشنهادهای این چانک را در ویرایشگر کتاب بررسی کنید.");
-        }
-
         var suggestion = await _db.ChunkSuggestions
             .SingleOrDefaultAsync(s => s.Id == suggestionId && s.BookChunkId == chunkId, cancellationToken);
 

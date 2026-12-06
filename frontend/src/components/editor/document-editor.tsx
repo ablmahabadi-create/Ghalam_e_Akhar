@@ -19,7 +19,7 @@ import { ConfirmDialog } from '@/components/docs/ui'
 import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
-import { deleteBook, downloadBookExport } from '@/lib/api/books'
+import { acceptBookSuggestion, deleteBook, dismissBookSuggestion, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
 import {
   acceptSuggestion,
@@ -39,6 +39,7 @@ import type {
   DocumentGoals,
   DocumentSuggestion,
 } from '@/types/document'
+import type { BookChunk } from '@/types/book'
 
 const DEFAULT_CATEGORIES: CategoryScore[] = [
   { category: 'Correctness', categoryKey: 'correctness', score: 100, issueCount: 0 },
@@ -69,9 +70,11 @@ function estimateReadingMinutes(words: number): number {
  * ویرایشگر سند به سبک گرامرلی (RTL):
  * نوار بالا، برگهٔ ویرایش با زیرخط رنگی، نوار ابزار پایین و ستون پیشنهادها.
  */
-export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
+export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, renderNavigation, onRestore }: {
   initial: DocumentDetail
   book?: { id: string; title: string }
+  bookChunk?: BookChunk
+  onBookChunkChange?: (chunk: BookChunk) => void
   renderNavigation?: (save: () => Promise<boolean>) => ReactNode
   onRestore: (document: DocumentDetail) => void
 }) {
@@ -89,7 +92,22 @@ export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
 
   const [title, setTitle] = useState(initial.title)
   const [score, setScore] = useState(initial.overallScore)
-  const [suggestions, setSuggestions] = useState<DocumentSuggestion[]>(initial.suggestions)
+  const [suggestions, setSuggestions] = useState<DocumentSuggestion[]>(() => bookChunk
+    ? bookChunk.suggestions.map((item) => ({
+        id: item.id,
+        category: item.category,
+        categoryKey: item.category.toLowerCase() as CategoryKey,
+        status: item.status,
+        severity: 'Medium',
+        title: item.category,
+        ruleId: 'book-proofreader',
+        startOffset: item.startOffset,
+        endOffset: item.endOffset,
+        originalText: item.originalText,
+        suggestedText: item.suggestedText,
+        explanation: item.explanation,
+      }))
+    : initial.suggestions)
   const [goals, setGoals] = useState<DocumentGoals>(initial.goals)
   const [categories, setCategories] = useState<CategoryScore[]>(DEFAULT_CATEGORIES)
   const [metrics, setMetrics] = useState<AnalysisMetrics>(emptyMetrics)
@@ -334,6 +352,29 @@ export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
       setError(null)
 
       try {
+        if (book && bookChunk) {
+          const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
+          if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ متن چانک را دوباره بارگذاری کنید.')
+          const decision = await acceptBookSuggestion(book.id, bookChunk.id, suggestion.id)
+          editor.chain().focus().insertContentAt({ from: range.from, to: range.to }, toInsertContent(suggestion.suggestedText)).run()
+          if (saveTimer.current) clearTimeout(saveTimer.current)
+          if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
+          const updatedHtml = editor.getHTML()
+          await updateDocument(documentId, { content: updatedHtml })
+          contentRef.current = updatedHtml
+          const updatedChunk = {
+            ...bookChunk,
+            editedText: decision.editedText,
+            suggestions: bookChunk.suggestions.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item),
+          }
+          onBookChunkChange?.(updatedChunk)
+          setSuggestions((items) => items.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item))
+          setSaveState('saved')
+          setExpandedId(null)
+          setActiveId(null)
+          return
+        }
+
         const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
         if (!range) {
           setError('این پیشنهاد در متن فعلی پیدا نشد. شاید متن تغییر کرده باشد.')
@@ -363,7 +404,7 @@ export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
         setBusyId(null)
       }
     },
-    [documentId, editor],
+    [book, bookChunk, documentId, editor, onBookChunkChange],
   )
 
   const handleDismiss = useCallback(
@@ -372,6 +413,20 @@ export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
       setError(null)
 
       try {
+        if (book && bookChunk) {
+          const decision = await dismissBookSuggestion(book.id, bookChunk.id, suggestion.id)
+          const updatedChunk = {
+            ...bookChunk,
+            editedText: decision.editedText,
+            suggestions: bookChunk.suggestions.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item),
+          }
+          onBookChunkChange?.(updatedChunk)
+          setSuggestions((items) => items.map((item) => item.id === suggestion.id ? { ...item, status: decision.status } : item))
+          setExpandedId(null)
+          setActiveId(null)
+          setBusyId(null)
+          return
+        }
         const decision = await dismissSuggestion(documentId, suggestion.id)
         setSuggestions(decision.suggestions)
         setExpandedId(null)
@@ -382,7 +437,7 @@ export function DocumentEditor({ initial, book, renderNavigation, onRestore }: {
         setBusyId(null)
       }
     },
-    [documentId],
+    [book, bookChunk, documentId, onBookChunkChange],
   )
 
   const saveGoals = useCallback(

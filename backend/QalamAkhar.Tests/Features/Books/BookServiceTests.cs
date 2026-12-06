@@ -155,6 +155,27 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
+    public async Task DecideSuggestion_Accept_ShouldWorkForChunkOpenedInEditor()
+    {
+        var (service, db, storage) = CreateService();
+        var docx = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("متن آزمایشی")))));
+        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+        db.Documents.Add(new QalamAkhar.Domain.Entities.Document
+        {
+            BookChunkId = chunkId,
+            UserId = Guid.Parse(CurrentUserId),
+            Title = "فصل آزمایشی",
+            Content = "<p>متن آزمایشی</p>"
+        });
+        await db.SaveChangesAsync();
+
+        var suggestion = await db.ChunkSuggestions.FirstAsync(item => item.BookChunkId == chunkId);
+        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true);
+
+        Assert.AreEqual(SuggestionStatus.Accepted, decision.Status);
+    }
+
+    [TestMethod]
     public async Task DecideSuggestion_Dismiss_ShouldKeepTextUnchanged()
     {
         var (service, db, storage) = CreateService();

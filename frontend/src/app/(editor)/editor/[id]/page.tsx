@@ -102,6 +102,8 @@ function EditorWorkspace({ id }: { id: string }) {
         key={`${draft.id}:${revision}`}
         initial={draft}
         book={book ?? undefined}
+        bookChunk={chunks[chunkIndex]}
+        onBookChunkChange={(updated) => setChunks((items) => items.map((item) => item.id === updated.id ? updated : item))}
         onRestore={(restored) => {
           setDraft(restored)
           setRevision((value) => value + 1)
