@@ -11,6 +11,12 @@ public sealed class PersianBasicProofreaderTests
 {
     private static readonly PersianBasicProofreader Proofreader = new();
 
+    [TestMethod]
+    public void Proofread_ShouldNotGeneratePersianSuggestionsInBackend()
+    {
+        Assert.AreEqual(0, Proofreader.Proofread("ي ك می رود و کتاب ها را می خواند.").Count);
+    }
+
     private static void AssertOffsetsValid(string text, IReadOnlyList<ProofreadSuggestionDraft> drafts)
     {
         foreach (var draft in drafts)
@@ -25,6 +31,7 @@ public sealed class PersianBasicProofreaderTests
     }
 
     [TestMethod]
+    [Ignore("Persian proofreading is handled by @nekofar/virastar in the frontend.")]
     public void Proofread_ShouldFlagArabicYehAndKaf()
     {
         var text = "اين كتاب نيز همين گونه بود.";
@@ -38,6 +45,7 @@ public sealed class PersianBasicProofreaderTests
     }
 
     [TestMethod]
+    [Ignore("Persian proofreading is handled by @nekofar/virastar in the frontend.")]
     public void Proofread_ShouldJoinMiPrefixWithHalfSpace()
     {
         var text = "او نمی داند و نمی خواهد بداند؛ اما می رود.";
@@ -51,6 +59,7 @@ public sealed class PersianBasicProofreaderTests
     }
 
     [TestMethod]
+    [Ignore("Persian proofreading is handled by @nekofar/virastar in the frontend.")]
     public void Proofread_ShouldJoinSuffixesWithHalfSpace()
     {
         var text = "این کتاب ها را می‌بینم؛ این کتاب‌ها از بزرگ تر ها نیستند، اما بزرگ ترین است.";
@@ -81,6 +90,7 @@ public sealed class PersianBasicProofreaderTests
     }
 
     [TestMethod]
+    [Ignore("Persian proofreading is handled by @nekofar/virastar in the frontend.")]
     public void Proofread_ShouldReturnSuggestionsSortedByOffset()
     {
         var text = "اين می شود كه در كتاب ها بماند.";
