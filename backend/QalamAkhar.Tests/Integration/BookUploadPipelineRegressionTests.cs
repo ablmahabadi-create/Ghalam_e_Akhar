@@ -12,6 +12,7 @@ using QalamAkhar.Application.Features.Books.Services;
 using QalamAkhar.Application.Features.Books.Validators;
 using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.BackgroundProcessing;
+using QalamAkhar.Infrastructure;
 using QalamAkhar.Infrastructure.Documents;
 using QalamAkhar.Infrastructure.Persistence;
 using QalamAkhar.Tests.Fakes;
@@ -137,6 +138,7 @@ public sealed class BookUploadPipelineRegressionTests
         var service = new BookService(
             db,
             new FakeCurrentUser(CurrentUserId),
+            new DateTimeService(),
             storage,
             new DocxBookExporter(),
             channel,
