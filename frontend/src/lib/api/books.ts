@@ -13,6 +13,11 @@ export function uploadBook(file: File): Promise<BookDocumentSummary> {
   return apiUpload<BookDocumentSummary>('/api/books/upload', formData)
 }
 
+/** فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول. */
+export function listBooks(): Promise<BookDocumentSummary[]> {
+  return apiGet<BookDocumentSummary[]>('/api/books')
+}
+
 /** وضعیت پردازش کتاب همراه درصد پیشرفت. */
 export function getBookStatus(id: string): Promise<BookStatus> {
   return apiGet<BookStatus>(`/api/books/${id}/status`)

@@ -104,6 +104,27 @@ public sealed class BookService : IBookService
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<BookDocumentSummaryDto>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.UserId
+            ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
+
+        return await _db.BookDocuments
+            .AsNoTracking()
+            .Where(b => b.UserId == userId)
+            .OrderByDescending(b => b.CreatedAt)
+            .Select(b => new BookDocumentSummaryDto(
+                b.Id,
+                b.Title,
+                b.Status,
+                b.TotalChunks,
+                b.ProcessedChunks,
+                b.ErrorMessage,
+                b.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<BookStatusDto> GetStatusAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);

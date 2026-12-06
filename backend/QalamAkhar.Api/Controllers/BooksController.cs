@@ -45,6 +45,15 @@ public sealed class BooksController : ControllerBase
         return Ok(ApiResponse<BookDocumentSummaryDto>.Ok(result, "کتاب بارگذاری شد و پردازش آغاز گردید."));
     }
 
+    /// <summary>فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول.</summary>
+    [HttpGet]
+    public async Task<ActionResult<IApiResponse<IReadOnlyList<BookDocumentSummaryDto>>>> List(
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.ListAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<BookDocumentSummaryDto>>.Ok(result));
+    }
+
     /// <summary>وضعیت پردازش کتاب همراه درصد پیشرفت و آخرین چانک در حال ویرایش.</summary>
     [HttpGet("{id:guid}/status")]
     public async Task<ActionResult<IApiResponse<BookStatusDto>>> GetStatus(

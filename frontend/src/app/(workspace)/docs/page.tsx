@@ -10,8 +10,12 @@ import { ConfirmDialog, qBtn } from '@/components/docs/ui'
 import { FilePickOverlay } from '@/components/docs/file-pick-button'
 import { pickFile, useDocumentCreation } from '@/components/docs/use-document-creation'
 import { deleteDocument, downloadDocument, listDocuments } from '@/lib/api/documents'
+import { listBooks } from '@/lib/api/books'
+import { BookCard } from '@/features/books/book-card'
+import { isBookProcessing } from '@/features/books/status'
 import { faNumber } from '@/lib/documents/format'
 import type { DocumentSummary } from '@/types/document'
+import type { BookDocumentSummary } from '@/types/book'
 
 interface DocumentGroup {
   label: string
@@ -53,6 +57,7 @@ export default function DocumentsPage() {
   const { creating, uploading, createDocumentAndOpen, uploadAndOpen } = useDocumentCreation()
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([])
+  const [books, setBooks] = useState<BookDocumentSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -70,7 +75,12 @@ export default function DocumentsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setDocuments(await listDocuments({ search: query }))
+      const [docList, bookList] = await Promise.all([
+        listDocuments({ search: query }),
+        listBooks().catch(() => [] as BookDocumentSummary[]),
+      ])
+      setDocuments(docList)
+      setBooks(bookList)
       setError(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'دریافت اسناد ناموفق بود.')
@@ -82,6 +92,24 @@ export default function DocumentsPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // اگر کتابی در حال پردازش باشد، فهرست کتاب‌ها هر چند ثانیه تازه می‌شود.
+  const hasProcessingBook = useMemo(
+    () => books.some((book) => isBookProcessing(book.status)),
+    [books],
+  )
+
+  useEffect(() => {
+    if (!hasProcessingBook) return
+    const timer = setTimeout(async () => {
+      try {
+        setBooks(await listBooks())
+      } catch {
+        // خطای موقت در تازه‌سازی خودکار نادیده گرفته می‌شود.
+      }
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [hasProcessingBook, books])
 
   async function handleDownload(doc: DocumentSummary): Promise<void> {
     setDownloading(doc.id)
@@ -115,12 +143,22 @@ export default function DocumentsPage() {
 
   const isSearching = query.length > 0
   const groups = useMemo(() => groupDocuments(documents), [documents])
+  const filteredBooks = useMemo(() => {
+    const value = query.trim().toLowerCase()
+    return value.length === 0
+      ? books
+      : books.filter((book) => book.title.toLowerCase().includes(value))
+  }, [books, query])
 
   return (
     <>
       <DocsHeader
         title="اسناد"
-        subtitle={loading ? 'در حال بارگذاری…' : `${faNumber(documents.length)} سند`}
+        subtitle={
+          loading
+            ? 'در حال بارگذاری…'
+            : `${faNumber(documents.length)} سند · ${faNumber(books.length)} کتاب`
+        }
         actions={
           <>
             <button
@@ -188,7 +226,7 @@ export default function DocumentsPage() {
               <CardSkeleton key={index} />
             ))}
           </div>
-        ) : documents.length === 0 ? (
+        ) : documents.length === 0 && filteredBooks.length === 0 ? (
           isSearching ? (
             <EmptyState
               icon={SearchX}
@@ -220,6 +258,27 @@ export default function DocumentsPage() {
           )
         ) : (
           <div className="space-y-9">
+            {filteredBooks.length > 0 && (
+              <section>
+                <div className="mb-3 flex items-baseline gap-1.5">
+                  <h2 className="text-[12.5px] font-bold text-q-ink">کتاب‌ها</h2>
+                  <span className="text-[11.5px] font-medium text-q-faint tabular-nums">
+                    {faNumber(filteredBooks.length)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                  {filteredBooks.map((book) => (
+                    <BookCard
+                      key={book.id}
+                      book={book}
+                      onOpen={() => router.push(`/books/${book.id}`)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {groups.map((group) => (
               <section key={group.label}>
                 <div className="mb-3 flex items-baseline gap-1.5">
