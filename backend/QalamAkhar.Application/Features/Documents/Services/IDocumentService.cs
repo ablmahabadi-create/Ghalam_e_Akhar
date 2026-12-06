@@ -20,6 +20,8 @@ public interface IDocumentService
     /// <summary>جزئیات یک سند.</summary>
     Task<DocumentDetailDto> GetDocumentAsync(Guid documentId, CancellationToken cancellationToken);
 
+    Task<DocumentDetailDto> OpenBookChunkAsync(Guid bookId, Guid chunkId, CancellationToken cancellationToken);
+
     /// <summary>ایجاد سند جدید.</summary>
     Task<DocumentDetailDto> CreateDocumentAsync(CreateDocumentRequest request, CancellationToken cancellationToken);
 

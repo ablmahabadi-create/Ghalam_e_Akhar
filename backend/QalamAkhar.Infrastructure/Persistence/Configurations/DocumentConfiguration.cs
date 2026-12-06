@@ -16,6 +16,11 @@ public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 
         builder.HasKey(d => d.Id);
 
+        builder.HasOne(d => d.BookChunk)
+            .WithOne()
+            .HasForeignKey<Document>(d => d.BookChunkId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Property(d => d.Title)
             .HasMaxLength(300)
             .IsRequired();

@@ -65,7 +65,7 @@ public sealed class DocumentService : IDocumentService
 
         var source = _db.Documents
             .IgnoreQueryFilters()
-            .Where(d => d.UserId == userId && d.IsDeleted == query.Trash);
+            .Where(d => d.UserId == userId && d.BookChunkId == null && d.IsDeleted == query.Trash);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -91,7 +91,7 @@ public sealed class DocumentService : IDocumentService
 
         var documentIds = await _db.Documents
             .IgnoreQueryFilters()
-            .Where(d => d.UserId == userId)
+            .Where(d => d.UserId == userId && d.BookChunkId == null)
             .Select(d => d.Id)
             .ToListAsync(cancellationToken);
 
@@ -126,13 +126,63 @@ public sealed class DocumentService : IDocumentService
     {
         var userId = RequireUserId();
 
-        var document = await _db.Documents
+        var document = await AccessibleDocuments()
             .AsNoTracking()
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
 
         var suggestions = await LoadPendingSuggestionsAsync(document.Id, cancellationToken);
         return MapDetail(document, suggestions);
+    }
+
+    public async Task<DocumentDetailDto> OpenBookChunkAsync(Guid bookId, Guid chunkId, CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+        var chunk = await _db.BookChunks
+            .Include(item => item.BookDocument)
+            .SingleOrDefaultAsync(item => item.Id == chunkId && item.BookDocumentId == bookId &&
+                item.BookDocument!.UserId == userId && item.BookDocument.Status == BookDocumentStatus.Ready,
+                cancellationToken)
+            ?? throw new NotFoundException("چانک آمادهٔ ویرایش یافت نشد.");
+
+        var document = await AccessibleDocuments()
+            .SingleOrDefaultAsync(item => item.BookChunkId == chunkId && item.UserId == userId, cancellationToken);
+
+        if (document is null)
+        {
+            var content = HtmlText.FromPlainText(chunk.EditedText ?? chunk.OriginalText);
+            document = new Document
+            {
+                BookChunkId = chunk.Id,
+                UserId = userId,
+                Title = string.IsNullOrWhiteSpace(chunk.ChapterTitle) ? chunk.BookDocument!.Title : chunk.ChapterTitle,
+                Content = content,
+                WordCount = PersianText.CountWords(HtmlText.ToPlainText(content))
+            };
+
+            _db.Documents.Add(document);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                _db.Documents.Remove(document);
+                var existing = await AccessibleDocuments()
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.BookChunkId == chunkId && item.UserId == userId, cancellationToken);
+                if (existing is null)
+                {
+                    throw;
+                }
+
+                return MapDetail(existing, await LoadPendingSuggestionsAsync(existing.Id, cancellationToken));
+            }
+
+            await CreateVersionAsync(document, "شروع ویرایش چانک", force: true, cancellationToken);
+        }
+
+        return MapDetail(document, await LoadPendingSuggestionsAsync(document.Id, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -232,7 +282,7 @@ public sealed class DocumentService : IDocumentService
     {
         var userId = RequireUserId();
 
-        var document = await _db.Documents
+        var document = await AccessibleDocuments()
             .AsNoTracking()
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
@@ -302,7 +352,7 @@ public sealed class DocumentService : IDocumentService
 
         var document = await _db.Documents
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
+            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId && d.BookChunkId == null, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
 
         if (permanent)
@@ -335,7 +385,7 @@ public sealed class DocumentService : IDocumentService
 
         var document = await _db.Documents
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
+            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId && d.BookChunkId == null, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
 
         if (document.IsDeleted)
@@ -503,12 +553,12 @@ public sealed class DocumentService : IDocumentService
     {
         var userId = RequireUserId();
 
-        var document = await _db.Documents
+        var document = await AccessibleDocuments()
             .AsNoTracking()
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
 
-        var others = await _db.Documents
+        var others = await AccessibleDocuments()
             .AsNoTracking()
             .Where(d => d.UserId == userId && d.Id != document.Id && !d.IsDeleted)
             .OrderByDescending(d => d.UpdatedAt ?? d.CreatedAt)
@@ -527,11 +577,15 @@ public sealed class DocumentService : IDocumentService
     private Guid RequireUserId() =>
         _currentUser.UserId ?? throw new ForbiddenAccessException();
 
+    private IQueryable<Document> AccessibleDocuments() =>
+        _db.Documents.Where(document => document.BookChunkId == null ||
+            (document.BookChunk!.BookDocument != null && !document.BookChunk.BookDocument.IsDeleted));
+
     private async Task<Document> LoadOwnedAsync(Guid documentId, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
 
-        return await _db.Documents
+        return await AccessibleDocuments()
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId, cancellationToken)
             ?? throw new NotFoundException("سند موردنظر یافت نشد.");
     }

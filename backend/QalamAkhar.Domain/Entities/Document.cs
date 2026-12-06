@@ -8,6 +8,10 @@ namespace QalamAkhar.Domain.Entities;
 /// </summary>
 public class Document : SoftDeletableEntity
 {
+    public Guid? BookChunkId { get; set; }
+
+    public BookChunk? BookChunk { get; set; }
+
     /// <summary>شناسهٔ مالک سند.</summary>
     public Guid UserId { get; set; }
 

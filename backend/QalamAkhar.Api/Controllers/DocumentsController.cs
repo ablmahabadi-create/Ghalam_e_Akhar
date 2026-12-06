@@ -18,6 +18,14 @@ namespace QalamAkhar.Api.Controllers;
 [HasPermission(Permissions.SiteAccess)]
 public sealed class DocumentsController : ControllerBase
 {
+    [HttpPost("book-chunks/{bookId:guid}/{chunkId:guid}")]
+    public async Task<ActionResult<IApiResponse<DocumentDetailDto>>> OpenBookChunk(
+        Guid bookId, Guid chunkId, CancellationToken cancellationToken)
+    {
+        var result = await _documents.OpenBookChunkAsync(bookId, chunkId, cancellationToken);
+        return Ok(ApiResponse<DocumentDetailDto>.Ok(result));
+    }
+
     private const long MaxUploadBytes = 15 * 1024 * 1024;
 
     private readonly IDocumentService _documents;
