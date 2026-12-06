@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DNTPersianUtils.Core;
 using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Books.Proofreading;
@@ -17,6 +18,9 @@ public sealed partial class PersianBasicProofreader : ITextProofreader
     [GeneratedRegex("[يك]", RegexOptions.CultureInvariant)]
     private static partial Regex ArabicLettersRegex();
 
+    [GeneratedRegex(@"https?://\S+|www\.\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|`[^`]*`|\b(?:v?\d+\.)+\d+\b|\b[A-Za-z][A-Za-z0-9_./:+-]*\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ProtectedSpanRegex();
+
     // «می» یا «نمی» جداشده با فاصله پیش از فعل باید با نیم‌فاصله بچسبند (می‌رود، نمی‌دانم).
     [GeneratedRegex(@"(?<=^|\s)(ن?می)\s+(?=\p{L})", RegexOptions.CultureInvariant)]
     private static partial Regex MiPrefixRegex();
@@ -34,11 +38,15 @@ public sealed partial class PersianBasicProofreader : ITextProofreader
         }
 
         var drafts = new List<ProofreadSuggestionDraft>();
+        var protectedSpans = ProtectedSpanRegex().Matches(text).Cast<Match>().ToArray();
+
+        bool IsProtected(int start, int end) => protectedSpans.Any(span => start < span.Index + span.Length && end > span.Index);
 
         foreach (Match match in ArabicLettersRegex().Matches(text))
         {
+            if (IsProtected(match.Index, match.Index + match.Length)) continue;
             var arabic = match.Value;
-            var persian = arabic == "ي" ? "ی" : "ک";
+            var persian = PersianNormalizerUtils.NormalizePersianText(arabic, PersianNormalizers.ApplyPersianYeKe);
             drafts.Add(new ProofreadSuggestionDraft(
                 match.Index,
                 match.Index + 1,
@@ -51,6 +59,7 @@ public sealed partial class PersianBasicProofreader : ITextProofreader
 
         foreach (Match match in MiPrefixRegex().Matches(text))
         {
+            if (IsProtected(match.Index, match.Index + match.Length)) continue;
             drafts.Add(new ProofreadSuggestionDraft(
                 match.Index,
                 match.Index + match.Length,
@@ -63,6 +72,7 @@ public sealed partial class PersianBasicProofreader : ITextProofreader
 
         foreach (Match match in SuffixRegex().Matches(text))
         {
+            if (IsProtected(match.Index, match.Index + match.Length)) continue;
             drafts.Add(new ProofreadSuggestionDraft(
                 match.Index,
                 match.Index + match.Length,
