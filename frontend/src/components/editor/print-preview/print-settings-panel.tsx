@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { TemplateSelector } from './template-selector'
 import { BOOK_FONTS, fontStack, type StoredFont } from '@/lib/print/fonts'
 import {
   STANDARD_SIZES,
@@ -408,6 +409,11 @@ export function PrintSettingsPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <TemplateSelector
+        currentSettings={settings}
+        onApplyTemplate={onChange}
+        onSaveAsTemplate={() => undefined}
+      />
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-q-line px-3">
         <span className="text-[11.5px] font-semibold text-q-ink">تنظیمات چاپ</span>
         <button
