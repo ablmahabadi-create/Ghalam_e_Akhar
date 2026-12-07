@@ -47,3 +47,6 @@ Desktop.ini
 [Oo]bj/
 *.user
 *.suo
+
+# Local audit and build outputs
+.audit-build/
