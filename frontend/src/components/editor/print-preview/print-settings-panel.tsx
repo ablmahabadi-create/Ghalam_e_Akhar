@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { LayoutTemplate, Palette, Plus, RotateCcw, Ruler, Type } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { LayoutTemplate, Palette, Plus, RotateCcw, Ruler, Trash2, Type } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { TemplateSelector } from './template-selector'
@@ -27,7 +27,6 @@ import type {
   PaperTone,
   PrintSettings,
   RunningHeader,
-  TextAlign,
 } from '@/lib/print/types'
 
 
@@ -63,7 +62,6 @@ export function PrintSettingsPanel({
   const [presets, setPresets] = useState<PagePreset[]>([])
   const [presetName, setPresetName] = useState('')
   const [naming, setNaming] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setPresets(loadPresets())
