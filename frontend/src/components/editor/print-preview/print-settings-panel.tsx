@@ -8,26 +8,8 @@ import { TemplateSelector } from './template-selector'
 import { TypographyPanel } from './typography-panel'
 import { Field, inputClass, MarginDiagram, miniButton, NumberField, Section, Segmented, Select, Toggle } from './print-settings-controls'
 import type { StoredFont } from '@/lib/print/fonts'
-import {
-  STANDARD_SIZES,
-  faDigits,
-  fromMm,
-  loadPresets,
-  savePresets,
-  toMm,
-} from '@/lib/print/settings'
-import type {
-  EdgeAlign,
-  LengthUnit,
-  PageNumberFormat,
-  PagePreset,
-  PageSetup,
-  PageNumbering,
-  PaperStyle,
-  PaperTone,
-  PrintSettings,
-  RunningHeader,
-} from '@/lib/print/types'
+import { STANDARD_SIZES, faDigits, fromMm, loadPresets, savePresets, toMm } from '@/lib/print/settings'
+import type { EdgeAlign, LengthUnit, PageNumberFormat, PagePreset, PageSetup, PageNumbering, PaperStyle, PaperTone, PrintSettings, RunningHeader } from '@/lib/print/types'
 
 
 export interface PrintSettingsPanelProps {
@@ -63,76 +45,27 @@ export function PrintSettingsPanel({
   const [presetName, setPresetName] = useState('')
   const [naming, setNaming] = useState(false)
 
-  useEffect(() => {
-    setPresets(loadPresets())
-  }, [])
+  useEffect(() => setPresets(loadPresets()), [])
 
-  const patchPage = (values: Partial<PageSetup>) =>
-    onChange({ ...settings, page: { ...settings.page, ...values } })
-  const patchHeader = (values: Partial<RunningHeader>) =>
-    onChange({ ...settings, header: { ...settings.header, ...values } })
-  const patchNumbering = (values: Partial<PageNumbering>) =>
-    onChange({ ...settings, numbering: { ...settings.numbering, ...values } })
-  const patchPaper = (values: Partial<PaperStyle>) =>
-    onChange({ ...settings, paper: { ...settings.paper, ...values } })
-
+  const patchPage = (values: Partial<PageSetup>) => onChange({ ...settings, page: { ...settings.page, ...values } })
+  const patchHeader = (values: Partial<RunningHeader>) => onChange({ ...settings, header: { ...settings.header, ...values } })
+  const patchNumbering = (values: Partial<PageNumbering>) => onChange({ ...settings, numbering: { ...settings.numbering, ...values } })
+  const patchPaper = (values: Partial<PaperStyle>) => onChange({ ...settings, paper: { ...settings.paper, ...values } })
   const unit = settings.page.unit
   const displayWidth = fromMm(settings.page.widthMm, unit)
   const displayHeight = fromMm(settings.page.heightMm, unit)
-
   const applySize = (presetId: string) => {
-    const preset =
-      STANDARD_SIZES.find((item) => item.id === presetId) ?? presets.find((item) => item.id === presetId)
+    const preset = STANDARD_SIZES.find((item) => item.id === presetId) ?? presets.find((item) => item.id === presetId)
     if (!preset) return
-    patchPage({
-      widthMm: preset.widthMm,
-      heightMm: preset.heightMm,
-      marginTopMm: preset.marginTopMm,
-      marginBottomMm: preset.marginBottomMm,
-      marginInnerMm: preset.marginInnerMm,
-      marginOuterMm: preset.marginOuterMm,
-    })
+    patchPage({ widthMm: preset.widthMm, heightMm: preset.heightMm, marginTopMm: preset.marginTopMm, marginBottomMm: preset.marginBottomMm, marginInnerMm: preset.marginInnerMm, marginOuterMm: preset.marginOuterMm })
   }
-
   const savePreset = () => {
     const name = presetName.trim() || `${faDigits(settings.page.widthMm)} × ${faDigits(settings.page.heightMm)}`
-    const next: PagePreset[] = [
-      ...presets,
-      {
-        id: `custom-${Date.now()}`,
-        name,
-        widthMm: settings.page.widthMm,
-        heightMm: settings.page.heightMm,
-        marginTopMm: settings.page.marginTopMm,
-        marginBottomMm: settings.page.marginBottomMm,
-        marginInnerMm: settings.page.marginInnerMm,
-        marginOuterMm: settings.page.marginOuterMm,
-      },
-    ].slice(-12)
-    setPresets(next)
-    savePresets(next)
-    setPresetName('')
-    setNaming(false)
+    const next: PagePreset[] = [...presets, { id: `custom-${Date.now()}`, name, widthMm: settings.page.widthMm, heightMm: settings.page.heightMm, marginTopMm: settings.page.marginTopMm, marginBottomMm: settings.page.marginBottomMm, marginInnerMm: settings.page.marginInnerMm, marginOuterMm: settings.page.marginOuterMm }].slice(-12)
+    setPresets(next); savePresets(next); setPresetName(''); setNaming(false)
   }
-
-  const removePreset = (id: string) => {
-    const next = presets.filter((preset) => preset.id !== id)
-    setPresets(next)
-    savePresets(next)
-  }
-
-  const marginField = (label: string, key: keyof PageSetup) => (
-    <NumberField
-      label={label}
-      unit="mm"
-      min={0}
-      max={90}
-      step={1}
-      value={settings.page[key] as number}
-      onChange={(value) => patchPage({ [key]: value } as Partial<PageSetup>)}
-    />
-  )
-
+  const removePreset = (id: string) => { const next = presets.filter((preset) => preset.id !== id); setPresets(next); savePresets(next) }
+  const marginField = (label: string, key: keyof PageSetup) => <NumberField label={label} unit="mm" min={0} max={90} step={1} value={settings.page[key] as number} onChange={(value) => patchPage({ [key]: value } as Partial<PageSetup>)} />
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TemplateSelector
