@@ -1,22 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  BookOpen,
-  ChevronDown,
-  LayoutTemplate,
-  Palette,
-  Plus,
-  RotateCcw,
-  Ruler,
-  Trash2,
-  Type,
-  Upload,
-} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { LayoutTemplate, Palette, Plus, RotateCcw, Ruler, Type } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { TemplateSelector } from './template-selector'
-import { BOOK_FONTS, fontStack, type StoredFont } from '@/lib/print/fonts'
+import { TypographyPanel } from './typography-panel'
+import { Field, inputClass, MarginDiagram, miniButton, NumberField, Section, Segmented, Select, Toggle } from './print-settings-controls'
+import type { StoredFont } from '@/lib/print/fonts'
 import {
   STANDARD_SIZES,
   faDigits,
@@ -26,9 +17,7 @@ import {
   toMm,
 } from '@/lib/print/settings'
 import type {
-  BodyTypography,
   EdgeAlign,
-  HeadingTypography,
   LengthUnit,
   PageNumberFormat,
   PagePreset,
@@ -41,264 +30,6 @@ import type {
   TextAlign,
 } from '@/lib/print/types'
 
-const inputClass =
-  'h-7 w-full rounded-[5px] border border-q-line bg-q-surface px-1.5 text-[11.5px] tabular-nums text-q-ink outline-none transition focus:border-q-brand focus:ring-2 focus:ring-q-brand/15'
-
-const miniButton =
-  'inline-flex h-7 items-center justify-center gap-1 rounded-[5px] border border-q-line px-2 text-[11px] text-q-soft transition hover:bg-q-hover hover:text-q-ink'
-
-function Section({
-  title,
-  icon,
-  defaultOpen = false,
-  children,
-}: {
-  title: string
-  icon: ReactNode
-  defaultOpen?: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-
-  return (
-    <section className="border-b border-q-line last:border-b-0">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-start transition hover:bg-q-hover/60"
-        aria-expanded={open}
-      >
-        <span className="text-q-soft">{icon}</span>
-        <span className="text-[12px] font-semibold text-q-ink">{title}</span>
-        <ChevronDown
-          className={cn('ms-auto size-3.5 text-q-faint transition-transform', open && 'rotate-180')}
-        />
-      </button>
-      {open && <div className="space-y-3 px-3 pb-3.5 pt-0.5">{children}</div>}
-    </section>
-  )
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 flex items-baseline justify-between gap-2">
-        <span className="text-[11px] text-q-soft">{label}</span>
-        {hint && <span className="text-[10px] text-q-faint">{hint}</span>}
-      </span>
-      {children}
-    </label>
-  )
-}
-
-function NumberField({
-  label,
-  value,
-  onChange,
-  min = 0,
-  max = 999,
-  step = 0.5,
-  unit,
-}: {
-  label: string
-  value: number
-  onChange: (value: number) => void
-  min?: number
-  max?: number
-  step?: number
-  unit?: string
-}) {
-  const [draft, setDraft] = useState(() => String(value))
-
-  useEffect(() => {
-    const parsed = Number(draft.replace(',', '.'))
-    if (!Number.isFinite(parsed) || parsed !== value) setDraft(String(value))
-    // فقط تغییر مقدار بیرونی باعث بازنویسی ورودی می‌شود تا نقطهٔ اعشار پاک نشود.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value])
-
-  const commit = (raw: string) => {
-    setDraft(raw)
-    const parsed = Number(raw.replace(',', '.'))
-    if (!Number.isFinite(parsed)) return
-    const clamped = Math.min(max, Math.max(min, parsed))
-    onChange(Math.round(clamped * 100) / 100)
-  }
-
-  return (
-    <Field label={label} hint={unit}>
-      <div className="relative">
-        <input
-          type="number"
-          inputMode="decimal"
-          value={draft}
-          step={step}
-          min={min}
-          max={max}
-          onChange={(event) => commit(event.target.value)}
-          onBlur={() => setDraft(String(value))}
-          className={cn(inputClass, unit && 'pe-7')}
-          aria-label={label}
-        />
-        {unit && (
-          <span className="pointer-events-none absolute inset-y-0 end-1.5 flex items-center text-[10px] text-q-faint">
-            {unit}
-          </span>
-        )}
-      </div>
-    </Field>
-  )
-}
-
-function Select<T extends string>({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-}: {
-  value: T
-  options: { value: T; label: string }[]
-  onChange: (value: T) => void
-  ariaLabel?: string
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-      className={cn(inputClass, 'cursor-pointer')}
-      aria-label={ariaLabel}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T
-  options: { value: T; label: string }[]
-  onChange: (value: T) => void
-}) {
-  return (
-    <div className="flex rounded-[5px] border border-q-line p-0.5">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'h-6 flex-1 rounded-[4px] text-[10.5px] transition',
-            value === option.value
-              ? 'bg-q-brand-soft font-semibold text-q-brand-ink'
-              : 'text-q-soft hover:bg-q-hover',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-2 text-[11px] text-q-soft"
-    >
-      <span>{label}</span>
-      <span
-        className={cn(
-          'relative h-4 w-7 shrink-0 rounded-full transition',
-          checked ? 'bg-q-brand' : 'bg-q-line',
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-0.5 size-3 rounded-full bg-white shadow-sm transition-all',
-            checked ? 'start-3.5' : 'start-0.5',
-          )}
-        />
-      </span>
-    </button>
-  )
-}
-
-function MarginDiagram({ page }: { page: PageSetup }) {
-  const horizontal = page.marginInnerMm + page.marginOuterMm
-  const vertical = page.marginTopMm + page.marginBottomMm
-  const leftPad = Math.min(38, (page.marginOuterMm / Math.max(horizontal, 1)) * 34)
-  const rightPad = Math.min(38, (page.marginInnerMm / Math.max(horizontal, 1)) * 34)
-  const topPad = Math.min(30, (page.marginTopMm / Math.max(vertical, 1)) * 26)
-  const bottomPad = Math.min(30, (page.marginBottomMm / Math.max(vertical, 1)) * 26)
-
-  return (
-    <div className="flex items-center gap-3 rounded-[6px] border border-q-line bg-q-hover/40 p-2">
-      <div
-        className="relative h-[86px] shrink-0 rounded-[2px] border border-q-line bg-q-surface"
-        style={{ width: 62 }}
-      >
-        <div
-          className="absolute rounded-[1px] border border-dashed border-q-brand/60 bg-q-brand/5"
-          style={{ top: topPad, bottom: bottomPad, left: leftPad, right: rightPad }}
-        />
-      </div>
-      <div className="min-w-0 space-y-0.5 text-[10px] leading-4 text-q-soft">
-        <p className="tabular-nums">
-          متن: {(page.widthMm - horizontal).toFixed(0)} × {(page.heightMm - vertical).toFixed(0)} mm
-        </p>
-        <p className="text-q-faint">خط‌چین، کادر متن است؛ عطف در سمت راست صفحه‌های فرد.</p>
-      </div>
-    </div>
-  )
-}
-
-function FontSelect({
-  label,
-  value,
-  customFonts,
-  onChange,
-}: {
-  label: string
-  value: string
-  customFonts: StoredFont[]
-  onChange: (value: string) => void
-}) {
-  const options = [
-    ...BOOK_FONTS.map((font) => ({ value: font.stack, label: font.label })),
-    ...customFonts.map((font) => ({ value: fontStack(font.family), label: `${font.label} (سفارشی)` })),
-  ]
-  const known = options.some((option) => option.value === value)
-
-  return (
-    <Field label={label}>
-      <Select
-        value={value}
-        onChange={onChange}
-        ariaLabel={label}
-        options={known ? options : [{ value, label: 'فونت انتخابی' }, ...options]}
-      />
-    </Field>
-  )
-}
 
 export interface PrintSettingsPanelProps {
   settings: PrintSettings
@@ -328,6 +59,7 @@ export function PrintSettingsPanel({
   onConfirmFont,
   onCancelFont,
 }: PrintSettingsPanelProps) {
+  const [activeTab, setActiveTab] = useState<'page' | 'typography' | 'other'>('page')
   const [presets, setPresets] = useState<PagePreset[]>([])
   const [presetName, setPresetName] = useState('')
   const [naming, setNaming] = useState(false)
@@ -339,10 +71,6 @@ export function PrintSettingsPanel({
 
   const patchPage = (values: Partial<PageSetup>) =>
     onChange({ ...settings, page: { ...settings.page, ...values } })
-  const patchBody = (values: Partial<BodyTypography>) =>
-    onChange({ ...settings, body: { ...settings.body, ...values } })
-  const patchHeadings = (values: Partial<HeadingTypography>) =>
-    onChange({ ...settings, headings: { ...settings.headings, ...values } })
   const patchHeader = (values: Partial<RunningHeader>) =>
     onChange({ ...settings, header: { ...settings.header, ...values } })
   const patchNumbering = (values: Partial<PageNumbering>) =>
@@ -433,6 +161,20 @@ export function PrintSettingsPanel({
             {notice}
           </p>
         )}
+
+        <div role="tablist" aria-label="گروه تنظیمات چاپ" className="sticky top-0 z-10 grid grid-cols-3 border-b border-q-line bg-q-surface p-1">
+          {([
+            { id: 'page', label: 'صفحه' },
+            { id: 'typography', label: 'تایپوگرافی' },
+            { id: 'other', label: 'سربرگ و کاغذ' },
+          ] as const).map((tab) => (
+            <button key={tab.id} id={`print-tab-${tab.id}`} type="button" role="tab" aria-controls={`print-panel-${tab.id}`} aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={cn('h-8 rounded text-[10.5px] transition', activeTab === tab.id ? 'bg-q-brand-soft font-semibold text-q-brand-ink' : 'text-q-soft hover:bg-q-hover')}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div id="print-panel-page" role="tabpanel" aria-labelledby="print-tab-page" hidden={activeTab !== 'page'}>
 
         <Section title="قطع کتاب" icon={<Ruler className="size-3.5" />} defaultOpen>
           <Field label="پیش‌تنظیم‌ها">
@@ -541,200 +283,12 @@ export function PrintSettingsPanel({
           </div>
         </Section>
 
-        <Section title="تایپوگرافی متن" icon={<Type className="size-3.5" />} defaultOpen>
-          <FontSelect
-            label="فونت متن"
-            value={settings.body.fontFamily}
-            customFonts={customFonts}
-            onChange={(fontFamily) => patchBody({ fontFamily })}
-          />
+        </div>
 
-          <div className="flex items-center gap-1.5">
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".ttf,.otf,.woff,.woff2"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) onInstallFont(file)
-                event.target.value = ''
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              disabled={fontBusy}
-              className={cn(miniButton, 'flex-1 disabled:opacity-60')}
-            >
-              <Upload className="size-3" />
-              {fontBusy ? 'در حال بارگذاری…' : 'آپلود فونت دلخواه'}
-            </button>
-          </div>
 
-          {customFonts.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {customFonts.map((font) => (
-                <span
-                  key={font.id}
-                  className="inline-flex items-center gap-1 rounded-full border border-q-line px-2 py-0.5 text-[10px] text-q-soft"
-                >
-                  {font.label}
-                  <button
-                    type="button"
-                    onClick={() => onRemoveFont(font.id)}
-                    className="text-q-faint transition hover:text-[var(--q-correctness)]"
-                    aria-label={`حذف فونت ${font.label}`}
-                  >
-                    <Trash2 className="size-2.5" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
+        {activeTab === 'typography' && <div id="print-panel-typography" role="tabpanel" aria-labelledby="print-tab-typography"><TypographyPanel settings={settings} onChange={onChange} customFonts={customFonts} onInstallFont={onInstallFont} onRemoveFont={onRemoveFont} fontBusy={fontBusy} pendingFont={pendingFont} onConfirmFont={onConfirmFont} onCancelFont={onCancelFont} /></div>}
 
-          {pendingFont && (
-            <div className="space-y-2 rounded-[6px] border border-q-brand/40 bg-q-brand-soft/40 p-2.5">
-              <p className="text-[10.5px] font-semibold text-q-brand-ink">پیش‌نمایش فونت: {pendingFont.label}</p>
-              <p
-                style={{ fontFamily: `"${pendingFont.family}"` }}
-                className="text-[13px] leading-7 text-q-ink"
-              >
-                نمونهٔ متن فارسی — The quick brown fox jumps over the lazy dog ۰۱۲۳۴۵۶۷۸۹
-              </p>
-              <div className="flex gap-1.5">
-                <button type="button" onClick={onConfirmFont} className={cn(miniButton, 'flex-1 bg-q-brand text-white hover:bg-q-brand-ink')}>
-                  اعمال فونت
-                </button>
-                <button type="button" onClick={onCancelFont} className={cn(miniButton, 'flex-1')}>
-                  انصراف
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label="اندازهٔ فونت"
-              unit="pt"
-              min={5}
-              max={40}
-              step={0.5}
-              value={settings.body.fontSizePt}
-              onChange={(fontSizePt) => patchBody({ fontSizePt })}
-            />
-            <NumberField
-              label="فاصلهٔ خطوط"
-              min={1}
-              max={3.5}
-              step={0.05}
-              value={settings.body.lineHeight}
-              onChange={(lineHeight) => patchBody({ lineHeight })}
-            />
-            <NumberField
-              label="فاصلهٔ پاراگراف"
-              unit="mm"
-              min={0}
-              max={20}
-              step={0.2}
-              value={settings.body.paragraphGapMm}
-              onChange={(paragraphGapMm) => patchBody({ paragraphGapMm })}
-            />
-            <NumberField
-              label="تورفتگی خط اول"
-              unit="mm"
-              min={0}
-              max={40}
-              step={0.5}
-              value={settings.body.firstLineIndentMm}
-              onChange={(firstLineIndentMm) => patchBody({ firstLineIndentMm })}
-            />
-          </div>
-
-          <Field label="تراز متن">
-            <Segmented<TextAlign>
-              value={settings.body.align}
-              onChange={(align) => patchBody({ align })}
-              options={[
-                { value: 'justify', label: 'هم‌تراز' },
-                { value: 'start', label: 'راست‌چین' },
-                { value: 'center', label: 'وسط‌چین' },
-              ]}
-            />
-          </Field>
-        </Section>
-
-        <Section title="تیترها" icon={<BookOpen className="size-3.5" />}>
-          <FontSelect
-            label="فونت تیترها"
-            value={settings.headings.fontFamily}
-            customFonts={customFonts}
-            onChange={(fontFamily) => patchHeadings({ fontFamily })}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label="تیتر فصل"
-              unit="pt"
-              min={6}
-              max={60}
-              step={0.5}
-              value={settings.headings.chapterPt}
-              onChange={(chapterPt) => patchHeadings({ chapterPt })}
-            />
-            <NumberField
-              label="زیرتیتر"
-              unit="pt"
-              min={6}
-              max={60}
-              step={0.5}
-              value={settings.headings.sectionPt}
-              onChange={(sectionPt) => patchHeadings({ sectionPt })}
-            />
-            <NumberField
-              label="فاصلهٔ خط تیتر"
-              min={1}
-              max={3}
-              step={0.05}
-              value={settings.headings.lineHeight}
-              onChange={(lineHeight) => patchHeadings({ lineHeight })}
-            />
-            <NumberField
-              label="فاصلهٔ بالای تیتر"
-              unit="mm"
-              min={0}
-              max={40}
-              step={0.5}
-              value={settings.headings.spaceBeforeMm}
-              onChange={(spaceBeforeMm) => patchHeadings({ spaceBeforeMm })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="وزن قلم">
-              <Select
-                value={String(settings.headings.weight)}
-                ariaLabel="وزن قلم تیتر"
-                onChange={(value) => patchHeadings({ weight: Number(value) })}
-                options={[
-                  { value: '400', label: 'معمولی' },
-                  { value: '600', label: 'نیمه‌ضخیم' },
-                  { value: '700', label: 'ضخیم' },
-                  { value: '800', label: 'خیلی ضخیم' },
-                  { value: '900', label: 'سیاه' },
-                ]}
-              />
-            </Field>
-            <Field label="تراز تیتر">
-              <Segmented<'start' | 'center'>
-                value={settings.headings.align}
-                onChange={(align) => patchHeadings({ align })}
-                options={[
-                  { value: 'start', label: 'راست' },
-                  { value: 'center', label: 'وسط' },
-                ]}
-              />
-            </Field>
-          </div>
-        </Section>
+        <div id="print-panel-other" role="tabpanel" aria-labelledby="print-tab-other" hidden={activeTab !== 'other'}>
 
         <Section title="سرصفحه و شمارهٔ صفحه" icon={<Type className="size-3.5" />}>
           <Toggle
@@ -872,6 +426,8 @@ export function PrintSettingsPanel({
             onChange={(texture) => patchPaper({ texture })}
           />
         </Section>
+
+        </div>
       </div>
     </div>
   )

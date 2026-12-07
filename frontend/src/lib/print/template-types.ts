@@ -14,6 +14,10 @@ export interface TypographyStyle {
   fontFamily: string
   fontSize: number
   lineHeight: number
+  letterSpacingEm?: number
+  wordSpacingEm?: number
+  autoKern?: boolean
+  ligatures?: boolean
   fontWeight?: 'normal' | 'bold'
   fontStyle?: 'normal' | 'italic'
   textAlign: 'right' | 'left' | 'center' | 'justify-low' | 'justify-high'

@@ -25,6 +25,10 @@ export interface BodyTypography {
   fontFamily: string
   fontSizePt: number
   lineHeight: number
+  letterSpacingEm: number
+  wordSpacingEm: number
+  autoKern: boolean
+  ligatures: boolean
   paragraphGapMm: number
   firstLineIndentMm: number
   align: TextAlign

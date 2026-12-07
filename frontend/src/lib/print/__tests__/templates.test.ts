@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BUILTIN_TEMPLATES, getTemplateById, getTemplatesByLanguage } from '../builtin-templates'
 import { templateToPrintSettings, printSettingsToTemplate } from '../template-converter'
-import { DEFAULT_PRINT_SETTINGS } from '../settings'
+import { DEFAULT_PRINT_SETTINGS, mergeSettings } from '../settings'
+import { flowStyle } from '@/components/editor/print-preview/print-page'
 
 test('exactly four built-in templates cover two Persian and two Arabic books', () => {
   assert.equal(BUILTIN_TEMPLATES.length, 4)
@@ -56,4 +57,27 @@ test('print settings round-trip into a valid custom template', () => {
   assert.equal(template.pageWidth, DEFAULT_PRINT_SETTINGS.page.widthMm)
   assert.equal(template.styles.body.fontSize, DEFAULT_PRINT_SETTINGS.body.fontSizePt)
   assert.equal(template.rules.afterNumberPunctuation, '.')
+})
+
+test('legacy saved print settings migrate safely and validate advanced typography', () => {
+  const legacy = mergeSettings({ body: { fontFamily: 'Legacy Font', fontSizePt: 12 } })
+  assert.equal(legacy.body.letterSpacingEm, 0)
+  assert.equal(legacy.body.wordSpacingEm, 0)
+  assert.equal(legacy.body.autoKern, true)
+  assert.equal(legacy.body.ligatures, true)
+
+  const custom = mergeSettings({ body: { letterSpacingEm: 0.8, wordSpacingEm: -4, autoKern: false, ligatures: false } })
+  assert.equal(custom.body.letterSpacingEm, 0.3)
+  assert.equal(custom.body.wordSpacingEm, -0.2)
+  assert.equal(custom.body.autoKern, false)
+  assert.equal(custom.body.ligatures, false)
+})
+
+test('advanced typography reaches the rendered print flow', () => {
+  const settings = mergeSettings({ body: { letterSpacingEm: 0.08, wordSpacingEm: 0.2, autoKern: false, ligatures: false } })
+  const style = flowStyle(settings)
+  assert.equal(style.letterSpacing, '0.08em')
+  assert.equal(style.wordSpacing, '0.2em')
+  assert.equal(style.fontKerning, 'none')
+  assert.equal(style.fontVariantLigatures, 'none')
 })
