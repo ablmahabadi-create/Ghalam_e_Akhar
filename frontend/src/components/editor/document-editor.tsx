@@ -26,7 +26,7 @@ import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
-import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
+import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
 import { acknowledgeRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { proofreadWithVirastar, VIRASTAR_RULE } from '@/lib/proofreading/virastar'
 import { COMPOUND_WORD_RULE, findCompoundSuggestions, preservesLexicalHalfSpace } from '@/lib/proofreading/compound-words'
@@ -447,6 +447,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     try {
       const { state, view } = editor
       const map = buildTextMap(state.doc)
+      if (!isSuggestionSnapshotCurrent(previewTextMap?.text, map)) {
+        throw new Error('متن پس از نمایش پیشنهادها تغییر کرده است؛ پیشنهادهای تازه را بررسی کنید.')
+      }
       const edits = reviewSuggestions.map((suggestion) => {
         const range = resolveSuggestionRange(map, suggestion)
         if (!range) throw new Error('یکی از پیشنهادها با متن فعلی هم‌خوان نیست. فهرست پیشنهادها را دوباره بررسی کنید.')
@@ -481,7 +484,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     } finally {
       setApplyingAll(false)
     }
-  }, [editor, book, bookChunk, applyingAll, busyId, reviewSuggestions, persistContent, onBookChunkChange])
+  }, [editor, book, bookChunk, applyingAll, busyId, reviewSuggestions, previewTextMap, persistContent, onBookChunkChange])
 
   const handleAccept = useCallback(
     async (suggestion: DocumentSuggestion) => {
@@ -491,7 +494,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       try {
         if (book && bookChunk) {
-          const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
+          const map = buildTextMap(editor.state.doc)
+          if (!isSuggestionSnapshotCurrent(previewTextMap?.text, map)) {
+            throw new Error('متن پس از نمایش پیشنهاد تغییر کرده است؛ پیشنهادهای تازه را بررسی کنید.')
+          }
+          const range = resolveSuggestionRange(map, suggestion)
           if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ بخش را دوباره باز کنید.')
           if (suggestion.suggestedText.includes('\n')) {
             const applied = editor.commands.insertContentAt(range, toInsertContent(suggestion.suggestedText))
@@ -549,7 +556,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         setBusyId(null)
       }
     },
-    [book, bookChunk, documentId, editor, onBookChunkChange, persistContent, scheduleAnalysis],
+    [book, bookChunk, documentId, editor, onBookChunkChange, persistContent, previewTextMap, scheduleAnalysis],
   )
 
   const handleDismiss = useCallback(
