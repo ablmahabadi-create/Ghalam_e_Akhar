@@ -30,6 +30,22 @@ test('book pipeline preserves correct half-spaces and protected spans', () => {
   assert.ok(suggestions.every((item) => item.startOffset >= 7))
 })
 
+test('ambiguous plural suffixes are not rewritten without a known nominal base', () => {
+  for (const text of ['با ها بحث کرد.', 'اما ها در متن آمده است.', 'رازآفرین ها آمدند.']) {
+    const suggestions = proofreadBookText({ text, protectedRanges: [] }, lexicon)
+    const suffix = text.indexOf(' ها')
+    assert.ok(suggestions.every((item) => item.endOffset <= suffix || item.startOffset > suffix + 1), text)
+  }
+  for (const [text, expected] of [
+    ['کتاب ها هستند.', 'کتاب‌ها'],
+    ['آن ها آمدند.', 'آن‌ها'],
+    ['نویسنده ها آمدند.', 'نویسنده‌ها'],
+  ]) {
+    assert.ok(proofreadBookText({ text: text!, protectedRanges: [] }, lexicon)
+      .some((item) => item.suggestedText === expected), text)
+  }
+})
+
 test('book pipeline still provides non-lexical suggestions when lexicon is missing', () => {
   const text = 'اين کتاب ها\n'
   const suggestions = proofreadBookText({ text, protectedRanges: [] })

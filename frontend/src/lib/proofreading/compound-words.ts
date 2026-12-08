@@ -11,6 +11,15 @@ const pluralPattern = /^(هایشان|هایمان|هایتان|هایش|های�
 const joinedPluralPattern = /^(.*?)(هایشان|هایمان|هایتان|هایش|هایم|هایت|هایی|های|ها)$/u
 const nonJoiningEnd = /[اآأإدذرزژوؤ]\p{M}*$/u
 
+/** Only propose plural spacing for bases supported by the lexicon. */
+export function isKnownPluralBase(word: string, lexicon?: PersianLexicon): boolean {
+  if (!lexicon) return false
+  const normalized = compact(word)
+  if (lexicon.nominal.has(word) || lexicon.nominal.has(normalized)) return true
+  const compound = lexicon.compounds.get(normalized)
+  return compound !== undefined && compact(compound.form) === normalized
+}
+
 export function preservesLexicalHalfSpace(text: string, suggestion: DocumentSuggestion, lexicon?: PersianLexicon): boolean {
   if (suggestion.originalText !== '\u200c' || suggestion.suggestedText !== '') return false
   const before = text.slice(0, suggestion.startOffset).match(/[\p{L}\p{M}\u200c]+$/u)?.[0]
@@ -102,7 +111,7 @@ export function findCompoundSuggestions(
 
     const suffix = tokens[endIndex + 1]
     if (suffix && pluralPattern.test(compact(suffix[0])) && gapPattern.test(text.slice(endOffset, suffix.index)) &&
-      /^[\p{Script=Arabic}\p{M}\u200c]+$/u.test(suggestedText)) {
+      /^[\p{Script=Arabic}\p{M}\u200c]+$/u.test(suggestedText) && isKnownPluralBase(suggestedText, lexicon)) {
       suggestedText += '\u200c' + suffix[0]
       endIndex++
       endOffset = suffix.index + suffix[0].length
