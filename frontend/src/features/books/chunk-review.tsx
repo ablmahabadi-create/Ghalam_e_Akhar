@@ -45,7 +45,7 @@ export function ChunkReview({
     <section className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-q-line pb-3">
         <h2 className="text-[15px] font-bold text-q-ink">
-          {chunk.chapterTitle || `چانک ${faNumber(chunk.chunkIndex + 1)}`}
+          {chunk.chapterTitle || `بخش ${faNumber(chunk.chunkIndex + 1)}`}
         </h2>
         <span className="rounded-md border border-q-line px-1.5 py-[1px] text-[10.5px] font-medium text-q-soft">
           {faNumber(chunk.wordCount)} واژه
@@ -83,7 +83,7 @@ export function ChunkReview({
 
         {chunk.suggestions.length === 0 ? (
           <p className="mt-2 rounded-xl border border-dashed border-q-line px-3 py-6 text-center text-[12.5px] text-q-soft">
-            برای این چانک پیشنهادی ثبت نشده است.
+            برای این بخش پیشنهادی ثبت نشده است.
           </p>
         ) : (
           <ul className="mt-3 space-y-3">

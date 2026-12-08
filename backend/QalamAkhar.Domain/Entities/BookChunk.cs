@@ -38,6 +38,8 @@ public class BookChunk : AuditableEntity
     /// <summary>زمان اتمام پردازش چانک.</summary>
     public DateTime? ProcessedAt { get; set; }
 
+    public bool IsReviewed { get; set; }
+
     /// <summary>کتاب مالک.</summary>
     public BookDocument? BookDocument { get; set; }
 

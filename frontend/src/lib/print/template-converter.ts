@@ -16,6 +16,7 @@ export function templateToPrintSettings(template: BookTemplate): PrintSettings {
   const h1 = template.styles.heading1
   const h2 = template.styles.heading2
   return {
+    publisherTemplateId: template.isBuiltIn ? template.id : undefined,
     page: {
       widthMm: template.pageWidth,
       heightMm: template.pageHeight,
@@ -52,7 +53,7 @@ export function templateToPrintSettings(template: BookTemplate): PrintSettings {
       ...DEFAULT_PRINT_SETTINGS.header,
       enabled: true,
     },
-    numbering: { ...DEFAULT_PRINT_SETTINGS.numbering, enabled: true, format: 'plain' },
+    numbering: { ...DEFAULT_PRINT_SETTINGS.numbering, enabled: !template.rules.forbidAutoNumbering, format: 'plain' },
     paper: { ...DEFAULT_PRINT_SETTINGS.paper, tone: 'white', texture: false },
   }
 }

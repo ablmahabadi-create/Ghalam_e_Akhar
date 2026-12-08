@@ -66,6 +66,7 @@ export interface PaperStyle {
 }
 
 export interface PrintSettings {
+  publisherTemplateId?: string
   page: PageSetup
   body: BodyTypography
   headings: HeadingTypography

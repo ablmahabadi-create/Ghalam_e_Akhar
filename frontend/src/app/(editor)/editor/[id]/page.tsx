@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { BookOpen, Loader2 } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { DocumentEditor } from '@/components/editor/document-editor'
 import { EmptyState } from '@/components/docs/empty-state'
 import { qBtn } from '@/components/docs/ui'
@@ -28,6 +28,7 @@ function EditorWorkspace({ id }: { id: string }) {
   const [revision, setRevision] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [switching, setSwitching] = useState(false)
+  const [markingReview, setMarkingReview] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -58,7 +59,7 @@ function EditorWorkspace({ id }: { id: string }) {
         const first = list.findIndex((chunk) => chunk.chunkIndex === status.lastEditedChunkIndex)
         const index = Math.max(0, first)
         const selected = list[index]
-        if (!selected) throw new Error('این کتاب چانکی برای ویرایش ندارد.')
+        if (!selected) throw new Error('این کتاب بخشی برای ویرایش ندارد.')
         if (cancelled) return
 
         const initial = await openBookChunkEditor(status.id, selected.id)
@@ -80,21 +81,41 @@ function EditorWorkspace({ id }: { id: string }) {
 
   async function selectChunk(index: number, save: () => Promise<boolean>) {
     const selected = chunks[index]
-    if (!book || !selected || index === chunkIndex || switching) return
+    if (!book || !selected || index === chunkIndex || switching || markingReview) return
     setSwitching(true)
     setError(null)
     try {
-      const next = await openBookChunkEditor(book.id, selected.id)
       if (!(await save())) return
+      const next = await openBookChunkEditor(book.id, selected.id)
+      await updateBookProgress(book.id, selected.chunkIndex)
       setChunkIndex(index)
       setDraft(next)
-      await updateBookProgress(book.id, selected.chunkIndex)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'بازکردن چانک ناموفق بود.')
+      setError(cause instanceof Error ? cause.message : 'بازکردن بخش ناموفق بود.')
     } finally {
       setSwitching(false)
     }
   }
+
+  async function markReview(save: () => Promise<boolean>) {
+    const current = chunks[chunkIndex]
+    if (!book || !current || switching || markingReview) return
+    setMarkingReview(true)
+    setError(null)
+    try {
+      if (!(await save())) return
+      const isReviewed = !current.isReviewed
+      await updateBookProgress(book.id, current.chunkIndex, isReviewed)
+      setChunks((items) => items.map((item) => item.id === current.id ? { ...item, isReviewed } : item))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ثبت وضعیت بازبینی ناموفق بود.')
+    } finally {
+      setMarkingReview(false)
+    }
+  }
+
+  const reviewedCount = chunks.filter((chunk) => chunk.isReviewed).length
+  const reviewPercent = chunks.length ? Math.floor(reviewedCount * 100 / chunks.length) : 0
 
   if (draft) {
     return (
@@ -109,29 +130,49 @@ function EditorWorkspace({ id }: { id: string }) {
           setRevision((value) => value + 1)
         }}
         renderNavigation={book ? (save) => (
-          <nav aria-label="چانک‌های کتاب" className="q-no-print shrink-0 border-b border-q-line bg-q-surface px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span title={book.title} className="w-full truncate text-xs font-semibold text-q-ink sm:w-auto sm:max-w-48">
-                {book.title}
+          <nav aria-label="پیمایش بخش‌های کتاب" aria-busy={switching} dir="rtl" className="q-no-print shrink-0 border-b border-q-line bg-q-surface px-3 py-2 sm:px-6">
+            <div className="mx-auto flex max-w-4xl items-center gap-2 sm:gap-3">
+              <div className="flex shrink-0 items-center divide-x divide-x-reverse divide-q-line overflow-hidden rounded-lg border border-q-line bg-q-hover">
+                <button type="button" aria-label="بخش قبلی" title="بخش قبلی"
+                  className="inline-flex size-11 items-center justify-center text-q-ink hover:bg-q-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-q-brand disabled:opacity-35"
+                  disabled={switching || chunkIndex === 0} onClick={() => void selectChunk(chunkIndex - 1, save)}>
+                  <ChevronRight aria-hidden="true" className="size-5" />
+                </button>
+                <button type="button" aria-label="بخش بعدی" title="بخش بعدی"
+                  className="inline-flex size-11 items-center justify-center text-q-ink hover:bg-q-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-q-brand disabled:opacity-35"
+                  disabled={switching || chunkIndex >= chunks.length - 1} onClick={() => void selectChunk(chunkIndex + 1, save)}>
+                  <ChevronLeft aria-hidden="true" className="size-5" />
+                </button>
+              </div>
+              <div className="min-w-0 max-w-72 flex-1">
+                <select
+                  aria-label="رفتن به بخش"
+                  className="h-11 w-full truncate rounded-lg border border-q-line bg-q-surface px-2 text-xs font-medium text-q-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-q-brand sm:px-3 sm:text-sm"
+                  value={chunkIndex}
+                  disabled={switching}
+                  onChange={(event) => void selectChunk(Number(event.target.value), save)}
+                >
+                  {chunks.map((chunk, index) => (
+                    <option key={chunk.id} value={index}>
+                      {chunk.isReviewed ? '✓ ' : ''}بخش {faNumber(index + 1)} از {faNumber(chunks.length)} · {chunk.chapterTitle || 'بدون عنوان'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span role="status" className="flex size-5 shrink-0 items-center justify-center">
+                {switching && <Loader2 className="size-4 animate-spin text-q-brand motion-reduce:animate-none" aria-label="در حال بازکردن بخش" />}
               </span>
-              <button type="button" className={qBtn.outline} disabled={switching || chunkIndex === 0}
-                onClick={() => void selectChunk(chunkIndex - 1, save)}>چانک قبلی</button>
-              <select
-                aria-label="انتخاب چانک"
-                className="h-8 min-w-0 flex-1 rounded border border-q-line bg-q-surface px-2 text-xs text-q-ink"
-                value={chunkIndex}
-                disabled={switching}
-                onChange={(event) => void selectChunk(Number(event.target.value), save)}
-              >
-                {chunks.map((chunk, index) => (
-                  <option key={chunk.id} value={index}>
-                    {faNumber(index + 1)} از {faNumber(chunks.length)} — {chunk.chapterTitle || 'بدون عنوان'}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className={qBtn.outline} disabled={switching || chunkIndex >= chunks.length - 1}
-                onClick={() => void selectChunk(chunkIndex + 1, save)}>چانک بعدی</button>
-              {switching && <Loader2 className="size-4 animate-spin text-q-brand" aria-label="در حال بازکردن چانک" />}
+            </div>
+            <div className="mx-auto mt-2 flex max-w-4xl flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-q-soft">
+                <label htmlFor="book-review-progress">بازبینی کتاب: {faNumber(reviewPercent)}٪ ({faNumber(reviewedCount)} از {faNumber(chunks.length)} بخش)</label>
+                <progress id="book-review-progress" value={reviewedCount} max={chunks.length || 1} className="h-2 w-20 accent-q-brand sm:w-28" />
+              </div>
+              <button type="button" disabled={switching || markingReview} aria-pressed={Boolean(chunks[chunkIndex]?.isReviewed)}
+                className="min-h-10 rounded-lg border border-q-line bg-q-hover px-3 text-xs font-semibold text-q-ink disabled:opacity-50"
+                onClick={() => void markReview(save)}>
+                {markingReview ? 'در حال ثبت…' : chunks[chunkIndex]?.isReviewed ? 'بازبینی کامل شد ✓' : 'اتمام بازبینی این بخش'}
+              </button>
             </div>
             {error && <p role="alert" className="mt-2 text-xs text-q-correctness">{error}</p>}
           </nav>

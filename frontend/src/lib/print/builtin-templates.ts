@@ -1,7 +1,7 @@
 import type { BookTemplate, BookLanguage, BookType } from './template-types'
 
-const persianStack = 'IRLotus, Tahoma, sans-serif'
-const arabicStack = 'Taher, Tahoma, sans-serif'
+const persianStack = 'IRLotus, "w_Lotus", "B Lotus", Tahoma, sans-serif'
+const arabicStack = 'Taher, "Arabic Typesetting", Tahoma, sans-serif'
 const quranStack = '"KFGQPC Uthman Taha Naskh", "Arabic Typesetting", serif'
 const englishStack = '"Times New Roman", serif'
 

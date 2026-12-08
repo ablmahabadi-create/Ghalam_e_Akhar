@@ -11,7 +11,7 @@ namespace QalamAkhar.Infrastructure.Documents;
 /// <summary>
 /// چانک‌بند docx با DocumentFormat.OpenXml:
 /// مرز فصل بر اساس سرتیترهای Heading 1/2، بازهٔ واژه از appsettings.json
-/// (کمینه ۳۰۰، هدف ۱۰۰۰، سقف ۱۲۰۰) و شکست فقط در پایان پاراگراف کامل.
+/// (کمینهٔ مطلوب ۱۹۰، هدف ۳۲۰، سقف ۵۰۰) و شکست فقط در پایان پاراگراف کامل.
 /// جدول‌ها یک بلوک اتمیک‌اند و هرگز بین دو چانک نصف نمی‌شوند؛ سرتیتر تنها (Orphan Heading)
 /// هرگز در انتهای چانک رها نمی‌شود و به چانک بعدی منتقل می‌گردد.
 /// هر چانک ایندکس پاراگراف‌های خود را در ElementMappingJson نگه می‌دارد و همان ترتیب
@@ -176,7 +176,7 @@ public sealed class DocxBookChunker : IBookChunker
         foreach (var block in blocks)
         {
             // سرتیتر فصل/بخش، چانک تازه باز می‌کند.
-            if (block.HeadingTitle is not null && current.Count > 0)
+            if (block.HeadingTitle is not null && current.Any(item => item.HeadingTitle is null && item.Words > 0))
             {
                 Close();
             }
@@ -266,12 +266,13 @@ public sealed class DocxBookChunker : IBookChunker
     }
 
     /// <summary>
-    /// شکستن فقط پس از رسیدن به کمینه و در پایان یک پاراگراف کامل:
-    /// یا به سقف واژه می‌رسیم یا از هدف گذشتیم.
+    /// سقف بر کمینهٔ مطلوب اولویت دارد و مرز بخش به تعداد هدف نزدیک می‌ماند.
     /// </summary>
     private bool ShouldBreak(int currentWords, int nextWords) =>
-        currentWords >= _minWords &&
-        (currentWords + nextWords > _maxWords || currentWords >= _targetWords);
+        currentWords > 0 && nextWords > 0 &&
+        (currentWords + nextWords > _maxWords ||
+         (currentWords >= _minWords &&
+          (currentWords >= _targetWords || currentWords + nextWords - _targetWords > _targetWords - currentWords)));
 
     /// <summary>
     /// عنوان فصل از سرتیترهای Heading 1/2 در سطح بدنه؛ سرتیترهای داخل جدول و

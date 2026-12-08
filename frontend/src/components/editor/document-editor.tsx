@@ -13,6 +13,11 @@ import { EditorToolbar } from '@/components/editor/editor-toolbar'
 import { SuggestionPanel, type PanelTab } from '@/components/editor/suggestion-panel'
 import { EditorDrawer } from '@/components/editor/editor-drawer'
 import { PrintPreviewPanel } from '@/components/editor/print-preview/print-preview-panel'
+import { flowStyle } from '@/components/editor/print-preview/print-page'
+import { BUILTIN_TEMPLATES, PERSIAN_RAQI_RESEARCH } from '@/lib/print/builtin-templates'
+import { templateToPrintSettings } from '@/lib/print/template-converter'
+import { loadPrintSettings, MM_TO_PX, savePrintSettings } from '@/lib/print/settings'
+import { loadStoredFonts, registerFont } from '@/lib/print/fonts'
 import { GoalsDialog, shouldShowGoalsOnNew } from '@/components/editor/goals-dialog'
 import { VersionsDialog } from '@/components/editor/versions-dialog'
 import { SuggestionHighlight, type HighlightState } from '@/components/editor/suggestion-highlight'
@@ -22,8 +27,9 @@ import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
+import { acknowledgeRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { proofreadWithVirastar, VIRASTAR_RULE } from '@/lib/proofreading/virastar'
-import { COMPOUND_WORD_RULE, findCompoundSuggestions } from '@/lib/proofreading/compound-words'
+import { COMPOUND_WORD_RULE, findCompoundSuggestions, preservesLexicalHalfSpace } from '@/lib/proofreading/compound-words'
 import { loadPersianLexicon, type PersianLexicon } from '@/lib/proofreading/persian-lexicon'
 import {
   acceptSuggestion,
@@ -129,6 +135,13 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [panelOpen, setPanelOpen] = useState(false)
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md')
   const [printOpen, setPrintOpen] = useState(false)
+  const [layoutView, setLayoutView] = useState(false)
+  const publisherDefaults = useMemo(() => templateToPrintSettings(PERSIAN_RAQI_RESEARCH), [])
+  const [printSettings, setPrintSettings] = useState(() => loadPrintSettings(publisherDefaults))
+  useEffect(() => savePrintSettings(printSettings), [printSettings])
+  useEffect(() => {
+    void Promise.all(loadStoredFonts().map((font) => registerFont(font)))
+  }, [])
   const [previewHtml, setPreviewHtml] = useState(initial.content)
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -153,6 +166,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contentRef = useRef(initial.content)
+  const recoveryChecked = useRef(false)
+  const [conflictingDraft, setConflictingDraft] = useState<string | null>(null)
+  const [localBackupFailed, setLocalBackupFailed] = useState(false)
   const savingRef = useRef(false)
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
 
@@ -160,6 +176,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     (html: string): Promise<boolean> => {
       const next = saveQueue.current.then(async () => {
       if (html === contentRef.current) {
+        if (book) acknowledgeRecoveryDraft(documentId, html, html)
         setSaveState('saved')
         return true
       }
@@ -169,6 +186,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       try {
         await updateDocument(documentId, { content: html })
+        if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, html)
         contentRef.current = html
         setSaveState('saved')
         return true
@@ -183,7 +201,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       saveQueue.current = next
       return next
     },
-    [documentId],
+    [book, documentId],
   )
 
   const runAnalysisRef = useRef<() => Promise<void>>(async () => {})
@@ -222,6 +240,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const handleContentChange = useCallback(
     (editor: Editor) => {
       setSaveState('saving')
+      if (book) {
+        const saved = writeRecoveryDraft(documentId, { base: contentRef.current, html: editor.getHTML() })
+        setLocalBackupFailed(!saved)
+      }
       const textMap = buildTextMap(editor.state.doc)
       setWordCount(countWords(textMap.text))
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -237,7 +259,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       if (!book) scheduleAnalysis(3500)
     },
-    [book, persistContent, scheduleAnalysis],
+    [book, documentId, persistContent, scheduleAnalysis],
   )
 
   updateRef.current = handleContentChange
@@ -303,6 +325,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     return [
       ...compounds,
       ...proofreadWithVirastar(text, protectedRanges, true).filter((item) =>
+        !preservesLexicalHalfSpace(text, item, lexicon) &&
         !compounds.some((compound) => suggestionsOverlap(compound, item))),
     ]
   }, [previewTextMap, lexicon])
@@ -312,9 +335,41 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   ], [localSuggestions, suggestions, dismissedLocal])
 
   const flushSave = useCallback(async () => {
+    if (conflictingDraft !== null) return false
     if (saveTimer.current) clearTimeout(saveTimer.current)
     return editor ? persistContent(editor.getHTML()) : true
-  }, [editor, persistContent])
+  }, [conflictingDraft, editor, persistContent])
+
+  useEffect(() => {
+    if (!editor || !book || recoveryChecked.current) return
+    recoveryChecked.current = true
+    const draft = readRecoveryDraft(documentId)
+    if (!draft) return
+    if (draft.html === contentRef.current) {
+      writeRecoveryDraft(documentId, null)
+    } else if (draft.base === contentRef.current) {
+      editor.commands.setContent(draft.html)
+    } else {
+      editor.setEditable(false, false)
+      setConflictingDraft(draft.html)
+    }
+  }, [book, documentId, editor])
+
+  useEffect(() => {
+    if (!editor || !book) return
+    const flushPending = () => {
+      if (editor.getHTML() !== contentRef.current && !conflictingDraft) void flushSave()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPending()
+    }
+    window.addEventListener('online', flushPending)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('online', flushPending)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [book, conflictingDraft, editor, flushSave])
 
   // همگام‌سازی زیرخط‌ها با وضعیت پنل
   useEffect(() => {
@@ -422,7 +477,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       setActiveId(null)
       if (await persistContent(editor.getHTML())) onBookChunkChange?.({ ...bookChunk, editedText: updatedText })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'اعمال پیشنهادهای چانک ناموفق بود.')
+      setError(cause instanceof Error ? cause.message : 'اعمال پیشنهادهای بخش ناموفق بود.')
     } finally {
       setApplyingAll(false)
     }
@@ -437,20 +492,23 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       try {
         if (book && bookChunk) {
           const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
-          if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ متن چانک را دوباره بارگذاری کنید.')
-          editor.chain().focus().insertContentAt({ from: range.from, to: range.to }, toInsertContent(suggestion.suggestedText)).run()
+          if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ بخش را دوباره باز کنید.')
+          if (suggestion.suggestedText.includes('\n')) {
+            const applied = editor.commands.insertContentAt(range, toInsertContent(suggestion.suggestedText))
+            if (!applied) throw new Error('این پیشنهاد روی بخش انتخاب‌شده اعمال نشد.')
+          } else {
+            editor.view.dispatch(editor.state.tr.insertText(suggestion.suggestedText, range.from, range.to))
+          }
           if (saveTimer.current) clearTimeout(saveTimer.current)
           if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
           const updatedHtml = editor.getHTML()
-          await updateDocument(documentId, { content: updatedHtml })
-          contentRef.current = updatedHtml
           const updatedText = buildTextMap(editor.state.doc).text
+          if (!await persistContent(updatedHtml)) return
           const updatedChunk = {
             ...bookChunk,
             editedText: updatedText,
           }
           onBookChunkChange?.(updatedChunk)
-          setSaveState('saved')
           setExpandedId(null)
           setActiveId(null)
           return
@@ -669,6 +727,23 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         {renderNavigation?.(flushSave)}
 
+        {localBackupFailed && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">ذخیرهٔ پشتیبان در مرورگر در دسترس نیست. به وضعیت ذخیره در سرور توجه کنید.</p>}
+        {conflictingDraft !== null && (
+          <div className="q-no-print flex flex-wrap items-center gap-2 border-b border-q-line px-4 py-2 text-xs">
+            <p role="status">یک پیش‌نویس محلی وجود دارد و متن روی سرور هم تغییر کرده است.</p>
+            <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+              editor?.commands.setContent(conflictingDraft)
+              editor?.setEditable(true, false)
+              setConflictingDraft(null)
+            }}>بازیابی پیش‌نویس محلی</button>
+            <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+              writeRecoveryDraft(documentId, null)
+              editor?.setEditable(true, false)
+              setConflictingDraft(null)
+            }}>ادامه با نسخهٔ سرور</button>
+          </div>
+        )}
+
         {(creationError || bookUpload.error || error) && (
           <div className="q-no-print border-b border-q-line px-3 py-2">
             <ErrorBanner
@@ -684,12 +759,37 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         <main className="q-print-area q-scroll min-h-0 flex-1 overflow-y-auto bg-q-canvas">
           <div className="mx-auto w-full max-w-4xl px-3 pb-10 pt-4 sm:px-6 sm:pt-7">
-            <div className="q-paper overflow-hidden rounded-2xl border border-q-line shadow-q-sm">
-              <div className="q-no-print flex flex-wrap items-center justify-between gap-2 border-b border-q-line px-4 py-3 sm:px-8">
-                <h2 className="text-sm font-semibold text-q-ink">متن سند</h2>
-                <span className="text-xs leading-5 text-q-soft">برای بررسی، روی بخش‌های زیرخط‌دار بزنید.</span>
+            <div className="q-no-print mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-lg border border-q-line bg-q-surface p-1" role="group" aria-label="نمای ویرایشگر">
+                {([{ label: 'ویرایش متن', layout: false }, { label: 'صفحه‌آرایی', layout: true }]).map((item) => (
+                  <button key={item.label} type="button" aria-pressed={layoutView === item.layout}
+                    onClick={() => setLayoutView(item.layout)}
+                    className={`min-h-10 rounded-md px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-q-brand ${layoutView === item.layout ? 'bg-q-brand-soft text-q-brand-ink' : 'text-q-soft hover:bg-q-hover'}`}>
+                    {item.label}
+                  </button>
+                ))}
               </div>
-              <div className="q-editor px-4 py-5 sm:px-8 sm:py-8 xl:px-12" data-size={fontSize}>
+              {layoutView && (
+                <select aria-label="قالب صفحه‌آرایی" value={printSettings.publisherTemplateId ?? ''}
+                  onChange={(event) => {
+                    const template = BUILTIN_TEMPLATES.find((item) => item.id === event.target.value)
+                    if (template) setPrintSettings(templateToPrintSettings(template))
+                  }} className="min-h-11 max-w-full rounded-lg border border-q-line bg-q-surface px-2 text-xs text-q-ink">
+                  {!printSettings.publisherTemplateId && <option value="">تنظیمات سفارشی</option>}
+                  {BUILTIN_TEMPLATES.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+                </select>
+              )}
+            </div>
+            <div className={layoutView ? 'q-paper q-editor-sheet mx-auto border border-q-line shadow-q-sm' : 'q-paper overflow-hidden rounded-2xl border border-q-line shadow-q-sm'}
+              style={layoutView ? {
+                ...flowStyle(printSettings),
+                width: printSettings.page.widthMm * MM_TO_PX,
+                maxWidth: '100%',
+                minHeight: printSettings.page.heightMm * MM_TO_PX,
+                paddingBlock: `${printSettings.page.marginTopMm * MM_TO_PX}px ${printSettings.page.marginBottomMm * MM_TO_PX}px`,
+                paddingInline: `min(${printSettings.page.marginInnerMm * MM_TO_PX}px, 18%) min(${printSettings.page.marginOuterMm * MM_TO_PX}px, 18%)`,
+              } : undefined}>
+              <div className={layoutView ? 'q-editor q-editor-layout' : 'q-editor px-4 py-5 sm:px-8 sm:py-8 xl:px-12'} data-size={fontSize}>
                 <EditorContent editor={editor} />
               </div>
             </div>
@@ -707,6 +807,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
             <PrintPreviewPanel
               html={previewHtml}
               title={title}
+              settings={printSettings}
+              setSettings={setPrintSettings}
+              publisherDefaults={publisherDefaults}
               onClose={() => setPrintOpen(false)}
             />
           </div>

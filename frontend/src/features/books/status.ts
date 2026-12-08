@@ -3,8 +3,8 @@ import type { BookDocumentStatus } from '@/types/book'
 /** برچسب فارسی وضعیت چرخهٔ عمر کتاب. */
 export const BOOK_STATUS_LABEL: Record<BookDocumentStatus, string> = {
   Uploaded: 'در صف پردازش',
-  Chunking: 'چانک‌بندی',
-  Processing: 'پردازش چانک‌ها',
+  Chunking: 'بخش‌بندی',
+  Processing: 'پردازش بخش‌ها',
   Ready: 'آماده',
   Failed: 'ناموفق',
 }

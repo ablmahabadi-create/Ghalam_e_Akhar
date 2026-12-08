@@ -215,7 +215,8 @@ public sealed class BookService : IBookService
                 c.Status,
                 c.OriginalText,
                 c.EditedText,
-                suggestionsByChunk[c.Id].Select(MapSuggestion).ToList()))
+                suggestionsByChunk[c.Id].Select(MapSuggestion).ToList(),
+                c.IsReviewed))
             .ToList();
     }
 
@@ -231,6 +232,14 @@ public sealed class BookService : IBookService
             throw new ValidationException("شمارهٔ چانک خارج از محدودهٔ کتاب است.");
         }
 
+        if (request.IsReviewed is bool reviewed)
+        {
+            var chunk = await _db.BookChunks.SingleOrDefaultAsync(c =>
+                c.BookDocumentId == bookId && c.ChunkIndex == request.LastEditedChunkIndex &&
+                c.Status == BookChunkStatus.Completed, cancellationToken)
+                ?? throw new ValidationException("این بخش هنوز برای بازبینی آماده نیست.");
+            chunk.IsReviewed = reviewed;
+        }
         book.LastEditedChunkIndex = request.LastEditedChunkIndex;
         await _db.SaveChangesAsync(cancellationToken);
 

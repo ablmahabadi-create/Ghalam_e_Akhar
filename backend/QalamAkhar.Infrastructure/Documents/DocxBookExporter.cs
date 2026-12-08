@@ -3,6 +3,7 @@ using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Microsoft.Extensions.Configuration;
 using QalamAkhar.Application.Features.Books.Processing;
 
 namespace QalamAkhar.Infrastructure.Documents;
@@ -17,7 +18,7 @@ namespace QalamAkhar.Infrastructure.Documents;
 /// (<c>w:footnoteReference</c>) و همهٔ المان‌های غیرمتنی هرگز حذف یا بازسازی نمی‌شوند،
 /// و جدول‌ها به‌عنوان بخشی از ساختار سند عیناً باقی می‌مانند.
 /// </summary>
-public sealed class DocxBookExporter : IBookExporter
+public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBookExporter
 {
     private const string ParagraphSeparator = "\n\n";
 
@@ -36,6 +37,9 @@ public sealed class DocxBookExporter : IBookExporter
             if (body is not null && document is not null)
             {
                 ApplyEdits(body, edits);
+                PublisherBookFormatting.Apply(
+                    package.MainDocumentPart!, body,
+                    configuration?["PublisherExport:Language"], configuration?["PublisherExport:Trim"]);
                 document.Save();
             }
         }

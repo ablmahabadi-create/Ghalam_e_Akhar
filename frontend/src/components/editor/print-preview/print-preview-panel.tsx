@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { createPortal } from 'react-dom'
 import {
   BookOpen,
@@ -23,9 +23,7 @@ import { faDigits } from '@/lib/print/settings'
 import {
   DEFAULT_PRINT_SETTINGS,
   MM_TO_PX,
-  loadPrintSettings,
   pageGeometry,
-  savePrintSettings,
 } from '@/lib/print/settings'
 import {
   fontStack,
@@ -77,8 +75,14 @@ function ToolButton({
  * پنل «پیش‌نمایش چاپ کتاب»: صفحه‌بندی واقعی محتوا با ابعاد سانتی‌متری،
  * تایپوگرافی کتابی، حاشیه‌های عطف‌محور، نمای تک/دوصفحه‌ای و خروجی PDF آزمایشی.
  */
-export function PrintPreviewPanel({ html, title, onClose }: { html: string; title: string; onClose: () => void }) {
-  const [settings, setSettings] = useState<PrintSettings>(() => loadPrintSettings())
+export function PrintPreviewPanel({ html, title, onClose, settings, setSettings, publisherDefaults }: {
+  html: string
+  title: string
+  onClose: () => void
+  settings: PrintSettings
+  setSettings: Dispatch<SetStateAction<PrintSettings>>
+  publisherDefaults: PrintSettings
+}) {
   const [blocks, setBlocks] = useState<PrintBlock[]>(() => extractBlocks(html))
   const [pages, setPages] = useState<number[][]>([[]])
   const [zoom, setZoom] = useState<Zoom>('fit')
@@ -104,11 +108,6 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
 
   const geo = pageGeometry(settings.page)
   const wordCount = useMemo(() => estimateWords(blocks), [blocks])
-
-  // تنظیمات در حافظهٔ مرورگر می‌ماند تا برای هر سند تکرار نشود.
-  useEffect(() => {
-    savePrintSettings(settings)
-  }, [settings])
 
   useEffect(() => {
     setMounted(true)
@@ -388,7 +387,7 @@ export function PrintPreviewPanel({ html, title, onClose }: { html: string; titl
       settings={settings}
       onChange={setSettings}
       onReset={() => {
-        setSettings(DEFAULT_PRINT_SETTINGS)
+        setSettings(publisherDefaults)
         setNotice(null)
       }}
       customFonts={customFonts}

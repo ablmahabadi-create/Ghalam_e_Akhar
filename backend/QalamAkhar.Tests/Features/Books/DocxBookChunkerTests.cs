@@ -295,9 +295,9 @@ public sealed class DocxBookChunkerTests
     {
         var options = new ChunkingOptions();
 
-        Assert.AreEqual(300, options.MinWords);
-        Assert.AreEqual(1000, options.TargetWords);
-        Assert.AreEqual(1200, options.MaxWords);
+        Assert.AreEqual(190, options.MinWords);
+        Assert.AreEqual(320, options.TargetWords);
+        Assert.AreEqual(500, options.MaxWords);
         Assert.AreEqual("BookChunking", ChunkingOptions.SectionName);
     }
 

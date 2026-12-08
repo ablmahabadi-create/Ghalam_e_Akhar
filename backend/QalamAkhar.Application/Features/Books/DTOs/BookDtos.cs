@@ -43,10 +43,11 @@ public sealed record BookChunkDto(
     BookChunkStatus Status,
     string OriginalText,
     string? EditedText,
-    IReadOnlyList<ChunkSuggestionDto> Suggestions);
+    IReadOnlyList<ChunkSuggestionDto> Suggestions,
+    bool IsReviewed = false);
 
 /// <summary>درخواست ثبت آخرین چانک در حال ویرایش.</summary>
-public sealed record UpdateProgressRequest(int LastEditedChunkIndex);
+public sealed record UpdateProgressRequest(int LastEditedChunkIndex, bool? IsReviewed = null);
 
 /// <summary>نتیجهٔ تصمیم دربارهٔ یک پیشنهاد.</summary>
 public sealed record SuggestionDecisionDto(

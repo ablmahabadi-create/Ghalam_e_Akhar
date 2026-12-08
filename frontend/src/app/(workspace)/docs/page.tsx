@@ -195,7 +195,7 @@ export default function BooksPage() {
             <EmptyState
               icon={BookOpen}
               title="هنوز کتابی بارگذاری نکرده‌اید"
-              description="فایل Word کتاب خود را بارگذاری کنید تا چانک‌بندی شود و در ویرایشگر بررسی‌اش کنید."
+              description="فایل Word کتاب خود را بارگذاری کنید تا بخش‌بندی شود و در ویرایشگر بررسی‌اش کنید."
               action={
                 <span className="relative inline-flex">
                   <button type="button" className={qBtn.primary} disabled={uploading} onClick={() => pickFile('.docx', pickUploadFile)}>

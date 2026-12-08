@@ -295,6 +295,72 @@
   margin-top: 1.05em;
 }
 
+.q-editor .ProseMirror :is(p, li, blockquote) {
+  text-align: justify;
+  text-align-last: start;
+  hyphens: none;
+}
+
+.q-editor .ProseMirror .is-editor-empty {
+  text-align: start;
+}
+
+.q-editor-sheet {
+  background: #fff;
+}
+
+.q-editor-layout.q-editor .ProseMirror {
+  max-width: none;
+  min-height: 0;
+  font-family: var(--pp-body-font);
+  font-size: var(--pp-body-size);
+  line-height: var(--pp-line);
+  color: #202020;
+}
+
+.q-editor-layout .ProseMirror > * + * {
+  margin-top: var(--pp-gap);
+}
+
+.q-editor-layout .ProseMirror p {
+  text-align: var(--pp-align);
+  text-indent: var(--pp-indent);
+}
+
+.q-editor-layout .ProseMirror :is(h1, h2, h3) {
+  font-family: var(--pp-head-font);
+  font-weight: var(--pp-h-weight);
+  line-height: var(--pp-h-line);
+  margin-block-start: var(--pp-h-space);
+}
+
+.q-editor-layout .ProseMirror h1 {
+  font-size: var(--pp-h1);
+  text-align: var(--pp-h-align);
+}
+
+.q-editor-layout .ProseMirror h2 { font-size: var(--pp-h2); }
+.q-editor-layout .ProseMirror h3 { font-size: var(--pp-h3); }
+
+:is(.q-editor-layout .ProseMirror, .q-pp-flow) :is([data-print-role="quran"], .quran) {
+  font-family: var(--pp-quran-font);
+  font-size: var(--pp-quran-size);
+  font-weight: bold;
+}
+
+:is(.q-editor-layout .ProseMirror, .q-pp-flow) :is([lang|="ar"], [data-print-role="cliche"]):not([data-print-role="quran"], .quran) {
+  font-family: var(--pp-arabic-font);
+}
+
+:is(.q-editor-layout .ProseMirror, .q-pp-flow) [data-print-role="cliche"] {
+  font-size: var(--pp-cliche-size);
+}
+
+:is(.q-editor-layout .ProseMirror, .q-pp-flow) blockquote {
+  font-size: var(--pp-quote-size);
+  padding-inline-start: var(--pp-quote-indent);
+}
+
 .q-editor .ProseMirror h1 {
   font-size: 1.55em;
   font-weight: 800;
@@ -580,6 +646,10 @@
   font-weight: var(--pp-h2-weight, 700);
   line-height: var(--pp-h-line, 1.55);
   padding-block-start: calc(var(--pp-h-space, 0) * 0.62);
+}
+
+.q-pp-flow h3 {
+  font-size: var(--pp-h3, var(--pp-h2));
 }
 
 .q-pp-flow ul,

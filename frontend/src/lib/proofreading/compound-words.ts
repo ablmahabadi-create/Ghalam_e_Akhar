@@ -9,6 +9,17 @@ const wordPattern = /[\p{L}\p{M}\p{N}\u200c]+/gu
 const gapPattern = /^[\p{Zs}\t]+$/u
 const pluralPattern = /^(هایشان|هایمان|هایتان|هایش|هایم|هایت|هایی|های|ها)$/u
 const joinedPluralPattern = /^(.*?)(هایشان|هایمان|هایتان|هایش|هایم|هایت|هایی|های|ها)$/u
+const nonJoiningEnd = /[اآأإدذرزژوؤ]\p{M}*$/u
+
+export function preservesLexicalHalfSpace(text: string, suggestion: DocumentSuggestion, lexicon?: PersianLexicon): boolean {
+  if (suggestion.originalText !== '\u200c' || suggestion.suggestedText !== '') return false
+  const before = text.slice(0, suggestion.startOffset).match(/[\p{L}\p{M}\u200c]+$/u)?.[0]
+  const after = text.slice(suggestion.endOffset).match(/^[\p{L}\p{M}\u200c]+/u)?.[0]
+  if (!before || !after) return false
+  if (/^[\p{Script=Arabic}\p{M}\u200c]+$/u.test(before) && pluralPattern.test(compact(after))) return true
+  const word = before + '\u200c' + after
+  return lexicon?.compounds.get(compact(word))?.form === word
+}
 
 export function findCompoundSuggestions(
   { text, protectedRanges }: Pick<EditorTextMap, 'text' | 'protectedRanges'>,
@@ -82,7 +93,7 @@ export function findCompoundSuggestions(
         explanation = 'پیشوند «می» یا «نمی» با نیم‌فاصله به فعل می‌پیوندد.'
       } else if (!token[0].includes('\u200c')) {
         const plural = normalized.match(joinedPluralPattern)
-        if (plural && lexicon.nominal.has(plural[1]!) && !lexicon.words.has(normalized)) {
+        if (plural && !nonJoiningEnd.test(plural[1]!) && lexicon.nominal.has(plural[1]!) && !lexicon.words.has(normalized)) {
           suggestedText = plural[1] + '\u200c' + plural[2]
           explanation = 'پسوند جمع «ها» با نیم‌فاصله به واژه می‌پیوندد.'
         }

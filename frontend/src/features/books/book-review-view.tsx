@@ -84,7 +84,7 @@ export function BookReviewView({ bookId }: { bookId: string }) {
         setSelectedChunkId((current) => current ?? list[0]?.id ?? null)
       } catch (cause) {
         if (cancelled) return
-        setError(cause instanceof Error ? cause.message : 'دریافت چانک‌ها ناموفق بود.')
+        setError(cause instanceof Error ? cause.message : 'دریافت بخش‌ها ناموفق بود.')
       }
     }
 
@@ -237,7 +237,7 @@ export function BookReviewView({ bookId }: { bookId: string }) {
 
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-q-faint">
               <span>
-                چانک‌های پردازش‌شده: {faNumber(status.processedChunks)} از{' '}
+                بخش‌های پردازش‌شده: {faNumber(status.processedChunks)} از{' '}
                 {faNumber(status.totalChunks)}
               </span>
               {isBookProcessing(status.status) && (
@@ -247,7 +247,7 @@ export function BookReviewView({ bookId }: { bookId: string }) {
                 </span>
               )}
               {status.lastEditedChunkIndex >= 0 && (
-                <span>آخرین چانک ویرایش‌شده: {faNumber(status.lastEditedChunkIndex + 1)}</span>
+                <span>آخرین بخش ویرایش‌شده: {faNumber(status.lastEditedChunkIndex + 1)}</span>
               )}
             </p>
 
@@ -317,14 +317,14 @@ export function BookReviewView({ bookId }: { bookId: string }) {
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <button type="button" className={qBtn.outline} disabled={selectedIndex <= 0}
                       onClick={() => setSelectedChunkId(chunks[selectedIndex - 1]?.id ?? null)}>
-                      چانک قبلی
+                      بخش قبلی
                     </button>
                     <span className="text-sm text-q-soft">
                       {faNumber(selectedIndex + 1)} از {faNumber(chunks.length)}
                     </span>
                     <button type="button" className={qBtn.outline} disabled={selectedIndex >= chunks.length - 1}
                       onClick={() => setSelectedChunkId(chunks[selectedIndex + 1]?.id ?? null)}>
-                      چانک بعدی
+                      بخش بعدی
                     </button>
                   </div>
                   {selectedChunk ? (

@@ -159,6 +159,7 @@ export function mergeSettings(raw: unknown): PrintSettings {
       marginOuterMm: num(page.marginOuterMm, 16, 0, 90),
       unit: page.unit === 'cm' ? 'cm' : 'mm',
     },
+    ...(typeof input.publisherTemplateId === 'string' ? { publisherTemplateId: input.publisherTemplateId } : {}),
     body: {
       fontFamily: typeof body.fontFamily === 'string' ? body.fontFamily : DEFAULT_PRINT_SETTINGS.body.fontFamily,
       fontSizePt: num(body.fontSizePt, 11, 5, 40),
@@ -204,17 +205,20 @@ export function mergeSettings(raw: unknown): PrintSettings {
   }
 }
 
-export function loadPrintSettings(): PrintSettings {
-  if (typeof window === 'undefined') return DEFAULT_PRINT_SETTINGS
+export function loadPrintSettings(fallback = DEFAULT_PRINT_SETTINGS): PrintSettings {
+  if (typeof window === 'undefined') return fallback
   try {
     // ابتدا تنظیمات شخصی کاربر، سپس پیش‌فرض‌های مدیر، سپس پیش‌فرض‌های کد.
     const raw = window.localStorage.getItem(PRINT_SETTINGS_KEY)
-    if (raw) return mergeSettings(JSON.parse(raw))
+    if (raw) {
+      const settings = mergeSettings(JSON.parse(raw))
+      if (JSON.stringify(settings) !== JSON.stringify(DEFAULT_PRINT_SETTINGS)) return settings
+    }
     const adminRaw = window.localStorage.getItem('qalam-admin-print-defaults')
     if (adminRaw) return mergeSettings(JSON.parse(adminRaw))
-    return DEFAULT_PRINT_SETTINGS
+    return fallback
   } catch {
-    return DEFAULT_PRINT_SETTINGS
+    return fallback
   }
 }
 

@@ -43,8 +43,8 @@ export function openBookChunkEditor(bookId: string, chunkId: string): Promise<Do
   return apiPost<DocumentDetail>(`/api/documents/book-chunks/${bookId}/${chunkId}`)
 }
 
-export function updateBookProgress(bookId: string, lastEditedChunkIndex: number): Promise<BookStatus> {
-  return apiPut<BookStatus>(`/api/books/${bookId}/progress`, { lastEditedChunkIndex })
+export function updateBookProgress(bookId: string, lastEditedChunkIndex: number, isReviewed?: boolean): Promise<BookStatus> {
+  return apiPut<BookStatus>(`/api/books/${bookId}/progress`, { lastEditedChunkIndex, isReviewed })
 }
 
 /** پذیرش پیشنهاد و دریافت متن ویراستهٔ تازهٔ چانک. */

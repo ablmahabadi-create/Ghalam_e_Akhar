@@ -138,7 +138,7 @@ export function SuggestionPanel({
                 className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-q-ink px-3 text-sm font-semibold text-q-surface hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-q-brand disabled:opacity-60"
               >
                 <CheckCheck aria-hidden="true" className="size-4" />
-                {applyingAll ? 'در حال اعمال…' : `اعمال همهٔ ${faNumber(total)} پیشنهاد چانک`}
+                {applyingAll ? 'در حال اعمال…' : `اعمال همهٔ ${faNumber(total)} پیشنهاد این بخش`}
               </button>
             )}
           </div>

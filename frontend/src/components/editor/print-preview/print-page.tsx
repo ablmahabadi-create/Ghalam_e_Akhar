@@ -5,11 +5,13 @@ import type { CSSProperties } from 'react'
 import { MM_TO_PX, PT_TO_PX, formatPageNumber } from '@/lib/print/settings'
 import type { EdgeAlign, PrintSettings } from '@/lib/print/types'
 import type { PrintBlock } from '@/lib/print/paginate'
+import { getTemplateById } from '@/lib/print/builtin-templates'
 
 type FlowStyle = CSSProperties & Record<string, string | number>
 
 /** متغیرهای CSS تایپوگرافی برای ناحیهٔ متن صفحه. */
 export function flowStyle(settings: PrintSettings): FlowStyle {
+  const roles = getTemplateById(settings.publisherTemplateId ?? '')?.styles
   return {
     '--pp-body-font': settings.body.fontFamily,
     '--pp-body-size': `${settings.body.fontSizePt * PT_TO_PX}px`,
@@ -29,6 +31,13 @@ export function flowStyle(settings: PrintSettings): FlowStyle {
     '--pp-h-align': settings.headings.align,
     '--pp-h-space': `${settings.headings.spaceBeforeMm * MM_TO_PX}px`,
     '--pp-gap': `${settings.body.paragraphGapMm * MM_TO_PX}px`,
+    '--pp-quran-font': roles?.quran?.fontFamily ?? '"KFGQPC Uthman Taha Naskh", "Arabic Typesetting", serif',
+    '--pp-quran-size': `${roles?.quran?.fontSize ?? 11}pt`,
+    '--pp-arabic-font': roles?.arabicText?.fontFamily ?? 'Taher, "Arabic Typesetting", serif',
+    '--pp-cliche-size': `${roles?.cliche?.fontSize ?? 11}pt`,
+    '--pp-quote-size': `${roles?.quotation?.fontSize ?? settings.body.fontSizePt}pt`,
+    '--pp-quote-indent': `${roles?.quotation?.marginRight ?? 0}cm`,
+    '--pp-h3': `${roles?.heading3?.fontSize ?? settings.headings.sectionPt}pt`,
   }
 }
 

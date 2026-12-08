@@ -100,8 +100,8 @@ export function BookCard({
         </div>
         <p className="mt-1.5 text-[11px] text-q-soft">
           {book.totalChunks > 0
-            ? `${faNumber(book.processedChunks)} از ${faNumber(book.totalChunks)} چانک`
-            : 'در انتظار چانک‌بندی'}
+            ? `${faNumber(book.processedChunks)} از ${faNumber(book.totalChunks)} بخش`
+            : 'در انتظار بخش‌بندی'}
         </p>
       </button>
 

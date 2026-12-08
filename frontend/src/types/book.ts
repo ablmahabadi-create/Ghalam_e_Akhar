@@ -55,6 +55,7 @@ export interface BookChunk {
   originalText: string
   editedText: string | null
   suggestions: ChunkSuggestion[]
+  isReviewed: boolean
 }
 
 /** نتیجهٔ تصمیم دربارهٔ یک پیشنهاد. */
