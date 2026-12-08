@@ -9,7 +9,7 @@
 
 ## اجرای سریع (ویندوز)
 
-پیش‌نیازها: .NET SDK، Node.js 20+، PostgreSQL 17 با کاربر `postgres` و رمز `postgres`.
+پیش‌نیازها: .NET SDK، Node.js 20.9 یا جدیدتر، PostgreSQL 17 با کاربر `postgres` و رمز `postgres`.
 
 در ریشهٔ پروژه، در PowerShell:
 
