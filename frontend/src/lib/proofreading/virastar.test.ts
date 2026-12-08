@@ -53,6 +53,17 @@ test('suggestion offsets point to exact source text and remain sequential', () =
   }
 })
 
+test('overlapping protected spans are merged and remain unchanged', () => {
+  const text = 'يييييييي و اين'
+  const ranges = [{ start: 0, end: 4 }, { start: 2, end: 8 }]
+  const suggestions = proofreadWithVirastar(text, ranges)
+  assert.ok(suggestions.some((item) => item.startOffset > 8))
+  assert.ok(suggestions.every((item) => item.startOffset >= 8))
+  const rebuilt = suggestions.slice().sort((a, b) => b.startOffset - a.startOffset)
+    .reduce((value, item) => value.slice(0, item.startOffset) + item.suggestedText + value.slice(item.endOffset), text)
+  assert.equal(rebuilt.slice(0, 8), text.slice(0, 8))
+})
+
 test('protected inline code spans are kept unchanged', () => {
   const text = 'قبل می رود QalamAPI_v2 بعد'
   const start = text.indexOf('QalamAPI_v2')

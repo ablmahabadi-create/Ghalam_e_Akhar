@@ -21,14 +21,15 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
     positions.push(position)
   }
 
-  const walk = (node: ProseMirrorNode, position: number): void => {
+  const walk = (node: ProseMirrorNode, position: number, inCodeBlock = false): void => {
+    const protectedCode = inCodeBlock || node.type.spec.code === true
     if (node.isText) {
       const value = node.text ?? ''
       const start = text.length
       for (let index = 0; index < value.length; index += 1) {
         push(value[index] ?? '', position + index)
       }
-      if (node.marks.some((mark) => mark.type.name === 'code')) {
+      if (protectedCode || node.marks.some((mark) => mark.type.name === 'code')) {
         protectedRanges.push({ start, end: text.length })
       }
       return
@@ -44,7 +45,7 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
     }
 
     node.forEach((child, offset) => {
-      walk(child, position + 1 + offset)
+      walk(child, position + 1 + offset, protectedCode)
     })
 
     if (node.isTextblock) {
