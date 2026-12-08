@@ -3,6 +3,7 @@ import type { DocumentSuggestion } from '@/types/document'
 import { findCompoundSuggestions, isKnownPluralBase, preservesLexicalHalfSpace } from './compound-words'
 import type { PersianLexicon } from './persian-lexicon'
 import { proofreadWithVirastar } from './virastar'
+import { findAddressRanges } from './protected-text'
 
 /** Half-open ranges; an insertion at the start of another edit also conflicts. */
 export function suggestionsOverlap(first: DocumentSuggestion, second: DocumentSuggestion): boolean {
@@ -40,11 +41,12 @@ export function proofreadBookText(
   // A trailing editor block separator is not part of the proofread text. Other
   // positions are unchanged, so returned offsets still refer to the input.
   const source = text.replace(/\n$/, '')
-  const compounds = findCompoundSuggestions({ text: source, protectedRanges }, lexicon)
+  const protectedText = [...protectedRanges, ...findAddressRanges(source)]
+  const compounds = findCompoundSuggestions({ text: source, protectedRanges: protectedText }, lexicon)
   const gaps = ambiguousPluralGaps(source, lexicon)
   return [
     ...compounds,
-    ...proofreadWithVirastar(source, protectedRanges, true).filter((item) =>
+    ...proofreadWithVirastar(source, protectedText, true).filter((item) =>
       !preservesLexicalHalfSpace(source, item, lexicon) &&
       !touchesAmbiguousGap(item, gaps) &&
       !compounds.some((compound) => suggestionsOverlap(compound, item))),
