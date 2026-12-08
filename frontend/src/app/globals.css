@@ -234,6 +234,7 @@
   --q-brand-ink: #0e9f7d;
   --q-brand-soft: #e7f8f2;
   --q-correctness: #e5484d;
+  --q-suggestion-red: #a51d29;
   --q-correctness-soft: #fdeeee;
   --q-clarity: #2f6fed;
   --q-clarity-soft: #eaf1fe;
@@ -258,6 +259,7 @@
   --q-brand-ink: #7ce4c4;
   --q-brand-soft: #0f2b23;
   --q-correctness: #ff6b6b;
+  --q-suggestion-red: #ff9b9f;
   --q-correctness-soft: #2a1517;
   --q-clarity: #6aa1ff;
   --q-clarity-soft: #131c2e;
@@ -278,18 +280,19 @@
 /* ویرایشگر */
 .q-editor .ProseMirror {
   outline: none;
-  font-size: 16.5px;
-  line-height: 2;
+  min-height: 55vh;
+  max-width: 42rem;
+  margin-inline: auto;
+  font-size: 17px;
+  line-height: 2.15;
   color: var(--q-ink);
-  word-break: break-word;
+  caret-color: var(--q-brand-ink);
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .q-editor .ProseMirror > * + * {
   margin-top: 1.05em;
-}
-
-.q-editor .ProseMirror p {
-  margin: 0;
 }
 
 .q-editor .ProseMirror h1 {
@@ -361,6 +364,7 @@
 
 /* زیرخط پیشنهادها — الگوی هایلایت گرامرلی */
 .q-underline {
+  color: var(--q-suggestion-red);
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-decoration-style: solid;
@@ -395,6 +399,14 @@
 .q-underline:hover,
 .q-underline.is-active {
   background: rgba(47, 111, 237, 0.16);
+}
+
+.q-insertion-marker {
+  display: inline-block;
+  inline-size: 0.45em;
+  block-size: 0.75em;
+  vertical-align: baseline;
+  border-inline-start: 2px solid var(--q-correctness);
 }
 
 .q-underline--correctness:hover,
@@ -777,6 +789,8 @@
   }
 
   .q-editor .ProseMirror {
+    min-height: 0;
+    max-width: none;
     font-size: 12pt;
     line-height: 1.9;
   }

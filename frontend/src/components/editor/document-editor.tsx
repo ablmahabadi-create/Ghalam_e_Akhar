@@ -6,6 +6,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { TextSelection } from '@tiptap/pm/state'
+import { closeHistory } from '@tiptap/pm/history'
 
 import { EditorTopbar, type SaveState } from '@/components/editor/editor-topbar'
 import { EditorToolbar } from '@/components/editor/editor-toolbar'
@@ -21,7 +22,9 @@ import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
-import { proofreadWithVirastar } from '@/lib/proofreading/virastar'
+import { proofreadWithVirastar, VIRASTAR_RULE } from '@/lib/proofreading/virastar'
+import { COMPOUND_WORD_RULE, findCompoundSuggestions } from '@/lib/proofreading/compound-words'
+import { loadPersianLexicon, type PersianLexicon } from '@/lib/proofreading/persian-lexicon'
 import {
   acceptSuggestion,
   analyzeDocument,
@@ -51,8 +54,6 @@ const DEFAULT_CATEGORIES: CategoryScore[] = [
 
 /** تبدیل متن جایگزین (با احتمال خط جدید) به محتوای مجاز TipTap. */
 function toInsertContent(text: string): string | JSONContent[] {
-  if (!text.includes('\n')) return text
-
   const nodes: JSONContent[] = []
   text.split('\n').forEach((part, index) => {
     if (index > 0) nodes.push({ type: 'hardBreak' })
@@ -60,6 +61,19 @@ function toInsertContent(text: string): string | JSONContent[] {
   })
 
   return nodes.length > 0 ? nodes : ''
+}
+
+function isLocalSuggestion(suggestion: DocumentSuggestion) {
+  return suggestion.ruleId === VIRASTAR_RULE || suggestion.ruleId === COMPOUND_WORD_RULE
+}
+
+function localSuggestionKey(suggestion: DocumentSuggestion) {
+  return JSON.stringify([suggestion.ruleId, suggestion.startOffset, suggestion.originalText, suggestion.suggestedText])
+}
+
+function suggestionsOverlap(first: DocumentSuggestion, second: DocumentSuggestion) {
+  if (first.startOffset === second.startOffset) return true
+  return first.startOffset < second.endOffset && second.startOffset < first.endOffset
 }
 
 /** تخمین زمان مطالعه پیش از اولین تحلیل. */
@@ -94,7 +108,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [title, setTitle] = useState(initial.title)
   const [score, setScore] = useState(initial.overallScore)
   const [suggestions, setSuggestions] = useState<DocumentSuggestion[]>(() =>
-    book ? proofreadWithVirastar(initial.plainText) : initial.suggestions,
+    book ? [] : initial.suggestions,
   )
   const [goals, setGoals] = useState<DocumentGoals>(initial.goals)
   const [categories, setCategories] = useState<CategoryScore[]>(DEFAULT_CATEGORIES)
@@ -107,6 +121,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [activeId, setActiveId] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [applyingAll, setApplyingAll] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [goalsOpen, setGoalsOpen] = useState(false)
   const [goalsBusy, setGoalsBusy] = useState(false)
@@ -120,7 +135,18 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [deleting, setDeleting] = useState(false)
 
   const highlightRef = useRef<HighlightState>({ suggestions, activeId: null })
-  const dismissedVirastarRef = useRef(new Set<string>())
+  const [dismissedLocal, setDismissedLocal] = useState<ReadonlySet<string>>(() => new Set())
+  const [lexicon, setLexicon] = useState<PersianLexicon>()
+
+  useEffect(() => {
+    let mounted = true
+    void loadPersianLexicon().then((data) => {
+      if (mounted) setLexicon(data)
+    }).catch((cause: unknown) => {
+      console.warn('Could not load the Persian proofreading lexicon', cause)
+    })
+    return () => { mounted = false }
+  }, [])
   const updateRef = useRef<(editor: Editor) => void>(() => undefined)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const analyzeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -198,12 +224,6 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       setSaveState('saving')
       const textMap = buildTextMap(editor.state.doc)
       setWordCount(countWords(textMap.text))
-      if (book) {
-        setSuggestions(proofreadWithVirastar(textMap.text, textMap.protectedRanges).filter(
-          (suggestion) => !dismissedVirastarRef.current.has(`${suggestion.originalText}\u0000${suggestion.suggestedText}`),
-        ))
-      }
-
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => {
         void persistContent(editor.getHTML())
@@ -243,7 +263,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     editorProps: {
       attributes: {
         class: 'min-h-full outline-none',
-        dir: 'auto',
+        dir: 'rtl',
+        role: 'textbox',
+        'aria-label': 'متن سند',
+        'aria-multiline': 'true',
         spellcheck: 'false',
       },
       handleClick: (_view, _pos, event) => {
@@ -254,10 +277,13 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         setActiveId(id)
         setExpandedId(id)
+        setTab('suggestions')
+        setActiveCategory(null)
+        if (!window.matchMedia('(min-width: 1024px)').matches) setPanelOpen(true)
         requestAnimationFrame(() => {
-          document
-            .querySelector(`[data-card-anchor="${id}"]`)
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+          const cards = document.querySelectorAll<HTMLElement>(`[data-card-anchor="${CSS.escape(id)}"]`)
+          Array.from(cards).find((card) => card.getClientRects().length > 0)
+            ?.scrollIntoView({ block: 'nearest' })
         })
         return true
       },
@@ -267,6 +293,24 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     },
   })
 
+  const editorDoc = editor?.state.doc
+  const previewTextMap = useMemo(() => editorDoc ? buildTextMap(editorDoc) : null, [editorDoc])
+  const localSuggestions = useMemo(() => {
+    if (!previewTextMap) return []
+    const { protectedRanges } = previewTextMap
+    const text = previewTextMap.text.replace(/\n$/, '')
+    const compounds = findCompoundSuggestions({ text, protectedRanges }, lexicon)
+    return [
+      ...compounds,
+      ...proofreadWithVirastar(text, protectedRanges, true).filter((item) =>
+        !compounds.some((compound) => suggestionsOverlap(compound, item))),
+    ]
+  }, [previewTextMap, lexicon])
+  const reviewSuggestions = useMemo(() => [
+    ...localSuggestions.filter((item) => !dismissedLocal.has(localSuggestionKey(item))),
+    ...suggestions.filter((item) => !localSuggestions.some((local) => suggestionsOverlap(local, item))),
+  ], [localSuggestions, suggestions, dismissedLocal])
+
   const flushSave = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current)
     return editor ? persistContent(editor.getHTML()) : true
@@ -274,21 +318,15 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
   // همگام‌سازی زیرخط‌ها با وضعیت پنل
   useEffect(() => {
-    highlightRef.current = { suggestions, activeId }
+    highlightRef.current = { suggestions: reviewSuggestions, activeId }
     if (editor) {
       editor.view.dispatch(editor.state.tr.setMeta('suggestion-refresh', true))
     }
-  }, [suggestions, activeId, editor])
+  }, [reviewSuggestions, activeId, editor])
 
   // تحلیل نخستین و پاک‌سازی تایمرها
   useEffect(() => {
-    if (book && editor) {
-      const textMap = buildTextMap(editor.state.doc)
-      setSuggestions(proofreadWithVirastar(textMap.text, textMap.protectedRanges))
-      return
-    }
-    if (book) return
-    void runAnalysis()
+    if (!book) void runAnalysis()
 
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -296,7 +334,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (titleTimer.current) clearTimeout(titleTimer.current)
       if (previewTimer.current) clearTimeout(previewTimer.current)
     }
-  }, [book, editor, runAnalysis])
+  }, [book, runAnalysis])
 
   // نمایش پنجرهٔ اهداف برای سند تازه (مطابق ترجیح کاربر)
   useEffect(() => {
@@ -342,10 +380,53 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       view.dispatch(
         state.tr.setSelection(TextSelection.create(state.doc, range.from)).scrollIntoView(),
       )
-      view.focus()
     },
     [editor],
   )
+
+  const handleAcceptAll = useCallback(async () => {
+    if (!editor || !book || !bookChunk || applyingAll || busyId || reviewSuggestions.length === 0) return
+    setApplyingAll(true)
+    setError(null)
+
+    try {
+      const { state, view } = editor
+      const map = buildTextMap(state.doc)
+      const edits = reviewSuggestions.map((suggestion) => {
+        const range = resolveSuggestionRange(map, suggestion)
+        if (!range) throw new Error('یکی از پیشنهادها با متن فعلی هم‌خوان نیست. فهرست پیشنهادها را دوباره بررسی کنید.')
+        return { ...range, text: suggestion.suggestedText }
+      }).sort((first, second) => second.from - first.from || second.to - first.to)
+
+      const transaction = closeHistory(state.tr)
+      let nextStart = state.doc.content.size
+      for (const { from, to, text } of edits) {
+        if (to > nextStart) throw new Error('بعضی پیشنهادها روی یک بخش از متن‌اند. ابتدا یکی از آن‌ها را جداگانه اعمال کنید.')
+        nextStart = from
+        if (!text.includes('\n')) {
+          transaction.insertText(text, from, to)
+          continue
+        }
+        const marks = state.doc.resolve(from).marks()
+        const nodes = text.split('\n').flatMap((line, index) => [
+          ...(index > 0 ? [state.schema.nodes.hardBreak!.create()] : []),
+          ...(line ? [state.schema.text(line, marks)] : []),
+        ])
+        transaction.replaceWith(from, to, nodes)
+      }
+
+      view.dispatch(transaction)
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      const updatedText = buildTextMap(editor.state.doc).text
+      setExpandedId(null)
+      setActiveId(null)
+      if (await persistContent(editor.getHTML())) onBookChunkChange?.({ ...bookChunk, editedText: updatedText })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'اعمال پیشنهادهای چانک ناموفق بود.')
+    } finally {
+      setApplyingAll(false)
+    }
+  }, [editor, book, bookChunk, applyingAll, busyId, reviewSuggestions, persistContent, onBookChunkChange])
 
   const handleAccept = useCallback(
     async (suggestion: DocumentSuggestion) => {
@@ -390,6 +471,12 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         if (saveTimer.current) clearTimeout(saveTimer.current)
         if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
+        if (isLocalSuggestion(suggestion)) {
+          if (await persistContent(editor.getHTML())) scheduleAnalysis(0)
+          setExpandedId(null)
+          setActiveId(null)
+          return
+        }
         contentRef.current = editor.getHTML()
 
         const decision = await acceptSuggestion(documentId, suggestion.id, editor.getHTML())
@@ -404,7 +491,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         setBusyId(null)
       }
     },
-    [book, bookChunk, documentId, editor, onBookChunkChange],
+    [book, bookChunk, documentId, editor, onBookChunkChange, persistContent, scheduleAnalysis],
   )
 
   const handleDismiss = useCallback(
@@ -413,12 +500,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       setError(null)
 
       try {
-        if (book && bookChunk) {
-          dismissedVirastarRef.current.add(`${suggestion.originalText}\u0000${suggestion.suggestedText}`)
-          setSuggestions((items) => items.filter((item) => item.id !== suggestion.id))
+        if (isLocalSuggestion(suggestion)) {
+          setDismissedLocal((current) => new Set([...current, localSuggestionKey(suggestion)]))
           setExpandedId(null)
           setActiveId(null)
-          setBusyId(null)
           return
         }
         const decision = await dismissSuggestion(documentId, suggestion.id)
@@ -431,7 +516,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         setBusyId(null)
       }
   },
-    [book, bookChunk, documentId, onBookChunkChange],
+    [documentId],
   )
 
   const saveGoals = useCallback(
@@ -492,10 +577,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
   const filteredSuggestions = useMemo(() => {
     const list = activeCategory
-      ? suggestions.filter((item) => item.categoryKey === activeCategory)
-      : suggestions
+      ? reviewSuggestions.filter((item) => item.categoryKey === activeCategory)
+      : reviewSuggestions
     return [...list].sort((a, b) => a.startOffset - b.startOffset)
-  }, [activeCategory, suggestions])
+  }, [activeCategory, reviewSuggestions])
 
   const readingMinutes =
     metrics.words > 0 ? metrics.readingTimeMinutes : estimateReadingMinutes(wordCount)
@@ -532,8 +617,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const panelProps = {
     tab,
     onTabChange: setTab,
-    suggestions,
+    suggestions: reviewSuggestions,
     filteredSuggestions,
+    textMap: previewTextMap,
     categories,
     score,
     goals,
@@ -542,9 +628,13 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     expandedId,
     activeId,
     busyId,
+    applyingAll,
+    onAcceptAll: book && bookChunk && editor ? () => void handleAcceptAll() : undefined,
     onExpand: (id: string) => {
       setExpandedId((current) => (current === id ? null : id))
-      const suggestion = suggestions.find((item) => item.id === id)
+      if (expandedId === id) return
+      setActiveId(id)
+      const suggestion = reviewSuggestions.find((item) => item.id === id)
       if (suggestion) scrollToSuggestion(suggestion)
     },
     onActivate: setActiveId,
@@ -592,10 +682,16 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
           </div>
         )}
 
-        <main className="q-print-area min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[810px] px-4 pb-24 pt-8 sm:px-10 sm:pt-12">
-            <div className="q-editor" data-size={fontSize}>
-              <EditorContent editor={editor} className="min-h-[62vh]" />
+        <main className="q-print-area q-scroll min-h-0 flex-1 overflow-y-auto bg-q-canvas">
+          <div className="mx-auto w-full max-w-4xl px-3 pb-10 pt-4 sm:px-6 sm:pt-7">
+            <div className="q-paper overflow-hidden rounded-2xl border border-q-line shadow-q-sm">
+              <div className="q-no-print flex flex-wrap items-center justify-between gap-2 border-b border-q-line px-4 py-3 sm:px-8">
+                <h2 className="text-sm font-semibold text-q-ink">متن سند</h2>
+                <span className="text-xs leading-5 text-q-soft">برای بررسی، روی بخش‌های زیرخط‌دار بزنید.</span>
+              </div>
+              <div className="q-editor px-4 py-5 sm:px-8 sm:py-8 xl:px-12" data-size={fontSize}>
+                <EditorContent editor={editor} />
+              </div>
             </div>
           </div>
         </main>

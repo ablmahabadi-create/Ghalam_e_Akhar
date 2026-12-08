@@ -22,7 +22,7 @@ test('Virastar converts the challenge corpus to its own normalized output', () =
     count += suggestions.length
     for (const suggestion of suggestions) {
       assert.equal(sentence.slice(suggestion.startOffset, suggestion.endOffset), suggestion.originalText)
-      assert.ok(suggestion.explanation.includes('@nekofar/virastar'))
+      assert.doesNotMatch(suggestion.title + suggestion.explanation, /virastar/i)
       assert.equal(suggestion.ruleId, 'nekofar-virastar')
       assert.equal(suggestion.category, 'Correctness')
     }
