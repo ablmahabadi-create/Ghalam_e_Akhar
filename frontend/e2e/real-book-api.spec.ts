@@ -47,13 +47,31 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   await conflict.getByRole('button', { name: 'دریافت دوبارهٔ نسخهٔ سرور' }).click()
   await expect(conflict.getByLabel('نسخهٔ سرور')).toHaveValue('ذخیرهٔ نخست در پایگاه داده')
   await expect(conflict.getByLabel('متن محلی این زبانه')).toHaveValue('ویرایش زبانهٔ دوم\n')
+  await conflict.getByRole('button', { name: 'ادامه با نسخهٔ سرور و نگه‌داشتن پشتیبان محلی' }).click()
+
+  // Keep the history dialog open in one tab while the other changes the book.
+  await first.getByRole('button', { name: 'منوی سند' }).click()
+  await first.getByText('تاریخچهٔ نسخه‌ها', { exact: true }).click()
+  const history = first.getByRole('dialog', { name: 'تاریخچهٔ نسخه‌ها' })
+  await expect(history.locator('ol li button').first()).toBeVisible()
+  await history.locator('ol li button').first().click()
+  await secondEditor.fill('ذخیرهٔ جدیدتر در زبانهٔ دوم')
+  await expect.poll(async () => {
+    const response = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
+    return ((await response.json()).data as { plainText: string }).plainText
+  }).toBe('ذخیرهٔ جدیدتر در زبانهٔ دوم')
+  await history.getByRole('button', { name: 'بازگردانی نسخهٔ انتخابی' }).click()
+  const restoreConflict = first.getByRole('region', { name: 'حل تعارض ذخیره' })
+  await expect(restoreConflict.getByText('بازگردانی نسخه انجام نشد', { exact: false })).toBeVisible()
+  await restoreConflict.getByRole('button', { name: 'دریافت دوبارهٔ نسخهٔ سرور' }).click()
+  await expect(restoreConflict.getByLabel('نسخهٔ سرور')).toHaveValue('ذخیرهٔ جدیدتر در زبانهٔ دوم')
   const versionsResponse = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}/versions`, { headers })
   const versions = (await versionsResponse.json()).data as { id: string }[]
   expect(versions.length).toBeGreaterThan(0)
   const restore = await request.post(`http://127.0.0.1:5000/api/documents/${document.id}/versions/${versions[0]!.id}/restore`, { headers, data: { expectedContent: initialContent } })
   expect(restore.status()).toBe(409)
   const final = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
-  expect(((await final.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ نخست در پایگاه داده')
+  expect(((await final.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ جدیدتر در زبانهٔ دوم')
   // The one-paragraph edit no longer matches the original two paragraph map.
   // The real exporter must refuse rather than emit an incomplete DOCX.
   const exportResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/export`, { headers })
