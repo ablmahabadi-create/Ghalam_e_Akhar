@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using FluentValidation;
+using FluentValidation.Results;
 using QalamAkhar.Application.Features.Books.Processing;
 
 namespace QalamAkhar.Infrastructure.Documents;
@@ -15,20 +16,22 @@ public static class DocxPackageSafety
     private const long MaxExpandedBytes = 256L * 1024 * 1024;
     private const string Error = "فایل Word نامعتبر است یا اندازهٔ محتویات بازشدهٔ آن از حد مجاز بیشتر است.";
 
+    private static ValidationException Reject() => new([new ValidationFailure("file", Error)]);
+
     public static void Validate(Stream input)
     {
         if (!input.CanRead || !input.CanSeek)
-            throw new ValidationException(Error);
+            throw Reject();
 
         var originalPosition = input.Position;
         try
         {
             if (input.Length <= 0 || input.Length > BookUploadLimits.MaxBytes)
-                throw new ValidationException(Error);
+                throw Reject();
             input.Position = 0;
             using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
             if (archive.Entries.Count == 0 || archive.Entries.Count > MaxEntries)
-                throw new ValidationException(Error);
+                throw Reject();
 
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
@@ -36,7 +39,7 @@ public static class DocxPackageSafety
             foreach (var entry in archive.Entries)
             {
                 if (!names.Add(entry.FullName) || entry.Length > MaxEntryBytes || entry.Length > MaxExpandedBytes - total)
-                    throw new ValidationException(Error);
+                    throw Reject();
 
                 // Do not rely only on attacker-controlled ZIP directory lengths.
                 using var content = entry.Open();
@@ -46,16 +49,16 @@ public static class DocxPackageSafety
                 {
                     entryBytes += read;
                     if (entryBytes > MaxEntryBytes || read > MaxExpandedBytes - total)
-                        throw new ValidationException(Error);
+                        throw Reject();
                     total += read;
                 }
                 if (entryBytes != entry.Length)
-                    throw new ValidationException(Error);
+                    throw Reject();
             }
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException)
         {
-            throw new ValidationException(Error);
+            throw Reject();
         }
         finally
         {
