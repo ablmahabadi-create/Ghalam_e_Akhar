@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { History, Loader2, RotateCcw } from 'lucide-react'
 import { QDialog, qBtn } from '@/components/docs/ui'
 import { getVersion, listVersions, restoreVersion } from '@/lib/api/documents'
+import { ApiError } from '@/lib/api/client'
 import { faNumber, formatDateTime } from '@/lib/documents/format'
 import type { DocumentDetail, DocumentVersionDetail, DocumentVersionSummary } from '@/types/document'
 
@@ -14,12 +15,16 @@ export function VersionsDialog({
   onClose,
   onRestore,
   getExpectedContent,
+  onContentConflict,
+  canRestore,
 }: {
   open: boolean
   documentId: string
   onClose: () => void
   onRestore: (document: DocumentDetail) => void
   getExpectedContent?: () => string
+  onContentConflict?: () => void
+  canRestore?: () => boolean
 }) {
   const [versions, setVersions] = useState<DocumentVersionSummary[]>([])
   const [loading, setLoading] = useState(false)
@@ -49,13 +54,22 @@ export function VersionsDialog({
 
   async function handleRestore(): Promise<void> {
     if (!preview) return
+    if (canRestore && !canRestore()) {
+      setError('متن این زبانه تغییر کرده است. پنجره را ببندید، تغییرها را ذخیره کنید و دوباره تلاش کنید.')
+      return
+    }
     setRestoring(true)
     try {
       const restored = await restoreVersion(preview.documentId, preview.id, getExpectedContent?.())
       onRestore(restored)
       onClose()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'بازگردانی ناموفق بود.')
+      if (cause instanceof ApiError && cause.status === 409 && onContentConflict) {
+        onContentConflict()
+        onClose()
+      } else {
+        setError(cause instanceof Error ? cause.message : 'بازگردانی ناموفق بود.')
+      }
     } finally {
       setRestoring(false)
     }
@@ -66,7 +80,7 @@ export function VersionsDialog({
       open={open}
       title="تاریخچهٔ نسخه‌ها"
       description="نسخه‌ای را انتخاب کنید و در صورت نیاز بازگردانید."
-      onClose={onClose}
+      onClose={() => { if (!restoring) onClose() }}
       size="lg"
       footer={
         <>
@@ -91,6 +105,7 @@ export function VersionsDialog({
         </p>
       )}
 
+      {getExpectedContent && <p className="mb-3 text-xs text-q-soft">بازگردانی، متن و تنظیمات این بخش را به نسخهٔ انتخاب‌شده برمی‌گرداند. اگر بخش در جای دیگری تغییر کرده باشد، بازگردانی متوقف می‌شود تا ابتدا نسخه‌ها را مقایسه کنید.</p>}
       {loading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, index) => (
