@@ -1,10 +1,12 @@
-import { apiDelete, apiDownload, apiGet, apiPost, apiPut, apiUpload, saveBlob } from './client'
+import { apiDelete, apiDownload, apiGet, apiGetOptional, apiPost, apiPut, apiPutKeepalive, apiUpload, saveBlob } from './client'
 import type { DocumentDetail } from '@/types/document'
 import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import type {
   BookChunk,
   BookDocumentSummary,
   BookStatus,
+  EditorPosition,
+  EditorResumePoint,
   SuggestionDecision,
 } from '@/types/book'
 
@@ -91,4 +93,19 @@ export async function downloadBookExport(id: string, title: string, fonts: { bod
   const query = params.toString()
   const { blob, fileName } = await apiDownload(`/api/books/${id}/export${query ? `?${query}` : ''}`, `${title}.docx`)
   saveBlob(blob, fileName)
+}
+
+/** ثبت جای دقیق کار برای ادامه در نشست بعد. */
+export function updateBookPosition(id: string, position: EditorPosition): Promise<BookStatus> {
+  return apiPut<BookStatus>(`/api/books/${id}/position`, position)
+}
+
+/** ثبت نقطهٔ کار هنگام بستن صفحه؛ پاسخ بررسی نمی‌شود. */
+export function updateBookPositionOnExit(id: string, position: EditorPosition): void {
+  apiPutKeepalive(`/api/books/${id}/position`, position)
+}
+
+/** آخرین کتابی که کاربر در آن بوده است؛ null یعنی هنوز کتابی باز نشده است. */
+export function getResumePoint(): Promise<EditorResumePoint | null> {
+  return apiGetOptional<EditorResumePoint>('/api/books/resume')
 }

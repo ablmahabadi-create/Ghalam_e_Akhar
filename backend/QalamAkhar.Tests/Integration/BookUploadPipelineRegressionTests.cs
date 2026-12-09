@@ -139,7 +139,7 @@ public sealed class BookUploadPipelineRegressionTests
             storage,
             new DocxBookExporter(),
             channel,
-            new UpdateProgressRequestValidator());
+            new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
 
         // ۱) آپلود از همان متدی که کنترلر API صدا می‌زند؛ کتاب باید در صف پردازش بنشیند.
         using var stream = new MemoryStream(docx);

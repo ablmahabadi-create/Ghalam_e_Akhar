@@ -182,6 +182,11 @@ export async function apiGet<T>(url: string): Promise<T> {
   return apiRequest<T>(url, { method: 'GET', fallbackMessage: 'خطا در دریافت اطلاعات' })
 }
 
+/** GET که در آن «داده‌ای وجود ندارد» (null) پاسخ معتبر است. */
+export async function apiGetOptional<T>(url: string): Promise<T | null> {
+  return apiRequest<T | null>(url, { method: 'GET', fallbackMessage: 'خطا در دریافت اطلاعات', requireData: false })
+}
+
 /** درخواست POST. */
 export async function apiPost<T = unknown>(url: string, body?: unknown): Promise<T> {
   return apiRequest<T>(url, { method: 'POST', body, fallbackMessage: 'عملیات ناموفق بود', requireData: false })
@@ -190,6 +195,27 @@ export async function apiPost<T = unknown>(url: string, body?: unknown): Promise
 /** درخواست PUT. */
 export async function apiPut<T = unknown>(url: string, body?: unknown): Promise<T> {
   return apiRequest<T>(url, { method: 'PUT', body, fallbackMessage: 'عملیات ناموفق بود', requireData: false })
+}
+
+/**
+ * ثبت بهترین‌تلاش هنگام بستن صفحه با `keepalive`؛ خطا آگاهانه نادیده گرفته می‌شود
+ * چون کاربر در حال ترک صفحه است و نمایش خطا معنایی ندارد.
+ */
+export function apiPutKeepalive(url: string, body: unknown): void {
+  if (typeof fetch !== 'function') return
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const token = getAccessToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  try {
+    void fetch(`${API_BASE_URL}${url}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(() => undefined)
+  } catch {
+    // مرورگر ممکن است هنگام بستن صفحه درخواست را نپذیرد.
+  }
 }
 
 /** درخواست DELETE. */

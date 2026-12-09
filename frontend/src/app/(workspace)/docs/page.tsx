@@ -6,14 +6,15 @@ import Link from 'next/link'
 import { BookOpen, FileUp, Loader2, SearchX } from 'lucide-react'
 import { DocsHeader, SearchBox } from '@/components/docs/docs-header'
 import { BookCard } from '@/features/books/book-card'
+import { ResumeCard } from '@/features/books/resume-card'
 import { CardSkeleton, EmptyState, ErrorBanner } from '@/components/docs/empty-state'
 import { ConfirmDialog, qBtn } from '@/components/docs/ui'
 import { FilePickOverlay } from '@/components/docs/file-pick-button'
 import { pickFile, useBookUpload } from '@/features/books/use-book-upload'
 import { isBookProcessing } from '@/features/books/status'
-import { deleteBook, downloadBookExport, listBooks } from '@/lib/api/books'
+import { deleteBook, downloadBookExport, getResumePoint, listBooks } from '@/lib/api/books'
 import { faNumber } from '@/lib/documents/format'
-import type { BookDocumentSummary } from '@/types/book'
+import type { BookDocumentSummary, EditorResumePoint } from '@/types/book'
 
 interface BookGroup {
   label: string
@@ -62,6 +63,7 @@ export default function BooksPage() {
   const [pendingDelete, setPendingDelete] = useState<BookDocumentSummary | null>(null)
   const [busy, setBusy] = useState(false)
   const [downloading, setDownloading] = useState<string | null>(null)
+  const [resume, setResume] = useState<EditorResumePoint | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300)
@@ -82,6 +84,14 @@ export default function BooksPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    let cancelled = false
+    void getResumePoint()
+      .then((point) => { if (!cancelled) setResume(point) })
+      .catch(() => { if (!cancelled) setResume(null) })
+    return () => { cancelled = true }
+  }, [])
 
   // اگر کتابی در حال پردازش باشد، فهرست هر چند ثانیه تازه می‌شود.
   const hasProcessingBook = useMemo(
@@ -118,6 +128,7 @@ export default function BooksPage() {
     try {
       await deleteBook(pendingDelete.id)
       setBooks((items) => items.filter((item) => item.id !== pendingDelete.id))
+      setResume((current) => (current?.bookId === pendingDelete.id ? null : current))
       setPendingDelete(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'حذف کتاب ناموفق بود.')
@@ -172,6 +183,8 @@ export default function BooksPage() {
             <ErrorBanner message={error} onClose={() => setError(null)} />
           </div>
         )}
+
+        {!loading && !isSearching && resume && <ResumeCard point={resume} />}
 
         {loading ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">

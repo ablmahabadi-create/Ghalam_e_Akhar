@@ -31,6 +31,29 @@ export interface BookStatus {
   progressPercent: number
   lastEditedChunkIndex: number
   errorMessage: string | null
+  editorCursorOffset: number
+  editorScrollRatio: number
+  lastOpenedAtUtc: string | null
+}
+
+/** جای دقیق ادامهٔ کار در آخرین کتاب بازشده. */
+export interface EditorResumePoint {
+  bookId: string
+  title: string
+  status: BookDocumentStatus
+  chunkIndex: number
+  chunkTitle: string | null
+  totalChunks: number
+  cursorOffset: number
+  scrollRatio: number
+  lastOpenedAtUtc: string
+}
+
+/** موقعیت ثبت‌شده در ویرایشگر برای ادامه در نشست بعد. */
+export interface EditorPosition {
+  chunkIndex: number
+  cursorOffset: number
+  scrollRatio: number
 }
 
 /** یک پیشنهاد ویرایشی روی بازه‌ای از متن چانک. */

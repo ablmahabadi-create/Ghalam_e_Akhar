@@ -124,6 +124,25 @@ public sealed class BooksController : ControllerBase
         return Ok(ApiResponse<BookStatusDto>.Ok(result, "پیشرفت ویرایش ذخیره شد."));
     }
 
+    /// <summary>ثبت جای دقیق کار (بخش، مکان‌نما، پیمایش) برای ادامهٔ نشست بعد.</summary>
+    [HttpPut("{id:guid}/position")]
+    public async Task<ActionResult<IApiResponse<BookStatusDto>>> UpdatePosition(
+        Guid id,
+        [FromBody] UpdateEditorPositionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _books.UpdatePositionAsync(id, request, cancellationToken);
+        return Ok(ApiResponse<BookStatusDto>.Ok(result, "نقطهٔ ادامهٔ کار ذخیره شد."));
+    }
+
+    /// <summary>آخرین نقطهٔ ادامهٔ کار کاربر در میان کتاب‌ها؛ برای کارت «ادامه» در فهرست.</summary>
+    [HttpGet("resume")]
+    public async Task<ActionResult<IApiResponse<EditorResumePointDto?>>> Resume(CancellationToken cancellationToken)
+    {
+        var result = await _books.GetResumePointAsync(cancellationToken);
+        return Ok(ApiResponse<EditorResumePointDto?>.Ok(result));
+    }
+
     /// <summary>پذیرش یک پیشنهاد و اعمال متن جایگزین در چانک.</summary>
     [HttpPost("{id:guid}/chunks/{chunkId:guid}/suggestions/{suggestionId:guid}/accept")]
     public async Task<ActionResult<IApiResponse<SuggestionDecisionDto>>> AcceptSuggestion(

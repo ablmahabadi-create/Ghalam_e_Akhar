@@ -101,6 +101,12 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("EditorCursorOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("EditorScrollRatio")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -110,6 +116,9 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("LastEditedChunkIndex")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LastOpenedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OriginalFileName")
                         .IsRequired()

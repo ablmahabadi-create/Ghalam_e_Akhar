@@ -35,6 +35,12 @@ public interface IBookService
     /// <summary>ثبت آخرین چانک در حال ویرایش برای ادامهٔ کار کاربر.</summary>
     Task<BookStatusDto> UpdateProgressAsync(Guid bookId, UpdateProgressRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>ثبت جای دقیق کار (بخش، مکان‌نما، پیمایش) برای ادامهٔ نشست بعد.</summary>
+    Task<BookStatusDto> UpdatePositionAsync(Guid bookId, UpdateEditorPositionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>آخرین نقطهٔ ادامهٔ کار کاربر در میان کتاب‌ها؛ اگر هیچ کتابی باز نشده باشد null.</summary>
+    Task<EditorResumePointDto?> GetResumePointAsync(CancellationToken cancellationToken = default);
+
     /// <summary>پذیرش یا رد یک پیشنهاد و بازسازی متن ویراستهٔ چانک.</summary>
     Task<SuggestionDecisionDto> DecideSuggestionAsync(Guid bookId, Guid chunkId, Guid suggestionId, bool accept, CancellationToken cancellationToken = default);
 
