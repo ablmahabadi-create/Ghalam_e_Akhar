@@ -21,6 +21,7 @@ public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBo
     /// <inheritdoc />
     public byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits)
     {
+        DocxPackageSafety.Validate(originalDocx);
         using var buffer = new MemoryStream();
         originalDocx.CopyTo(buffer);
         buffer.Position = 0;

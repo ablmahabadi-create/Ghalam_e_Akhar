@@ -48,6 +48,7 @@ public sealed class DocxBookChunker : IBookChunker
     /// <inheritdoc />
     public BookChunkingResult Chunk(Stream docxStream)
     {
+        DocxPackageSafety.Validate(docxStream);
         using var package = WordprocessingDocument.Open(docxStream, false);
         var body = package.MainDocumentPart?.Document?.Body;
 
