@@ -28,6 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:proofreading
       - run: pnpm run test:print-templates
+      - run: pnpm run test:editor-ui
       - run: pnpm run build
 
   backend:

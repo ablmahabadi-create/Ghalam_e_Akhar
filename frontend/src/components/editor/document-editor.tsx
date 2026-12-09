@@ -178,8 +178,20 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
   const editorRef = useRef<Editor | null>(null)
   const conflictGate = useRef(new SaveConflictGate())
-  const [saveConflict, setSaveConflict] = useState<{ local: string; server: DocumentDetail | null } | null>(null)
+  const [saveConflict, setSaveConflict] = useState<{ local: string; server: DocumentDetail | null; source: 'save' | 'restore' } | null>(null)
   const [loadingConflict, setLoadingConflict] = useState(false)
+
+  const handleContentConflict = useCallback((fallback: string, source: 'save' | 'restore' = 'save') => {
+    conflictGate.current.block()
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    const currentEditor = editorRef.current
+    const local = currentEditor?.getHTML() ?? fallback
+    if (!writeRecoveryDraft(documentId, { base: contentRef.current, html: local }, draftOwner)) setLocalBackupFailed(true)
+    currentEditor?.setEditable(false, false)
+    setSaveConflict({ local, server: null, source })
+    setSaveState('error')
+    setError('نسخهٔ سرور تغییر کرده است. برای مقایسه، نسخهٔ سرور را دریافت کنید.')
+  }, [documentId, draftOwner])
 
   const persistContent = useCallback(
     (html: string): Promise<boolean> => {
@@ -204,14 +216,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       } catch (cause) {
         setSaveState('error')
         if (book && cause instanceof ApiError && cause.status === 409) {
-          conflictGate.current.block()
-          if (saveTimer.current) clearTimeout(saveTimer.current)
-          const currentEditor = editorRef.current
-          const local = currentEditor?.getHTML() ?? html
-          if (!writeRecoveryDraft(documentId, { base: contentRef.current, html: local }, draftOwner)) setLocalBackupFailed(true)
-          currentEditor?.setEditable(false, false)
-          setSaveConflict({ local, server: null })
-          setError('نسخهٔ سرور تغییر کرده است. متن محلی ذخیره نشده؛ برای مقایسه نسخهٔ سرور را دریافت کنید.')
+          handleContentConflict(html)
         } else {
           setError(cause instanceof Error ? cause.message : 'ذخیرهٔ سند ناموفق بود.')
         }
@@ -223,7 +228,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       saveQueue.current = next
       return next
     },
-    [book, documentId, draftOwner],
+    [book, documentId, draftOwner, handleContentConflict],
   )
 
   const runAnalysisRef = useRef<() => Promise<void>>(async () => {})
@@ -753,7 +758,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         {book && lexiconUnavailable && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">واژه‌نامهٔ فارسی بارگذاری نشد؛ برخی پیشنهادهای نیم‌فاصله و واژه‌های مرکب در دسترس نیستند. اتصال را بررسی و صفحه را دوباره باز کنید.</p>}
         {saveConflict && (
           <section className="q-no-print space-y-2 border-b border-q-line px-4 py-3 text-xs" aria-label="حل تعارض ذخیره">
-            <p role="alert">ذخیره متوقف شده است؛ متن این زبانه با نسخهٔ سرور تعارض دارد. پیش‌نویس محلی را نگه دارید و پیش از انتخاب مقایسه کنید.</p>
+            <p role="alert">{saveConflict.source === 'restore' ? 'بازگردانی نسخه انجام نشد؛ بخش در جای دیگری تغییر کرده است.' : 'ذخیره متوقف شده است؛ متن این زبانه با نسخهٔ سرور تعارض دارد.'} متن این زبانه را پیش از انتخاب با نسخهٔ سرور مقایسه کنید.</p>
+            {saveConflict.source === 'restore' && <p>متن محلی زیر، متن فعلی این زبانه است، نه نسخهٔ تاریخی انتخاب‌شده. برای بازگرداندن نسخهٔ تاریخی، پس از رفع تعارض دوباره تاریخچه را باز کنید.</p>}
             <button type="button" className="rounded border border-q-line px-2 py-2" disabled={loadingConflict} onClick={() => {
               setLoadingConflict(true)
               void getDocument(documentId).then((server) => {
@@ -948,7 +954,18 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         }}
         onDownload={() => void handleDownload()}
         onPrint={() => window.print()}
-        onOpenVersions={() => void flushSave().then((saved) => { if (saved) setVersionsOpen(true) })}
+        onOpenVersions={() => void flushSave().then((saved) => {
+          if (!saved) return
+          if (book && editor) {
+            editor.setEditable(false, false)
+            if (editor.getHTML() !== contentRef.current) {
+              editor.setEditable(true, false)
+              setError('متن در زمان بازکردن تاریخچه تغییر کرد. ابتدا تغییرها را ذخیره کنید و دوباره تلاش کنید.')
+              return
+            }
+          }
+          setVersionsOpen(true)
+        })}
         onDelete={() => setDeleteOpen(true)}
         fontSize={fontSize}
         onFontSizeChange={setFontSize}
@@ -974,7 +991,12 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         documentId={documentId}
         onRestore={onRestore}
         getExpectedContent={book ? () => contentRef.current : undefined}
-        onClose={() => setVersionsOpen(false)}
+        canRestore={book ? () => Boolean(editor && editor.getHTML() === contentRef.current && !conflictGate.current.isBlocked()) : undefined}
+        onContentConflict={book ? () => handleContentConflict(contentRef.current, 'restore') : undefined}
+        onClose={() => {
+          setVersionsOpen(false)
+          if (book && !conflictGate.current.isBlocked()) editor?.setEditable(true, false)
+        }}
       />
 
       <ConfirmDialog
