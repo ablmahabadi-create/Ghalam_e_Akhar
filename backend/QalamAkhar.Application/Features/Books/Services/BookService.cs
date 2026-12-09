@@ -402,12 +402,10 @@ public sealed class BookService : IBookService
         }
 
         await using var stream = _storage.Open(book.OriginalFilePath);
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer, cancellationToken);
-        buffer.Position = 0;
-
-        // خروجی از کپی فایل اصلی ساخته می‌شود؛ فقط متن پاراگراف‌های ویراسته جایگزین می‌گردد.
-        var content = _exporter.Export(buffer, edits);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The exporter validates the original before copying it; avoid an
+        // unbounded pre-validation memory copy of legacy stored files.
+        var content = _exporter.Export(stream, edits);
 
         var safeTitle = string.Join('_', book.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
         if (safeTitle.Length > 80)
