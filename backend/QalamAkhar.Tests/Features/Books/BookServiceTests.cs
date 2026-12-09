@@ -209,7 +209,7 @@ public sealed class BookServiceTests
             var (bytes, _, _) = await service.ExportAsync(bookId);
             using var output = new MemoryStream(bytes);
             using var word = WordprocessingDocument.Open(output, false);
-            var paragraphs = word.MainDocumentPart!.Document.Body!.Descendants<Paragraph>().ToList();
+            var paragraphs = word.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().ToList();
             Assert.AreEqual("ویرایش جدید", paragraphs[0].InnerText);
             Assert.AreEqual("کتاب ویرایش شد.", paragraphs[1].InnerText);
         }
