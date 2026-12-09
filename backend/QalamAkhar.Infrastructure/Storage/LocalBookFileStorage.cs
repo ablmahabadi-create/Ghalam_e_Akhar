@@ -15,7 +15,7 @@ public sealed class LocalBookFileStorage : IBookFileStorage
 
     public LocalBookFileStorage(IHostEnvironment environment)
     {
-        _root = Path.Combine(environment.ContentRootPath, "App_Data", "books");
+        _root = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "App_Data", "books"));
     }
 
     /// <inheritdoc />
@@ -31,30 +31,67 @@ public sealed class LocalBookFileStorage : IBookFileStorage
 
         var path = Path.Combine(_root, $"{bookId}{extension.ToLowerInvariant()}");
 
-        using var target = File.Create(path);
-        content.CopyTo(target, 1024 * 64);
-        return path;
+        cancellationToken.ThrowIfCancellationRequested();
+        // Never overwrite an existing book, even if a duplicate identifier is supplied.
+        using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            var buffer = new byte[64 * 1024];
+            int count;
+            while ((count = content.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                target.Write(buffer, 0, count);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return path;
+        }
+        catch
+        {
+            target.Dispose();
+            try { File.Delete(path); } catch (IOException) { }
+            throw;
+        }
+    }
+
+    private string RequireSafePath(string storedPath)
+    {
+        try
+        {
+            var full = Path.GetFullPath(storedPath);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!string.Equals(Path.GetDirectoryName(full), _root, comparison) ||
+                !string.Equals(Path.GetExtension(full), ".docx", StringComparison.OrdinalIgnoreCase) ||
+                !Guid.TryParseExact(Path.GetFileNameWithoutExtension(full), "D", out _))
+                throw new NotFoundException("فایل اصلی کتاب یافت نشد.");
+            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+                throw new NotFoundException("فایل اصلی کتاب یافت نشد.");
+            return full;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new NotFoundException("فایل اصلی کتاب یافت نشد.");
+        }
     }
 
     /// <inheritdoc />
     public Stream Open(string storedPath)
     {
-        if (!File.Exists(storedPath))
-        {
+        var path = RequireSafePath(storedPath);
+        if (!File.Exists(path))
             throw new NotFoundException("فایل اصلی کتاب یافت نشد.");
-        }
-
-        return File.OpenRead(storedPath);
+        return File.OpenRead(path);
     }
 
     /// <inheritdoc />
     public void Delete(string storedPath)
     {
+        var path = RequireSafePath(storedPath);
         try
         {
-            if (File.Exists(storedPath))
+            if (File.Exists(path))
             {
-                File.Delete(storedPath);
+                File.Delete(path);
             }
         }
         catch (IOException)

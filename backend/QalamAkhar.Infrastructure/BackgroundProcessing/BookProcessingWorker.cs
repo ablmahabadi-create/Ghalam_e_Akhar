@@ -212,6 +212,9 @@ public sealed class BookProcessingWorker : BackgroundService
 
         try
         {
+            if (await db.BookDocuments.IgnoreQueryFilters().AnyAsync(other =>
+                    other.Id != book.Id && other.OriginalFilePath == book.OriginalFilePath, cancellationToken))
+                throw new InvalidOperationException("فایل اصلی با کتاب دیگری مشترک است؛ برای جلوگیری از پردازش کتاب اشتباه، پشتیبان فایل را بررسی کنید.");
             await using var stream = _storage.Open(book.OriginalFilePath);
             var result = _chunker.Chunk(stream);
 

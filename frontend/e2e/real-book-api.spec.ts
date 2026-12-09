@@ -17,6 +17,24 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
     const response = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/status`, { headers })
     return ((await response.json()).data as { status: string }).status
   }, { timeout: 30000 }).toBe('Ready')
+
+  // Two uploads by the same account must never share the original Word file.
+  const secondFixture = execFileSync('python3', ['e2e/synthetic_book.py', 'متن متفاوت کتاب دوم'])
+  const secondUpload = await request.post('http://127.0.0.1:5000/api/books/upload', { headers, multipart: { file: { name: 'second.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: secondFixture } } })
+  expect(secondUpload.ok()).toBeTruthy()
+  const secondBookId = ((await secondUpload.json()).data as { id: string }).id
+  await expect.poll(async () => {
+    const response = await request.get(`http://127.0.0.1:5000/api/books/${secondBookId}/status`, { headers })
+    return ((await response.json()).data as { status: string }).status
+  }, { timeout: 30000 }).toBe('Ready')
+  async function exportedXml(id: string) {
+    const response = await request.get(`http://127.0.0.1:5000/api/books/${id}/export`, { headers })
+    expect(response.ok()).toBeTruthy()
+    return execFileSync('python3', ['-c', 'import io,sys,zipfile; print(zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read("word/document.xml").decode())'], { input: await response.body() }).toString()
+  }
+  expect(await exportedXml(bookId)).toContain('متن نخست کتاب آزمایشی است.')
+  expect(await exportedXml(secondBookId)).toContain('متن متفاوت کتاب دوم')
+
   const chunkResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/chunks`, { headers })
   const chunks = (await chunkResponse.json()).data as { id: string }[]
   expect(chunks.length).toBeGreaterThan(0)

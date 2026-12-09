@@ -74,9 +74,6 @@ public sealed class BookService : IBookService
         var userId = _currentUser.UserId
             ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
 
-        // فایل اصلی عیناً و بدون تغییر ذخیره می‌شود تا خروجی از روی همان ساخته شود.
-        var storedPath = _storage.Save(userId, fileName, stream, cancellationToken);
-
         var title = Path.GetFileNameWithoutExtension(fileName).Trim();
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -87,13 +84,25 @@ public sealed class BookService : IBookService
         {
             UserId = userId,
             Title = title.Length > 300 ? title[..300] : title,
-            OriginalFilePath = storedPath,
             OriginalFileName = Path.GetFileName(fileName),
             Status = BookDocumentStatus.Uploaded
         };
 
-        _db.BookDocuments.Add(book);
-        await _db.SaveChangesAsync(cancellationToken);
+        // The file belongs to this book, not to the user: a user can upload
+        // many books and none may overwrite another book's original file.
+        var storedPath = _storage.Save(book.Id, fileName, stream, cancellationToken);
+        book.OriginalFilePath = storedPath;
+        try
+        {
+            _db.BookDocuments.Add(book);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Only this newly-created book path is eligible for cleanup.
+            _storage.Delete(storedPath);
+            throw;
+        }
 
         _channel.Writer.TryWrite(book.Id);
 
@@ -357,6 +366,11 @@ public sealed class BookService : IBookService
     public async Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+        // Historical uploads could point several books at a single file. We
+        // cannot know which original survived, so do not produce a misleading export.
+        if (await _db.BookDocuments.IgnoreQueryFilters().AnyAsync(other =>
+                other.Id != book.Id && other.OriginalFilePath == book.OriginalFilePath, cancellationToken))
+            throw new ConflictException("فایل اصلی این کتاب با کتاب دیگری مشترک ثبت شده است و قابل اعتماد نیست. لطفاً فایل اصلی را از پشتیبان بررسی و بازیابی کنید.");
 
         var chunks = await _db.BookChunks
             .AsNoTracking()
