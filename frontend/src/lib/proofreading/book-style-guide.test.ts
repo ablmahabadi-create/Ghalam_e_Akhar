@@ -30,12 +30,14 @@ test('nothing is offered when a term cannot actually hide the proposal', () => {
   assert.equal(protectedTermForSuggestion('...', { startOffset: 1, endOffset: 1, originalText: '' }), null)
 })
 
-test('insertion proposals fall back to the surrounding word', () => {
+test('insertion proposals fall back to the surrounding word when it truly hides them', () => {
   const text = 'کتاب را بخوان'
-  const anchor = text.indexOf('بخوان')
-  assert.equal(protectedTermForSuggestion(text, { startOffset: anchor, endOffset: anchor, originalText: '' }), 'بخوان')
-  // متن پیشنهاد بیش از حد بلند است؛ به‌جای آن واژهٔ پیرامون مکان‌نما محافظت می‌شود.
-  assert.equal(protectedTermForSuggestion(text, { startOffset: 0, endOffset: 0, originalText: 'x'.repeat(61) }), 'کتاب')
+  const start = text.indexOf('بخوان')
+  const inside = start + 2
+  assert.equal(protectedTermForSuggestion(text, { startOffset: inside, endOffset: inside, originalText: '' }), 'بخوان')
+  // درج دقیقاً روی مرز عبارت با قاعدهٔ خط تولید حذف نمی‌شود؛ پس دکمه هم نمایش داده نمی‌شود.
+  assert.equal(protectedTermForSuggestion(text, { startOffset: start, endOffset: start, originalText: '' }), null)
+  assert.equal(protectedTermForSuggestion(text, { startOffset: 0, endOffset: 0, originalText: 'x'.repeat(61) }), null)
 })
 
 test('adding an exception respects the server limits and never rewrites later revisions', () => {
