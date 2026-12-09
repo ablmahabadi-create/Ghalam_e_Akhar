@@ -3,7 +3,7 @@ import test from 'node:test'
 import { JSDOM } from 'jsdom'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loadSystemFontFamilies, persistSystemFontFamilies, querySystemFontFamilies, systemFontStack } from '../fonts'
+import { loadSystemFontFamilies, persistSystemFontFamilies, querySystemFontFamilies, systemFamilyFromStack, systemFontStack } from '../fonts'
 import { TypographyPanel } from '../../../components/editor/print-preview/typography-panel'
 import { DEFAULT_PRINT_SETTINGS } from '../settings'
 
@@ -30,6 +30,10 @@ test('system font picker requests permission on click, selects a family and supp
     assert.equal(selected, 'Test Font')
     assert.equal(persistSystemFontFamilies([selected, selected, '\n']), true)
     assert.deepEqual(loadSystemFontFamilies(), ['Test Font'])
+    assert.equal(systemFamilyFromStack(systemFontStack('a"b\\c')), 'a"b\\c')
+    assert.equal(systemFamilyFromStack("'QalamFont-123', 'Vazirmatn', sans-serif"), undefined)
+    assert.equal(systemFamilyFromStack("'Vazirmatn', system-ui, sans-serif"), undefined)
+    assert.throws(() => systemFontStack('bad\uD800'))
     assert.equal(systemFontStack('a"b\\c'), '"a\\"b\\\\c", \'Vazirmatn\', sans-serif')
     delete (dom.window as unknown as { queryLocalFonts?: unknown }).queryLocalFonts
     await assert.rejects(querySystemFontFamilies(), /پشتیبانی نمی‌کند/)

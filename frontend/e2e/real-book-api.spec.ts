@@ -34,6 +34,12 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   }
   expect(await exportedXml(bookId)).toContain('متن نخست کتاب آزمایشی است.')
   expect(await exportedXml(secondBookId)).toContain('متن متفاوت کتاب دوم')
+  const withFont = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/export`, { headers, params: { bodyFont: 'Test System Font', headingFont: 'Test Heading' } })
+  expect(withFont.ok()).toBeTruthy()
+  const fontXml = execFileSync('python3', ['-c', 'import io,sys,zipfile; print(zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read("word/document.xml").decode())'], { input: await withFont.body() }).toString()
+  expect(fontXml).toContain('Test System Font')
+  const invalidFont = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/export`, { headers, params: { bodyFont: 'x'.repeat(161) } })
+  expect(invalidFont.status()).toBe(400)
 
   const chunkResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/chunks`, { headers })
   const chunks = (await chunkResponse.json()).data as { id: string }[]

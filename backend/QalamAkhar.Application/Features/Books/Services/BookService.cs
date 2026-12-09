@@ -319,7 +319,7 @@ public sealed class BookService : IBookService
     }
 
     /// <inheritdoc />
-    public async Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default)
+    public async Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default, string? bodyFont = null, string? headingFont = null)
     {
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);
         // Historical uploads could point several books at a single file. We
@@ -367,7 +367,7 @@ public sealed class BookService : IBookService
         cancellationToken.ThrowIfCancellationRequested();
         // The exporter validates the original before copying it; avoid an
         // unbounded pre-validation memory copy of legacy stored files.
-        var content = _exporter.Export(stream, edits);
+        var content = _exporter.Export(stream, edits, bodyFont, headingFont);
 
         var safeTitle = string.Join('_', book.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
         if (safeTitle.Length > 80)

@@ -150,9 +150,19 @@ public sealed class BooksController : ControllerBase
 
     /// <summary>خروجی docx ویراسته؛ کپی فایل اصلی با جایگزینی فقط متن چانک‌های ویراسته.</summary>
     [HttpGet("{id:guid}/export")]
-    public async Task<IActionResult> Export(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Export(Guid id, CancellationToken cancellationToken, [FromQuery] string? bodyFont = null, [FromQuery] string? headingFont = null)
     {
-        var (content, fileName, contentType) = await _books.ExportAsync(id, cancellationToken);
+        if (!ValidFontName(bodyFont) || !ValidFontName(headingFont))
+            return BadRequest("نام فونت نامعتبر است.");
+        var (content, fileName, contentType) = await _books.ExportAsync(id, cancellationToken, bodyFont, headingFont);
         return File(content, contentType, fileName);
+    }
+
+    private static bool ValidFontName(string? name)
+    {
+        if (name is null) return true;
+        if (name.Length is 0 or > 160 || name != name.Trim() || name.Any(char.IsControl)) return false;
+        try { System.Xml.XmlConvert.VerifyXmlChars(name); return true; }
+        catch (System.Xml.XmlException) { return false; }
     }
 }

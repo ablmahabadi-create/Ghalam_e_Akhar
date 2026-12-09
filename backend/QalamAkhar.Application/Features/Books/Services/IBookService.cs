@@ -39,5 +39,5 @@ public interface IBookService
     Task<SuggestionDecisionDto> DecideSuggestionAsync(Guid bookId, Guid chunkId, Guid suggestionId, bool accept, CancellationToken cancellationToken = default);
 
     /// <summary>فایل خروجی docx ویراسته (کپی فایل اصلی با جایگزینی فقط متن چانک‌ها).</summary>
-    Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default);
+    Task<(byte[] Content, string FileName, string ContentType)> ExportAsync(Guid bookId, CancellationToken cancellationToken = default, string? bodyFont = null, string? headingFont = null);
 }

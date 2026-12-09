@@ -77,6 +77,25 @@ public sealed class DocxBookExporterTests
     }
 
     [TestMethod]
+    public void Export_SystemFontOverridesBodyAndHeadingButKeepsSpecialPublisherFonts()
+    {
+        var source = BuildDocx(body =>
+        {
+            body.Append(new Paragraph(new Run(new Text("متن"))));
+            body.Append(new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = "Heading1" }), new Run(new Text("تیتر"))));
+            body.Append(new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = "QuranVerse" }), new Run(new Text("آیه"))));
+            body.Append(new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = "Arabic" }), new Run(new Text("عربی"))));
+        });
+        var result = new DocxBookExporter().Export(new MemoryStream(source), [], "Test Body", "Test Heading");
+        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
+        var paragraphs = package.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().ToArray();
+        var names = paragraphs.Select(p => p.Descendants<Run>().First().RunProperties!.RunFonts!.ComplexScript!.Value).ToArray();
+        CollectionAssert.AreEqual(new[] { "Test Body", "Test Heading", "KFGQPC Uthman Taha Naskh", "Taher" }, names);
+        Assert.AreEqual("متن", paragraphs[0].InnerText);
+        Assert.AreEqual("تیتر", paragraphs[1].InnerText);
+    }
+
+    [TestMethod]
     public void Export_WithMismatchedMapping_ShouldFailRatherThanDropOrMergeText()
     {
         var docx = BuildDocx(body =>
