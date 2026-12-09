@@ -37,6 +37,12 @@ public class BookDocument : SoftDeletableEntity
     /// <summary>پیام خطا در صورت شکست پردازش.</summary>
     public string? ErrorMessage { get; set; }
 
+    /// <summary>تنظیمات اختیاری ویراستاری کتاب به شکل JSON.</summary>
+    public string? StyleGuideJson { get; set; }
+
+    /// <summary>شناسهٔ بازبینی تنظیمات برای جلوگیری از بازنویسی هم‌زمان.</summary>
+    public Guid StyleGuideRevision { get; set; }
+
     /// <summary>مالک کتاب.</summary>
     public User? User { get; set; }
 

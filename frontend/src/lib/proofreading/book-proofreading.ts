@@ -4,6 +4,7 @@ import { findCompoundSuggestions, isKnownPluralBase, preservesLexicalHalfSpace }
 import type { PersianLexicon } from './persian-lexicon'
 import { proofreadWithVirastar } from './virastar'
 import { findAddressRanges } from './protected-text'
+import { protectedTermRanges, type BookStyleGuide } from './book-style-guide'
 
 /** Half-open ranges; an insertion at the start of another edit also conflicts. */
 export function suggestionsOverlap(first: DocumentSuggestion, second: DocumentSuggestion): boolean {
@@ -37,18 +38,22 @@ function touchesAmbiguousGap(item: DocumentSuggestion, gaps: { start: number; en
 export function proofreadBookText(
   { text, protectedRanges }: Pick<EditorTextMap, 'text' | 'protectedRanges'>,
   lexicon?: PersianLexicon,
+  style?: Pick<BookStyleGuide, 'virastarEnabled' | 'compoundsEnabled' | 'protectedTerms'>,
 ): DocumentSuggestion[] {
   // A trailing editor block separator is not part of the proofread text. Other
   // positions are unchanged, so returned offsets still refer to the input.
   const source = text.replace(/\n$/, '')
-  const protectedText = [...protectedRanges, ...findAddressRanges(source)]
-  const compounds = findCompoundSuggestions({ text: source, protectedRanges: protectedText }, lexicon)
+  const protectedText = [...protectedRanges, ...findAddressRanges(source), ...protectedTermRanges(source, style?.protectedTerms ?? [])]
+  const compounds = style?.compoundsEnabled === false ? [] : findCompoundSuggestions({ text: source, protectedRanges: protectedText }, lexicon)
   const gaps = ambiguousPluralGaps(source, lexicon)
+  const virastar = style?.virastarEnabled === false ? [] : proofreadWithVirastar(source, protectedText, true)
   return [
     ...compounds,
-    ...proofreadWithVirastar(source, protectedText, true).filter((item) =>
+    ...virastar.filter((item) =>
       !preservesLexicalHalfSpace(source, item, lexicon) &&
       !touchesAmbiguousGap(item, gaps) &&
       !compounds.some((compound) => suggestionsOverlap(compound, item))),
-  ]
+  ].filter((item) => !protectedText.some((range) =>
+    item.startOffset < range.end && item.endOffset > range.start ||
+    item.startOffset === item.endOffset && item.startOffset > range.start && item.startOffset < range.end))
 }

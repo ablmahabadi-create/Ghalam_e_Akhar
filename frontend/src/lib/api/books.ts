@@ -1,5 +1,6 @@
 import { apiDelete, apiDownload, apiGet, apiPost, apiPut, apiUpload, saveBlob } from './client'
 import type { DocumentDetail } from '@/types/document'
+import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import type {
   BookChunk,
   BookDocumentSummary,
@@ -32,6 +33,19 @@ export function restoreBook(id: string): Promise<null> {
 /** وضعیت پردازش کتاب همراه درصد پیشرفت. */
 export function getBookStatus(id: string): Promise<BookStatus> {
   return apiGet<BookStatus>(`/api/books/${id}/status`)
+}
+
+export function getBookStyleGuide(id: string): Promise<BookStyleGuide> {
+  return apiGet<BookStyleGuide>(`/api/books/${id}/style-guide`)
+}
+
+export function updateBookStyleGuide(id: string, guide: BookStyleGuide): Promise<BookStyleGuide> {
+  return apiPut<BookStyleGuide>(`/api/books/${id}/style-guide`, {
+    virastarEnabled: guide.virastarEnabled,
+    compoundsEnabled: guide.compoundsEnabled,
+    protectedTerms: guide.protectedTerms,
+    expectedRevision: guide.revision,
+  })
 }
 
 /** فهرست چانک‌های کتاب همراه پیشنهادها. */

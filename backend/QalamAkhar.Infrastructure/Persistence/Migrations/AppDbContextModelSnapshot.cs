@@ -129,6 +129,13 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<string>("StyleGuideJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("StyleGuideRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(300)

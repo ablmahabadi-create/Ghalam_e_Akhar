@@ -23,6 +23,12 @@ public interface IBookService
     /// <summary>وضعیت پردازش کتاب با درصد پیشرفت.</summary>
     Task<BookStatusDto> GetStatusAsync(Guid bookId, CancellationToken cancellationToken = default);
 
+    /// <summary>دریافت شیوه‌نامهٔ محلی کتاب.</summary>
+    Task<BookStyleGuideDto> GetStyleGuideAsync(Guid bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>ذخیرهٔ شیوه‌نامه با کنترل بازبینی.</summary>
+    Task<BookStyleGuideDto> UpdateStyleGuideAsync(Guid bookId, UpdateBookStyleGuideRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>فهرست چانک‌های کتاب همراه پیشنهادها.</summary>
     Task<IReadOnlyList<BookChunkDto>> GetChunksAsync(Guid bookId, CancellationToken cancellationToken = default);
 

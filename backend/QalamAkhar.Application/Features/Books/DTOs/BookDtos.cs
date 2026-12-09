@@ -2,6 +2,12 @@ using QalamAkhar.Domain.Enums;
 
 namespace QalamAkhar.Application.Features.Books.DTOs;
 
+/// <summary>تنظیمات محدود پیشنهادهای محلی و واژه‌های محافظت‌شدهٔ کتاب.</summary>
+public sealed record BookStyleGuideDto(bool VirastarEnabled, bool CompoundsEnabled, IReadOnlyList<string> ProtectedTerms, Guid Revision);
+
+/// <summary>ویرایش تنظیمات با شناسهٔ بازبینی دریافتی.</summary>
+public sealed record UpdateBookStyleGuideRequest(bool VirastarEnabled, bool CompoundsEnabled, IReadOnlyList<string>? ProtectedTerms, Guid? ExpectedRevision);
+
 /// <summary>خلاصهٔ کتاب پس از بارگذاری.</summary>
 public sealed record BookDocumentSummaryDto(
     Guid Id,

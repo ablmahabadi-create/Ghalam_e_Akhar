@@ -187,6 +187,45 @@ public sealed class BookService : IBookService
         return MapStatus(book);
     }
 
+    private sealed record StoredStyleGuide(bool VirastarEnabled, bool CompoundsEnabled, IReadOnlyList<string> ProtectedTerms);
+
+    private static BookStyleGuideDto MapStyleGuide(BookDocument book)
+    {
+        var settings = book.StyleGuideJson is null
+            ? new StoredStyleGuide(true, true, Array.Empty<string>())
+            : JsonSerializer.Deserialize<StoredStyleGuide>(book.StyleGuideJson)
+                ?? throw new InvalidOperationException("شیوه‌نامهٔ ذخیره‌شده نامعتبر است.");
+        return new BookStyleGuideDto(settings.VirastarEnabled, settings.CompoundsEnabled, settings.ProtectedTerms, book.StyleGuideRevision);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookStyleGuideDto> GetStyleGuideAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+        return MapStyleGuide(book);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookStyleGuideDto> UpdateStyleGuideAsync(Guid bookId, UpdateBookStyleGuideRequest request, CancellationToken cancellationToken = default)
+    {
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+        // Avoid changing the concurrency token while the background worker is
+        // still updating the same book row.
+        if (book.Status != BookDocumentStatus.Ready)
+            throw new ConflictException("شیوه‌نامه پس از آماده‌شدن کتاب قابل ذخیره است.");
+        if (request.ExpectedRevision is null || request.ExpectedRevision != book.StyleGuideRevision)
+            throw new ConflictException("شیوه‌نامه تغییر کرده است؛ دوباره آن را دریافت کنید.");
+        if (request.ProtectedTerms is null || request.ProtectedTerms.Count > 100 ||
+            request.ProtectedTerms.Any(term => string.IsNullOrWhiteSpace(term) || term.Length > 100 || term.Contains('\n') || term.Contains('\r')))
+            throw new ValidationException("واژه‌های محافظت‌شده نامعتبرند؛ حداکثر ۱۰۰ مورد، هر مورد حداکثر ۱۰۰ نویسه و یک‌خطی مجاز است.");
+
+        var terms = request.ProtectedTerms.Select(term => term.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+        book.StyleGuideJson = JsonSerializer.Serialize(new StoredStyleGuide(request.VirastarEnabled, request.CompoundsEnabled, terms));
+        book.StyleGuideRevision = Guid.NewGuid();
+        await _db.SaveChangesAsync(cancellationToken);
+        return MapStyleGuide(book);
+    }
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<BookChunkDto>> GetChunksAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
