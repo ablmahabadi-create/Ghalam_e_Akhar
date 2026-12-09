@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          pnpm run test:e2e -- --repeat-each=2 > e2e-output.log 2>&1
+          pnpm exec playwright test --repeat-each=2 > e2e-output.log 2>&1
           result=$?
           cat e2e-output.log
           if [ "$result" -ne 0 ]; then
