@@ -36,6 +36,14 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   const secondEditor = second.getByRole('textbox', { name: 'متن سند' })
   await expect(firstEditor).toBeVisible()
   await expect(secondEditor).toBeVisible()
+  await first.getByRole('button', { name: 'شیوه‌نامهٔ این کتاب' }).click()
+  const style = first.getByRole('dialog', { name: 'شیوه‌نامهٔ این کتاب' })
+  await style.getByLabel('پیشنهادهای عمومی نگارشی و نویسه‌ها').uncheck()
+  await style.getByRole('button', { name: 'ذخیرهٔ شیوه‌نامه' }).click()
+  await expect(style).not.toBeVisible()
+  await first.getByRole('button', { name: 'شیوه‌نامهٔ این کتاب' }).click()
+  await expect(style.getByLabel('پیشنهادهای عمومی نگارشی و نویسه‌ها')).not.toBeChecked()
+  await style.getByRole('button', { name: 'انصراف' }).click()
   await firstEditor.fill('ذخیرهٔ نخست در پایگاه داده')
   await expect.poll(async () => {
     const response = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
@@ -76,4 +84,21 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   // The real exporter must refuse rather than emit an incomplete DOCX.
   const exportResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/export`, { headers })
   expect(exportResponse.status()).toBe(409)
+
+  // Simulate a dropped save request against the real service, then reload and recover.
+  const documentRoute = `**/api/documents/${document.id}`
+  await second.route(documentRoute, async (route) => {
+    if (route.request().method() === 'PUT') await route.abort('internetdisconnected')
+    else await route.continue()
+  })
+  await secondEditor.fill('متن نگه‌داشته‌شده هنگام قطعی')
+  await expect(second.getByTitle('ذخیره نشد')).toBeVisible()
+  await second.unroute(documentRoute)
+  await second.reload()
+  await expect(second.getByText('پیش‌نویس محلی پیدا شد.', { exact: false })).toBeVisible()
+  await second.getByRole('button', { name: 'استفاده از پیش‌نویس انتخاب‌شده' }).click()
+  await expect.poll(async () => {
+    const response = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
+    return ((await response.json()).data as { plainText: string }).plainText
+  }).toBe('متن نگه‌داشته‌شده هنگام قطعی')
 })
