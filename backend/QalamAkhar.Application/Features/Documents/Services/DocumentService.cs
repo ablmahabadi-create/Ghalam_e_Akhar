@@ -302,6 +302,11 @@ public sealed class DocumentService : IDocumentService
         var document = await LoadOwnedAsync(documentId, cancellationToken);
         var contentChanged = false;
 
+        if (request.Content is not null && document.BookChunkId is not null)
+        {
+            EnsureExpectedContent(document, request.ExpectedContent);
+        }
+
         if (request.Title is not null)
         {
             var title = request.Title.Trim();
@@ -329,15 +334,12 @@ public sealed class DocumentService : IDocumentService
             document.GoalsJson = DocumentGoalsCodec.ToJson(request.Goals);
         }
 
-        if (contentChanged)
-        {
-            await RemoveSuggestionsAsync(document.Id, cancellationToken);
-        }
-
         await _db.SaveChangesAsync(cancellationToken);
 
         if (contentChanged)
         {
+            await RemoveSuggestionsAsync(document.Id, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
             await CreateVersionAsync(document, "ذخیرهٔ خودکار", force: false, cancellationToken);
         }
 
@@ -448,9 +450,13 @@ public sealed class DocumentService : IDocumentService
     }
 
     /// <inheritdoc />
-    public async Task<DocumentDetailDto> RestoreVersionAsync(Guid documentId, Guid versionId, CancellationToken cancellationToken)
+    public async Task<DocumentDetailDto> RestoreVersionAsync(Guid documentId, Guid versionId, CancellationToken cancellationToken, string? expectedContent = null)
     {
         var document = await LoadOwnedAsync(documentId, cancellationToken);
+        if (document.BookChunkId is not null)
+        {
+            EnsureExpectedContent(document, expectedContent);
+        }
 
         var version = await _db.DocumentVersions
             .FirstOrDefaultAsync(v => v.Id == versionId && v.DocumentId == document.Id, cancellationToken)
@@ -464,6 +470,7 @@ public sealed class DocumentService : IDocumentService
         document.WordCount = version.WordCount;
         document.OverallScore = version.OverallScore;
 
+        await _db.SaveChangesAsync(cancellationToken);
         await RemoveSuggestionsAsync(document.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -515,6 +522,10 @@ public sealed class DocumentService : IDocumentService
 
         if (!string.IsNullOrWhiteSpace(request.Content))
         {
+            if (document.BookChunkId is not null)
+            {
+                throw new ConflictException("برای ویرایش بخش کتاب از مسیر ذخیرهٔ نسخه‌دار استفاده کنید.");
+            }
             document.Content = NormalizeHtml(request.Content);
             document.WordCount = PersianText.CountWords(HtmlText.ToPlainText(document.Content));
 
@@ -711,6 +722,14 @@ public sealed class DocumentService : IDocumentService
 
         _db.DocumentVersions.RemoveRange(extra);
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void EnsureExpectedContent(Document document, string? expectedContent)
+    {
+        if (expectedContent is null || !string.Equals(document.Content, expectedContent, StringComparison.Ordinal))
+        {
+            throw new ConflictException("این بخش در جای دیگری تغییر کرده است. متن خود را نگه دارید و پیش از ذخیره، نسخهٔ سرور را بررسی کنید.");
+        }
     }
 
     private static string NormalizeHtml(string content)

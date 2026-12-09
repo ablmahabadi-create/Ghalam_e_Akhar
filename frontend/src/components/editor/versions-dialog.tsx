@@ -13,11 +13,13 @@ export function VersionsDialog({
   documentId,
   onClose,
   onRestore,
+  getExpectedContent,
 }: {
   open: boolean
   documentId: string
   onClose: () => void
   onRestore: (document: DocumentDetail) => void
+  getExpectedContent?: () => string
 }) {
   const [versions, setVersions] = useState<DocumentVersionSummary[]>([])
   const [loading, setLoading] = useState(false)
@@ -49,7 +51,7 @@ export function VersionsDialog({
     if (!preview) return
     setRestoring(true)
     try {
-      const restored = await restoreVersion(preview.documentId, preview.id)
+      const restored = await restoreVersion(preview.documentId, preview.id, getExpectedContent?.())
       onRestore(restored)
       onClose()
     } catch (cause) {

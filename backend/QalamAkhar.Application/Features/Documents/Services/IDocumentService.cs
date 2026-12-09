@@ -47,7 +47,7 @@ public interface IDocumentService
     Task<DocumentVersionDetailDto> GetVersionAsync(Guid documentId, Guid versionId, CancellationToken cancellationToken);
 
     /// <summary>بازگردانی سند به یک نسخهٔ تاریخی.</summary>
-    Task<DocumentDetailDto> RestoreVersionAsync(Guid documentId, Guid versionId, CancellationToken cancellationToken);
+    Task<DocumentDetailDto> RestoreVersionAsync(Guid documentId, Guid versionId, CancellationToken cancellationToken, string? expectedContent = null);
 
     /// <summary>تحلیل سند و ذخیرهٔ پیشنهادها و امتیاز.</summary>
     Task<AnalysisResponseDto> AnalyzeAsync(Guid documentId, CancellationToken cancellationToken);
