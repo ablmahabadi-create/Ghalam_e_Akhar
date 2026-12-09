@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Common.Models;
 
@@ -65,6 +66,11 @@ public sealed class ExceptionHandlingMiddleware
             ConflictException conflict => (
                 StatusCodes.Status409Conflict,
                 conflict.Message,
+                null),
+
+            DbUpdateConcurrencyException => (
+                StatusCodes.Status409Conflict,
+                "متن در جای دیگری تغییر کرده است. متن خود را نگه دارید و نسخهٔ سرور را بررسی کنید.",
                 null),
 
             ForbiddenAccessException forbidden => (

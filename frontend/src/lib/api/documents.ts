@@ -49,7 +49,7 @@ export async function downloadDocument(id: string, title: string): Promise<void>
 /** به‌روزرسانی سند. */
 export function updateDocument(
   id: string,
-  payload: { title?: string; content?: string; goals?: DocumentGoals },
+  payload: { title?: string; content?: string; goals?: DocumentGoals; expectedContent?: string },
 ): Promise<DocumentDetail> {
   return apiPut<DocumentDetail>(`/api/documents/${id}`, payload)
 }
@@ -80,8 +80,8 @@ export function getVersion(id: string, versionId: string): Promise<DocumentVersi
 }
 
 /** بازگردانی سند به یک نسخه. */
-export function restoreVersion(id: string, versionId: string): Promise<DocumentDetail> {
-  return apiPost<DocumentDetail>(`/api/documents/${id}/versions/${versionId}/restore`)
+export function restoreVersion(id: string, versionId: string, expectedContent?: string): Promise<DocumentDetail> {
+  return apiPost<DocumentDetail>(`/api/documents/${id}/versions/${versionId}/restore`, { expectedContent })
 }
 
 /** تحلیل سند و دریافت پیشنهادها. */

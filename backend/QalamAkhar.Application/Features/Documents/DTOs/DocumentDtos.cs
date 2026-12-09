@@ -49,7 +49,10 @@ public sealed record DocumentDetailDto(
 public sealed record CreateDocumentRequest(string? Title, string? Content);
 
 /// <summary>درخواست به‌روزرسانی سند (همهٔ فیلدها اختیاری‌اند).</summary>
-public sealed record UpdateDocumentRequest(string? Title, string? Content, DocumentGoalsDto? Goals);
+public sealed record UpdateDocumentRequest(string? Title, string? Content, DocumentGoalsDto? Goals, string? ExpectedContent = null);
+
+/// <summary>مبنای متنی که کاربر پیش از بازگردانی نسخهٔ بخش کتاب دیده است.</summary>
+public sealed record RestoreVersionRequest(string? ExpectedContent);
 
 /// <summary>درخواست پذیرش پیشنهاد؛ محتوای جدید ویرایشگر برای همگام‌سازی ارسال می‌شود.</summary>
 public sealed record DecideSuggestionRequest(string? Content);

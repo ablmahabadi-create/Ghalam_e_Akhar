@@ -222,6 +222,7 @@ namespace QalamAkhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Content")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("text");
 

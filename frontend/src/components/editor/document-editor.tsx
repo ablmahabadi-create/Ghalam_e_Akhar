@@ -183,9 +183,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       setSaveState('saving')
 
       try {
-        await updateDocument(documentId, { content: html })
-        if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, html)
-        contentRef.current = html
+        const saved = await updateDocument(documentId, { content: html, ...(book ? { expectedContent: contentRef.current } : {}) })
+        if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, saved.content)
+        contentRef.current = saved.content
         setSaveState('saved')
         return true
       } catch (cause) {
@@ -595,11 +595,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     async (text: string) => {
       const html = plainTextToHtml(text)
       editor?.commands.setContent(html)
-      contentRef.current = html
-      await updateDocument(documentId, { content: html })
-      await runAnalysis()
+      if (await persistContent(html)) await runAnalysis()
     },
-    [documentId, editor, runAnalysis],
+    [editor, persistContent, runAnalysis],
   )
 
   const handleDownload = useCallback(async () => {
@@ -870,6 +868,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         open={versionsOpen}
         documentId={documentId}
         onRestore={onRestore}
+        getExpectedContent={book ? () => contentRef.current : undefined}
         onClose={() => setVersionsOpen(false)}
       />
 

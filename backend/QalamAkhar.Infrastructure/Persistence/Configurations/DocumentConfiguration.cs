@@ -25,8 +25,10 @@ public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
             .HasMaxLength(300)
             .IsRequired();
 
+        // Include the original text in UPDATE predicates to reject concurrent writes.
         builder.Property(d => d.Content)
-            .IsRequired();
+            .IsRequired()
+            .IsConcurrencyToken();
 
         builder.Property(d => d.GoalsJson)
             .HasColumnType("text");
