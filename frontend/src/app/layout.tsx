@@ -6,7 +6,7 @@ import { DesignSettingsProvider } from '@/providers/design-settings-provider'
 
 export const metadata: Metadata = {
   title: 'قلم آخر | Qalam Akhar',
-  description: 'سامانه مدیریت قلم آخر — احراز هویت و کنترل دسترسی پویا',
+  description: 'ویراستار هوشمند متن فارسی: ویرایشگر زنده، پیشنهادهای صحت، وضوح، جذابیت و لحن، و پیش‌نمایش چاپ کتاب.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useCallback, useId } from 'react'
 import { Check, ChevronDown, Info, Minus, Plus, ShieldOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CATEGORY_META } from '@/lib/documents/categories'
@@ -41,44 +41,86 @@ export function SuggestionCard({
   const { before, after } = suggestionPreview(textMap, suggestion)
   const originalLabel = changeLabel(suggestion.originalText)
   const proposedLabel = changeLabel(suggestion.suggestedText)
-  const renderExcerpt = (value: string, fallback: string) => {
-    if (!(before + value + after).replace(/[\s\u200c]/gu, '')) return fallback
-    return <>{before}<mark className="bg-transparent font-bold text-inherit underline decoration-q-brand underline-offset-4">{value}</mark>{after}</>
-  }
+  const renderExcerpt = useCallback(
+    (value: string, fallback: string) => {
+      const combined = before + value + after
+      if (!combined.replace(/[\s\u200c]/gu, '')) return fallback
+      return (
+        <>
+          {before}
+          <mark
+            className="bg-transparent font-bold text-inherit underline decoration-current underline-offset-4"
+            style={{ color: meta.color }}
+          >
+            {value}
+          </mark>
+          {after}
+        </>
+      )
+    },
+    [before, after, meta.color],
+  )
+
+  const cardClasses = cn(
+    'group relative flex flex-col rounded-xl border p-3 text-start transition-colors motion-reduce:transition-none',
+    expanded || active
+      ? 'border-q-brand shadow-q-sm ring-1 ring-q-brand/20 bg-q-surface/95'
+      : 'border-q-line bg-q-surface hover:border-q-brand/50',
+  )
 
   return (
     <article
       onMouseEnter={onActivate}
       onFocus={onActivate}
       aria-busy={busy}
-      className={cn(
-        'rounded-xl border bg-q-surface transition-colors motion-reduce:transition-none',
-        expanded || active ? 'border-q-brand shadow-q-sm' : 'border-q-line hover:border-q-brand/50',
-      )}
+      className={cardClasses}
     >
+      <span
+        className={cn(
+          'absolute top-3 start-3 z-10 flex size-7 shrink-0 items-center justify-center rounded-lg',
+          `bg-[${meta.soft}] text-[${meta.color}]`,
+        )}
+        aria-hidden="true"
+      >
+        <Icon className="size-4" />
+      </span>
+
       <button
         type="button"
         onClick={onExpand}
         aria-expanded={expanded}
         aria-controls={detailsId}
-        className={cn('block w-full rounded-xl p-3 text-start', focusRing)}
+        className={cn(
+          'block w-full rounded-lg p-3 pr-10 text-start transition-colors',
+          active || expanded ? 'bg-q-brand/10' : 'hover:bg-q-hover/50',
+          focusRing,
+        )}
       >
-        <span className="flex items-center gap-2">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-q-hover">
-            <Icon aria-hidden="true" className="size-4" style={{ color: meta.color }} />
-          </span>
+        <div className="flex items-center gap-2">
+          <span className="sr-only">{suggestion.title}</span>
           <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-6 text-q-ink">
             {suggestion.title}
           </span>
           {suggestion.severity === 'High' && (
-            <span className="shrink-0 rounded-full bg-q-hover px-2 py-0.5 text-xs text-q-ink">مهم</span>
+            <span className="shrink-0 rounded-full border border-q-line/50 px-2 py-0.5 text-[10px] font-medium text-q-ink">
+              مهم
+            </span>
           )}
-          <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-q-soft', expanded && 'rotate-180')} />
-        </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              'ms-auto size-4 shrink-0 text-q-soft transition-transform duration-200',
+              expanded && 'rotate-180',
+            )}
+          />
+        </div>
+
         {!expanded && (
-          <span className="mt-2 block rounded-lg bg-q-brand-soft px-3 py-2 text-q-ink">
-            <span className="block text-xs font-medium text-q-soft">نسخهٔ پیشنهادی</span>
-            <span dir="auto" className="line-clamp-2 whitespace-pre-wrap break-words text-sm leading-6">
+          <span className="mt-2.5 block rounded-lg bg-q-brand-soft/50 border border-q-brand/20 px-3 py-2 text-[12px] leading-6 text-q-ink">
+            <span className="block text-xs font-medium text-q-soft uppercase tracking-wider">
+              نسخهٔ پیشنهادی
+            </span>
+            <span dir="auto" className="line-clamp-2 whitespace-pre-wrap break-words text-sm">
               {renderExcerpt(suggestion.suggestedText, proposedLabel ?? 'حذف این بخش')}
             </span>
           </span>
@@ -88,27 +130,31 @@ export function SuggestionCard({
       <div id={detailsId} hidden={!expanded} className="px-3 pb-3">
         {expanded && (
           <>
-            <dl className="space-y-2">
+            <dl className="space-y-3">
               <div className="rounded-lg border border-q-line bg-q-hover px-3 py-2">
-                <dt className="flex items-center gap-1.5 text-xs font-medium text-q-soft">
-                  <Minus aria-hidden="true" className="size-3.5" />
+                <dt className="flex items-center gap-1.5 text-[10px] font-medium text-q-soft uppercase tracking-wider">
+                  <Minus aria-hidden="true" className="size-3.5 text-q-correctness" />
                   متن فعلی
                 </dt>
-                <dd dir="auto" className="mt-1 whitespace-pre-wrap break-words text-start text-sm leading-7 text-q-ink">
+                <dd dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-start text-sm leading-7 text-q-ink">
                   {renderExcerpt(suggestion.originalText, originalLabel ?? 'محل افزودن متن')}
                 </dd>
-                {originalLabel && <dd className="mt-1 text-xs text-q-soft">بخش تغییر: {originalLabel}</dd>}
+                {originalLabel && (
+                  <dd className="mt-1 text-[10px] text-q-soft">بخش تغییر: {originalLabel}</dd>
+                )}
               </div>
-              <div className="rounded-lg bg-q-brand-soft px-3 py-2">
-                <dt className="flex items-center gap-1.5 text-xs font-medium text-q-soft">
-                  <Plus aria-hidden="true" className="size-3.5" />
+              <div className="rounded-lg border border-q-brand/30 bg-q-brand-soft/40 px-3 py-2">
+                <dt className="flex items-center gap-1.5 text-[10px] font-medium text-q-soft uppercase tracking-wider">
+                  <Plus aria-hidden="true" className="size-3.5 text-q-brand-ink" />
                   نسخهٔ پیشنهادی
                 </dt>
-                <dd dir="auto" className="mt-1 whitespace-pre-wrap break-words text-start text-sm font-semibold leading-7 text-q-ink">
+                <dd dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-start text-sm font-semibold leading-7 text-q-ink">
                   {renderExcerpt(suggestion.suggestedText, proposedLabel ?? 'حذف این بخش')}
                 </dd>
                 {(proposedLabel || isDeletion) && (
-                  <dd className="mt-1 text-xs text-q-soft">{isDeletion ? 'بخش مشخص‌شده حذف می‌شود.' : 'بخش تغییر: ' + proposedLabel}</dd>
+                  <dd className="mt-1 text-[10px] text-q-soft">
+                    {isDeletion ? 'بخش مشخص‌شده حذف می‌شود.' : 'بخش تغییر: ' + proposedLabel}
+                  </dd>
                 )}
               </div>
             </dl>
@@ -117,16 +163,21 @@ export function SuggestionCard({
                 <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-q-ink">چرا این تغییر؟</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-6">{suggestion.explanation}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-6">
+                    {suggestion.explanation}
+                  </p>
                 </div>
               </div>
             )}
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-q-line pt-3">
+            <div className="mt-3.5 flex flex-wrap gap-2 border-t border-q-line pt-3">
               <button
                 type="button"
                 disabled={busy}
                 onClick={onAccept}
-                className={cn('inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-q-ink px-3 text-xs font-semibold text-q-surface hover:opacity-90 disabled:opacity-60', focusRing)}
+                className={cn(
+                  'inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-q-ink px-3 text-xs font-semibold text-q-surface hover:opacity-90 disabled:opacity-60 transition',
+                  focusRing,
+                )}
               >
                 <Check aria-hidden="true" className="size-4" />
                 {busy ? 'در حال ثبت…' : isDeletion ? 'حذف از متن' : 'اعمال پیشنهاد'}
@@ -135,7 +186,10 @@ export function SuggestionCard({
                 type="button"
                 disabled={busy}
                 onClick={onDismiss}
-                className={cn('min-h-11 flex-1 rounded-lg border border-q-line px-3 text-xs font-semibold text-q-ink hover:bg-q-hover disabled:opacity-60', focusRing)}
+                className={cn(
+                  'min-h-10 flex-1 rounded-lg border border-q-line px-3 text-xs font-semibold text-q-ink hover:bg-q-hover disabled:opacity-60 transition',
+                  focusRing,
+                )}
               >
                 حفظ متن فعلی
               </button>

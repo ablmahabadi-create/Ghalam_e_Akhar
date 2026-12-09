@@ -93,4 +93,7 @@ dotnet test
 
 cd ..\frontend
 npm run build
+npm run test:proofreading
+npm run test:print-templates
+npm run test:editor-ui
 ```

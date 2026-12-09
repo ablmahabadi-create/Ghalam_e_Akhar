@@ -126,18 +126,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-auto space-y-1 border-t border-q-line pt-3">
         <div className="rounded-xl border border-q-line/70 bg-q-brand-soft/60 p-3">
           <p className="text-[12.5px] font-bold leading-5 text-[#0a3b2e]">
-            راه‌اندازی قلم آخر را کامل کنید
+            نخستین کتاب خود را بارگذاری کنید
           </p>
-          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/80">
-            <div className="h-full w-[62%] rounded-full bg-q-brand" />
-          </div>
+          <p className="mt-1 text-[11px] leading-4 text-[#0a3b2e]/75">
+            فایل Word کتاب را بفرستید تا بخش‌بندی و بررسی شود.
+          </p>
           <Link
             href="/docs"
             onClick={onNavigate}
             className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0e9f7d] text-[12px] font-semibold text-white transition hover:bg-[#0b8a6c]"
           >
             <Download className="size-3.5" />
-            شروع کنید
+            بارگذاری کتاب
           </Link>
         </div>
 

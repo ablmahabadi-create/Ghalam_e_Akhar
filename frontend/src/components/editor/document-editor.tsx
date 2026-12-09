@@ -11,6 +11,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { EditorTopbar, type SaveState } from '@/components/editor/editor-topbar'
 import { EditorToolbar } from '@/components/editor/editor-toolbar'
 import { SuggestionPanel, type PanelTab } from '@/components/editor/suggestion-panel'
+import { SuggestionBubble } from '@/components/editor/suggestion-bubble'
 import { EditorDrawer } from '@/components/editor/editor-drawer'
 import { PrintPreviewPanel } from '@/components/editor/print-preview/print-preview-panel'
 import { flowStyle } from '@/components/editor/print-preview/print-page'
@@ -174,6 +175,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [deleting, setDeleting] = useState(false)
 
   const highlightRef = useRef<HighlightState>({ suggestions, activeId: null })
+  const [bubbleOpen, setBubbleOpen] = useState(false)
+  const [bubbleSuggestion, setBubbleSuggestion] = useState<DocumentSuggestion | null>(null)
+  const bubbleAnchorRef = useRef<HTMLElement | null>(null)
   const [dismissedLocal, setDismissedLocal] = useState<ReadonlySet<string>>(() => new Set())
   const [lexicon, setLexicon] = useState<PersianLexicon>()
   const [lexiconUnavailable, setLexiconUnavailable] = useState(false)
@@ -368,12 +372,19 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         const id = element?.getAttribute('data-suggestion-id')
         if (!id) return false
 
-        setActiveId(id)
-        setExpandedId(id)
-        setTab('suggestions')
-        setActiveCategory(null)
-        if (!window.matchMedia('(min-width: 1024px)').matches) setPanelOpen(true)
-        requestAnimationFrame(() => {
+        const suggestion = reviewSuggestions.find((item) => item.id === id)
+        if (suggestion) {
+          bubbleAnchorRef.current = element
+          setBubbleSuggestion(suggestion)
+          setBubbleOpen(true)
+          setActiveId(id)
+          setExpandedId(null)
+          setTab('suggestions')
+          setActiveCategory(null)
+        }
+        return true
+
+
           const cards = document.querySelectorAll<HTMLElement>(`[data-card-anchor="${CSS.escape(id)}"]`)
           Array.from(cards).find((card) => card.getClientRects().length > 0)
             ?.scrollIntoView({ block: 'nearest' })
@@ -581,9 +592,20 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (!range) return
 
       const { state, view } = editor
+      // انتخاب کل محدوده پیشنهاد و اسکرول به آن
       view.dispatch(
-        state.tr.setSelection(TextSelection.create(state.doc, range.from)).scrollIntoView(),
+        state.tr
+          .setSelection(TextSelection.create(state.doc, range.from, range.to))
+          .scrollIntoView(),
       )
+      setActiveId(suggestion.id)
+      setExpandedId(suggestion.id)
+
+      // هایلایت موقت پس از ۱.۲ ثانیه را حذف می‌کنیم (unterline effects از طریق CSS مدیریت می‌شود)
+      const highlightTimer = setTimeout(() => {
+        setActiveId(null)
+      }, 1200)
+      return () => clearTimeout(highlightTimer)
     },
     [editor],
   )
@@ -907,9 +929,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     applyingAll,
     onAcceptAll: book && bookChunk && editor ? () => void handleAcceptAll() : undefined,
     onExpand: (id: string) => {
-      setExpandedId((current) => (current === id ? null : id))
-      if (expandedId === id) return
-      setActiveId(id)
+      setBubbleOpen(false)
       const suggestion = reviewSuggestions.find((item) => item.id === id)
       if (suggestion) scrollToSuggestion(suggestion)
     },
@@ -1147,6 +1167,27 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
               } : undefined}>
               <div className={layoutView ? 'q-editor q-editor-layout' : 'q-editor px-4 py-5 sm:px-8 sm:py-8 xl:px-12'} data-size={fontSize}>
                 <EditorContent editor={editor} />
+                {bubbleOpen && bubbleSuggestion && (
+                  <SuggestionBubble
+                    suggestion={bubbleSuggestion}
+                    open={bubbleOpen}
+                    anchorRef={bubbleAnchorRef}
+                    onClose={() => setBubbleOpen(false)}
+                    onAccept={() => {
+                      if (bubbleSuggestion) {
+                        void handleAccept(bubbleSuggestion)
+                        setBubbleOpen(false)
+                      }
+                    }}
+                    onDismiss={() => {
+                      if (bubbleSuggestion) {
+                        void handleDismiss(bubbleSuggestion)
+                        setBubbleOpen(false)
+                      }
+                    }}
+                    busy={busyId === bubbleSuggestion.id}
+                  />
+                )}
               </div>
             </div>
           </div>

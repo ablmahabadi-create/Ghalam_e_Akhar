@@ -75,8 +75,15 @@ export function EditorTopbar({
     const onPointerDown = (event: MouseEvent): void => {
       if (scoreRef.current && !scoreRef.current.contains(event.target as Node)) setScoreOpen(false)
     }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setScoreOpen(false)
+    }
     document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [scoreOpen])
 
   const categoryMap = new Map(categories.map((item) => [item.categoryKey, item]))
