@@ -17,7 +17,8 @@ import { flowStyle } from '@/components/editor/print-preview/print-page'
 import { BUILTIN_TEMPLATES, PERSIAN_RAQI_RESEARCH } from '@/lib/print/builtin-templates'
 import { templateToPrintSettings } from '@/lib/print/template-converter'
 import { loadPrintSettings, MM_TO_PX, savePrintSettings } from '@/lib/print/settings'
-import { fontStack, loadStoredFonts, registerFont, systemFamilyFromStack } from '@/lib/print/fonts'
+import { loadStoredFonts, registerFont } from '@/lib/print/fonts'
+import { wordFontForStack } from '@/lib/print/word-font'
 import { GoalsDialog, shouldShowGoalsOnNew } from '@/components/editor/goals-dialog'
 import { VersionsDialog } from '@/components/editor/versions-dialog'
 import { BookStyleGuideDialog } from '@/components/editor/book-style-guide-dialog'
@@ -656,14 +657,12 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     try {
       if (!(await flushSave())) return
       if (book) {
-        const customStacks = loadStoredFonts().map((font) => fontStack(font.family))
-        const isFileFont = (stack: string) => customStacks.includes(stack) || stack.startsWith("'QalamFont-")
-        if ((isFileFont(printSettings.body.fontFamily) || isFileFont(printSettings.headings.fontFamily)) &&
-            !window.confirm('فونت افزوده‌شده از فایل در خروجی Word جاسازی نمی‌شود و قالب ناشر جایگزین آن خواهد شد. برای PDF با همین فونت از چاپ مرورگر استفاده کنید. خروجی Word ادامه یابد؟')) return
-        await downloadBookExport(book.id, book.title, {
-          body: systemFamilyFromStack(printSettings.body.fontFamily),
-          heading: systemFamilyFromStack(printSettings.headings.fontFamily),
-        })
+        const fonts = loadStoredFonts()
+        const [body, heading] = await Promise.all([
+          wordFontForStack(printSettings.body.fontFamily, fonts),
+          wordFontForStack(printSettings.headings.fontFamily, fonts),
+        ])
+        await downloadBookExport(book.id, book.title, { body, heading })
       } else await downloadDocument(documentId, title)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'دانلود سند ناموفق بود.')
