@@ -27,7 +27,7 @@ import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
 import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
-import { acknowledgeRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from '@/lib/documents/recovery-draft'
+import { acknowledgeRecoveryDraft, listRecoveryDrafts, recoveryTextPreview, writeRecoveryDraft, type StoredRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { VIRASTAR_RULE } from '@/lib/proofreading/virastar'
 import { COMPOUND_WORD_RULE } from '@/lib/proofreading/compound-words'
 import { proofreadBookText, suggestionsOverlap } from '@/lib/proofreading/book-proofreading'
@@ -165,7 +165,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contentRef = useRef(initial.content)
   const recoveryChecked = useRef(false)
-  const [conflictingDraft, setConflictingDraft] = useState<string | null>(null)
+  // A fresh owner per editor instance avoids shared localStorage keys even when
+  // a browser clones sessionStorage while duplicating a tab.
+  const [draftOwner] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  const [recoveryDrafts, setRecoveryDrafts] = useState<StoredRecoveryDraft[]>([])
+  const [selectedDraftKey, setSelectedDraftKey] = useState('')
   const [localBackupFailed, setLocalBackupFailed] = useState(false)
   const savingRef = useRef(false)
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
@@ -174,7 +178,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     (html: string): Promise<boolean> => {
       const next = saveQueue.current.then(async () => {
       if (html === contentRef.current) {
-        if (book) acknowledgeRecoveryDraft(documentId, html, html)
+        if (book) acknowledgeRecoveryDraft(documentId, html, html, draftOwner)
         setSaveState('saved')
         return true
       }
@@ -184,7 +188,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       try {
         const saved = await updateDocument(documentId, { content: html, ...(book ? { expectedContent: contentRef.current } : {}) })
-        if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, saved.content)
+        if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, saved.content, draftOwner)
         contentRef.current = saved.content
         setSaveState('saved')
         return true
@@ -199,7 +203,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       saveQueue.current = next
       return next
     },
-    [book, documentId],
+    [book, documentId, draftOwner],
   )
 
   const runAnalysisRef = useRef<() => Promise<void>>(async () => {})
@@ -239,7 +243,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     (editor: Editor) => {
       setSaveState('saving')
       if (book) {
-        const saved = writeRecoveryDraft(documentId, { base: contentRef.current, html: editor.getHTML() })
+        const saved = writeRecoveryDraft(documentId, { base: contentRef.current, html: editor.getHTML() }, draftOwner)
         setLocalBackupFailed(!saved)
       }
       const textMap = buildTextMap(editor.state.doc)
@@ -257,7 +261,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       if (!book) scheduleAnalysis(3500)
     },
-    [book, documentId, persistContent, scheduleAnalysis],
+    [book, documentId, draftOwner, persistContent, scheduleAnalysis],
   )
 
   updateRef.current = handleContentChange
@@ -325,30 +329,25 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   ], [localSuggestions, suggestions, dismissedLocal])
 
   const flushSave = useCallback(async () => {
-    if (conflictingDraft !== null) return false
+    if (recoveryDrafts.length > 0) return false
     if (saveTimer.current) clearTimeout(saveTimer.current)
     return editor ? persistContent(editor.getHTML()) : true
-  }, [conflictingDraft, editor, persistContent])
+  }, [recoveryDrafts, editor, persistContent])
 
   useEffect(() => {
     if (!editor || !book || recoveryChecked.current) return
     recoveryChecked.current = true
-    const draft = readRecoveryDraft(documentId)
-    if (!draft) return
-    if (draft.html === contentRef.current) {
-      writeRecoveryDraft(documentId, null)
-    } else if (draft.base === contentRef.current) {
-      editor.commands.setContent(draft.html)
-    } else {
-      editor.setEditable(false, false)
-      setConflictingDraft(draft.html)
-    }
+    const drafts = listRecoveryDrafts(documentId).filter((draft) => draft.html !== contentRef.current)
+    if (drafts.length === 0) return
+    editor.setEditable(false, false)
+    setRecoveryDrafts(drafts)
+    setSelectedDraftKey(drafts[0]!.key)
   }, [book, documentId, editor])
 
   useEffect(() => {
     if (!editor || !book) return
     const flushPending = () => {
-      if (editor.getHTML() !== contentRef.current && !conflictingDraft) void flushSave()
+      if (editor.getHTML() !== contentRef.current && recoveryDrafts.length === 0) void flushSave()
     }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flushPending()
@@ -359,7 +358,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       window.removeEventListener('online', flushPending)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [book, conflictingDraft, editor, flushSave])
+  }, [book, recoveryDrafts, editor, flushSave])
 
   // همگام‌سازی زیرخط‌ها با وضعیت پنل
   useEffect(() => {
@@ -724,21 +723,41 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         {localBackupFailed && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">ذخیرهٔ پشتیبان در مرورگر در دسترس نیست. به وضعیت ذخیره در سرور توجه کنید.</p>}
         {book && lexiconUnavailable && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">واژه‌نامهٔ فارسی بارگذاری نشد؛ برخی پیشنهادهای نیم‌فاصله و واژه‌های مرکب در دسترس نیستند. اتصال را بررسی و صفحه را دوباره باز کنید.</p>}
-        {conflictingDraft !== null && (
-          <div className="q-no-print flex flex-wrap items-center gap-2 border-b border-q-line px-4 py-2 text-xs">
-            <p role="status">یک پیش‌نویس محلی وجود دارد و متن روی سرور هم تغییر کرده است.</p>
-            <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
-              editor?.commands.setContent(conflictingDraft)
-              editor?.setEditable(true, false)
-              setConflictingDraft(null)
-            }}>بازیابی پیش‌نویس محلی</button>
-            <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
-              writeRecoveryDraft(documentId, null)
-              editor?.setEditable(true, false)
-              setConflictingDraft(null)
-            }}>ادامه با نسخهٔ سرور</button>
-          </div>
-        )}
+        {recoveryDrafts.length > 0 && (() => {
+          const draft = recoveryDrafts.find((item) => item.key === selectedDraftKey) ?? recoveryDrafts[0]!
+          const preview = recoveryTextPreview(draft.html)
+          return (
+            <div className="q-no-print space-y-2 border-b border-q-line px-4 py-3 text-xs">
+              <p role="status">پیش‌نویس محلی پیدا شد. پیش از انتخاب، آن را با نسخهٔ سرور مقایسه کنید. انتخاب پیش‌نویس می‌تواند پس از ذخیره جایگزین نسخهٔ سرور شود.</p>
+              <label className="block">پیش‌نویس
+                <select className="ms-2 rounded border border-q-line bg-q-surface p-2" value={draft.key} onChange={(event) => setSelectedDraftKey(event.target.value)}>
+                  {recoveryDrafts.map((item, index) => <option key={item.key} value={item.key}>پیش‌نویس {index + 1}{item.updatedAt ? ` — ${new Date(item.updatedAt).toLocaleString('fa-IR')}` : ' — نسخهٔ قدیمی'}</option>)}
+                </select>
+              </label>
+              <div className="grid gap-2 md:grid-cols-2">
+                <label>نسخهٔ سرور<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={initial.plainText} /></label>
+                <label>پیش‌نویس محلی<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={preview} /></label>
+              </div>
+              <p>{draft.base === contentRef.current ? 'مبنای پیش‌نویس با نسخهٔ سرور یکسان است.' : 'نسخهٔ سرور از زمان ایجاد پیش‌نویس تغییر کرده است.'}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+                  if (!editor || !writeRecoveryDraft(documentId, { base: contentRef.current, html: draft.html }, draftOwner)) {
+                    setLocalBackupFailed(true)
+                    return
+                  }
+                  setRecoveryDrafts([])
+                  editor.setEditable(true, false)
+                  editor.commands.setContent(draft.html)
+                }}>استفاده از پیش‌نویس انتخاب‌شده</button>
+                <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+                  editor?.setEditable(true, false)
+                  setRecoveryDrafts([])
+                }}>ادامه با نسخهٔ سرور</button>
+              </div>
+              <p>پیش‌نویس‌های دیگر حذف نمی‌شوند و ممکن است متعلق به زبانه‌ای باز باشند.</p>
+            </div>
+          )
+        })()}
 
         {(creationError || bookUpload.error || error) && (
           <div className="q-no-print border-b border-q-line px-3 py-2">

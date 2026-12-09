@@ -5,7 +5,7 @@ import { EditorState } from '@tiptap/pm/state'
 import { buildTextMap, isSuggestionSnapshotCurrent, resolveSuggestionRange } from './text-map'
 import { proofreadWithVirastar } from '../proofreading/virastar'
 import { proofreadBookText } from '../proofreading/book-proofreading'
-import { acknowledgeRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from './recovery-draft'
+import { acknowledgeRecoveryDraft, listRecoveryDrafts, readRecoveryDraft, recoveryTextPreview, writeRecoveryDraft } from './recovery-draft'
 
 const schema = new Schema({
   nodes: {
@@ -61,6 +61,35 @@ test('recovery acknowledgement retains edits made during an in-flight save', () 
     assert.deepEqual(readRecoveryDraft('chunk'), { base: 'B', html: 'C' })
     acknowledgeRecoveryDraft('chunk', 'B', 'C')
     assert.equal(readRecoveryDraft('chunk'), null)
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+test('recovery comparison uses a plain-text preview instead of rendering HTML', () => {
+  assert.equal(recoveryTextPreview('<p>متن &amp; کتاب</p><img src="https://example.com/x"><p>&lt;نمونه&gt;</p>'), 'متن & کتاب\n<نمونه>\n')
+})
+
+test('different editor instances retain independent drafts and list legacy drafts', () => {
+  const data = new Map<string, string>()
+  const storage = {
+    get length() { return data.size },
+    key: (index: number) => Array.from(data.keys())[index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+  try {
+    writeRecoveryDraft('chunk', { base: 'A', html: 'legacy' })
+    writeRecoveryDraft('chunk', { base: 'A', html: 'tab one' }, 'one')
+    writeRecoveryDraft('chunk', { base: 'A', html: 'tab two' }, 'two')
+    writeRecoveryDraft('other', { base: 'A', html: 'other book' }, 'other')
+    assert.deepEqual(new Set(listRecoveryDrafts('chunk').map((item) => item.html)), new Set(['legacy', 'tab one', 'tab two']))
+    acknowledgeRecoveryDraft('chunk', 'A', 'tab one', 'one')
+    assert.equal(readRecoveryDraft('chunk', 'one'), null)
+    assert.deepEqual(readRecoveryDraft('chunk', 'two'), { base: 'A', html: 'tab two' })
+    assert.deepEqual(readRecoveryDraft('chunk'), { base: 'A', html: 'legacy' })
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage')
   }
