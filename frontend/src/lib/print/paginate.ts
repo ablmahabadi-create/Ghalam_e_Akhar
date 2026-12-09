@@ -1,4 +1,5 @@
 /** شکستن HTML ویرایشگر به بلوک‌های قابل صفحه‌بندی. */
+import DOMPurify from 'dompurify'
 
 export type PrintBlockKind = 'heading' | 'section' | 'paragraph' | 'list' | 'quote' | 'code' | 'media' | 'other'
 
@@ -23,7 +24,14 @@ function kindOf(tag: string): PrintBlockKind {
 export function extractBlocks(html: string): PrintBlock[] {
   if (!html || typeof DOMParser === 'undefined') return []
 
-  const parsed = new DOMParser().parseFromString(html, 'text/html')
+  // Both measurement and visible preview insert these blocks as HTML. Treat
+  // persisted book content as untrusted before either insertion point.
+  const safe = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'sub', 'sup', 'mark', 'span', 'div', 'br', 'hr', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'figure', 'figcaption', 'img', 'a'],
+    ALLOWED_ATTR: ['class', 'dir', 'lang', 'colspan', 'rowspan', 'start', 'alt', 'title', 'src', 'href'],
+    ALLOW_DATA_ATTR: false,
+  })
+  const parsed = new DOMParser().parseFromString(safe, 'text/html')
   const blocks: PrintBlock[] = []
   let index = 0
 
