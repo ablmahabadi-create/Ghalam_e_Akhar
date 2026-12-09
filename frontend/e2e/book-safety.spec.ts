@@ -86,7 +86,7 @@ test('selected recovery draft can be deleted only after confirmation and stale s
     localStorage.setItem(two!, JSON.stringify({ base: '<p>متن اصلی کتاب</p>', html: '<p>پیش نویس دو</p>', updatedAt: 10 }))
   }, [keyOne, keyTwo])
   await page.goto(`/editor/${bookId}`)
-  const chooser = page.getByLabel('پیش‌نویس', { exact: true })
+  const chooser = page.getByLabel('انتخاب پیش‌نویس', { exact: true })
   await expect(chooser).toBeVisible()
   await chooser.selectOption(keyOne)
   const deleteButton = page.getByRole('button', { name: 'حذف پیش‌نویس انتخاب‌شده' })

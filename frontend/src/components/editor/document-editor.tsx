@@ -845,7 +845,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
             <div className="q-no-print space-y-2 border-b border-q-line px-4 py-3 text-xs">
               <p role="status">پیش‌نویس محلی پیدا شد. پیش از انتخاب، آن را با نسخهٔ سرور مقایسه کنید. انتخاب پیش‌نویس می‌تواند پس از ذخیره جایگزین نسخهٔ سرور شود.</p>
               <label className="block">پیش‌نویس
-                <select className="ms-2 rounded border border-q-line bg-q-surface p-2" value={draft.key} onChange={(event) => setSelectedDraftKey(event.target.value)}>
+                <select aria-label="انتخاب پیش‌نویس" className="ms-2 rounded border border-q-line bg-q-surface p-2" value={draft.key} onChange={(event) => setSelectedDraftKey(event.target.value)}>
                   {recoveryDrafts.map((item, index) => <option key={item.key} value={item.key}>پیش‌نویس {index + 1}{item.updatedAt ? ` — ${new Date(item.updatedAt).toLocaleString('fa-IR')}` : ' — نسخهٔ قدیمی'}</option>)}
                 </select>
               </label>
