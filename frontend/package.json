@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:proofreading": "node --import tsx --test src/lib/proofreading/virastar.test.ts src/lib/proofreading/compound-words.test.ts src/lib/proofreading/book-proofreading.test.ts src/lib/proofreading/evaluate-reference.test.ts src/lib/documents/text-map.test.ts src/lib/documents/book-editor-safety.test.ts",
-    "test:print-templates": "node --import tsx --test src/lib/print/__tests__/templates.test.ts src/lib/print/__tests__/preview-security.test.ts",
+    "test:print-templates": "node --import tsx --test src/lib/print/__tests__/templates.test.ts src/lib/print/__tests__/preview-security.test.ts src/lib/print/__tests__/fonts.test.tsx",
     "test:editor-ui": "node --import tsx --test src/components/editor/versions-dialog.test.tsx src/components/editor/book-style-guide-dialog.test.tsx",
     "test:e2e": "playwright test"
   },
