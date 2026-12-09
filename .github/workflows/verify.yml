@@ -70,7 +70,8 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://127.0.0.1:5000
         run: |
-          dotnet run --project ../backend/QalamAkhar.Api --no-launch-profile > backend-output.log 2>&1 &
+          setsid dotnet run --project ../backend/QalamAkhar.Api --no-launch-profile > backend-output.log 2>&1 &
+          echo "$!" > backend.pid
           for i in {1..120}; do
             if curl --silent --fail http://127.0.0.1:5000/openapi/v1.json > /dev/null; then exit 0; fi
             sleep 2
@@ -94,6 +95,15 @@ jobs:
             done
           fi
           exit "$result"
+      - name: Backup and restore a synthetic book
+        shell: bash
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=qalam_backup_test;Username=postgres;Password=postgres
+          AdminSeed__Password: Qalam@1404
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5000
+        run: bash e2e/backup-restore-ci.sh
 
   backend:
     runs-on: ubuntu-latest
