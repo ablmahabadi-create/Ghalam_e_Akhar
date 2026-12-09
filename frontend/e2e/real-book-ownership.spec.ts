@@ -12,6 +12,7 @@ test('another signed-in user cannot access or modify a private book', async ({ r
   const username = `member-${randomUUID()}`
   const created = await request.post(`${api}/api/admin/users`, { headers: owner, data: { username, email: `${username}@example.test`, password: 'Passw0rd!', fullName: 'ویراستار آزمایشی', roleIds: [] } })
   expect(created.ok()).toBeTruthy()
+  const memberId = ((await created.json()).data as { id: string }).id
   const memberLogin = await request.post(`${api}/api/auth/login`, { data: { usernameOrEmail: username, password: 'Passw0rd!' } })
   expect(memberLogin.ok()).toBeTruthy()
   const other = { Authorization: `Bearer ${((await memberLogin.json()).data as { accessToken: string }).accessToken}` }
@@ -43,4 +44,14 @@ test('another signed-in user cannot access or modify a private book', async ({ r
   expect((await request.delete(`${api}/api/books/${bookId}`, { headers: other })).status()).toBe(404)
   const after = await request.get(`${api}/api/documents/${document.id}`, { headers: owner })
   expect(((await after.json()).data as { content: string }).content).toBe(document.content)
+
+  // Existing access tokens must not retain removed permissions or work after
+  // the account is disabled; no wait for token expiry is necessary.
+  expect((await request.get(`${api}/api/books`, { headers: other })).status()).toBe(200)
+  const removeRoles = await request.put(`${api}/api/admin/users/${memberId}/roles`, { headers: owner, data: { roleIds: [] } })
+  expect(removeRoles.ok()).toBeTruthy()
+  expect((await request.get(`${api}/api/books`, { headers: other })).status()).toBe(403)
+  const disable = await request.put(`${api}/api/admin/users/${memberId}/status`, { headers: owner, data: { isActive: false } })
+  expect(disable.ok()).toBeTruthy()
+  expect((await request.get(`${api}/api/auth/me`, { headers: other })).status()).toBe(401)
 })

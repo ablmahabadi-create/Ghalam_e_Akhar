@@ -2,6 +2,8 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using QalamAkhar.Application.Common.Interfaces;
 using Microsoft.IdentityModel.Tokens;
 using QalamAkhar.Api.Authorization;
 using QalamAkhar.Api.Middleware;
@@ -36,6 +38,21 @@ builder.Services
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var subject = context.Principal?.FindFirst("sub")?.Value;
+                if (!Guid.TryParse(subject, out var userId))
+                {
+                    context.Fail("نشست معتبر نیست.");
+                    return;
+                }
+                var db = context.HttpContext.RequestServices.GetRequiredService<IApplicationDbContext>();
+                if (!await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive, context.HttpContext.RequestAborted))
+                    context.Fail("حساب کاربری غیرفعال یا حذف شده است.");
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
