@@ -16,7 +16,6 @@ namespace QalamAkhar.Application.Features.Documents.Services;
 /// </summary>
 public sealed class DocumentService : IDocumentService
 {
-    private const int MaxVersionsPerDocument = 60;
     private const int PreviewLength = 180;
     private const int MaxInsightCandidates = 120;
     private const long MaxUploadBytes = 15 * 1024 * 1024;
@@ -706,24 +705,8 @@ public sealed class DocumentService : IDocumentService
             ChangeNote = note
         });
 
-        await _db.SaveChangesAsync(cancellationToken);
-        await TrimVersionsAsync(document.Id, cancellationToken);
-    }
-
-    private async Task TrimVersionsAsync(Guid documentId, CancellationToken cancellationToken)
-    {
-        var extra = await _db.DocumentVersions
-            .Where(v => v.DocumentId == documentId)
-            .OrderBy(v => v.VersionNumber)
-            .Skip(MaxVersionsPerDocument)
-            .ToListAsync(cancellationToken);
-
-        if (extra.Count == 0)
-        {
-            return;
-        }
-
-        _db.DocumentVersions.RemoveRange(extra);
+        // Never silently discard a historical version. A deployment retention
+        // policy requires explicit backup and a separately reviewed procedure.
         await _db.SaveChangesAsync(cancellationToken);
     }
 

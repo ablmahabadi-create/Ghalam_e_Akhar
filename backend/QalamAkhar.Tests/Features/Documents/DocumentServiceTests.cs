@@ -115,6 +115,33 @@ public sealed class DocumentServiceTests
     }
 
     [TestMethod]
+    public async Task BookHistory_RetainsOldAndNewVersionsBeyondSixty()
+    {
+        var (db, service, owner) = CreateContext();
+        using var context = db;
+        var book = new QalamAkhar.Domain.Entities.BookDocument { UserId = owner, Title = "کتاب", Status = BookDocumentStatus.Ready };
+        var chunk = new QalamAkhar.Domain.Entities.BookChunk { BookDocument = book, OriginalText = "متن فعلی", Status = BookChunkStatus.Completed };
+        db.BookChunks.Add(chunk);
+        await db.SaveChangesAsync();
+        var editor = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
+        for (var n = 2; n <= 60; n++)
+            db.DocumentVersions.Add(new QalamAkhar.Domain.Entities.DocumentVersion
+            {
+                DocumentId = editor.Id, VersionNumber = n, Title = "بخش", Content = $"<p>نسخهٔ {n}</p>"
+            });
+        await db.SaveChangesAsync();
+        var target = await db.DocumentVersions.SingleAsync(v => v.DocumentId == editor.Id && v.VersionNumber == 2);
+        var restored = await service.RestoreVersionAsync(editor.Id, target.Id, CancellationToken.None, editor.Content, editor.ContentRevision);
+        Assert.AreEqual(target.Content, restored.Content);
+        var history = await service.GetVersionsAsync(editor.Id, CancellationToken.None);
+        Assert.AreEqual(61, history.Count);
+        Assert.AreEqual(61, history[0].VersionNumber);
+        Assert.AreEqual(1, history[^1].VersionNumber);
+        var beforeRestore = await service.GetVersionAsync(editor.Id, history[0].Id, CancellationToken.None);
+        Assert.AreEqual(editor.Content, beforeRestore.Content);
+    }
+
+    [TestMethod]
     public async Task CreateDocument_PersistsAndCreatesInitialVersion()
     {
         var (db, service, _) = CreateContext();
