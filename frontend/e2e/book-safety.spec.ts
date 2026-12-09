@@ -158,3 +158,29 @@ test('system font reaches the browser print layout and produces PDF without serv
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
   await expect(page.locator('body')).not.toHaveClass(/q-pp-printing/)
 })
+
+
+test('a font file supplies its real family to Word without uploading font bytes', async ({ context }) => {
+  await mockBookApi(context)
+  let exportUrl = ''
+  await context.route(`**/api/books/${bookId}/export**`, async (route) => {
+    exportUrl = route.request().url()
+    expect(route.request().method()).toBe('GET')
+    expect(route.request().postData()).toBeNull()
+    await route.fulfill({ status: 200, contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', body: 'mock word file' })
+  })
+  const page = await context.newPage()
+  await page.goto(`/editor/${bookId}`)
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeVisible()
+  await page.getByTitle('پیش‌نمایش چاپ کتاب').click()
+  await page.getByRole('tab', { name: 'تایپوگرافی' }).click()
+  await page.locator('#print-panel-typography input[type=file]').setInputFiles('../backend/QalamAkhar.Api/Resources/Vazirmatn-Regular.ttf')
+  await page.getByRole('button', { name: 'اعمال فونت' }).click()
+  await page.getByRole('button', { name: 'بستن پیش‌نمایش چاپ' }).click()
+  await page.getByRole('button', { name: 'منوی سند' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByText('دانلود کتاب', { exact: true }).click()
+  await download
+  expect(new URL(exportUrl).searchParams.get('bodyFont')).toBe('Vazirmatn')
+  expect(exportUrl).not.toContain('QalamFont')
+})

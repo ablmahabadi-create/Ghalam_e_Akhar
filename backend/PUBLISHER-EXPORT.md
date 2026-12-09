@@ -41,6 +41,9 @@ the file. If they are absent Word may substitute another font. The publisher
 profile still determines the remaining typography and page layout; Quran,
 Arabic/formula, explicitly Arabic runs and English footnotes keep their special
 fonts. This does not guarantee Word pagination matches the browser preview.
-Fonts added from files cannot currently be carried into Word; the editor warns
-before continuing. The browser print/PDF action prints the displayed section,
+For fonts added from a file, the browser extracts the family name locally and
+sends only that name. The file is not embedded; the same font must be installed
+where Word opens it. If the name cannot be determined, export is stopped instead
+of silently replacing the selected font. The font file may be a single TTF, OTF,
+WOFF or WOFF2 (web fonts are not necessarily installable in Word). The browser print/PDF action prints the displayed section,
 not necessarily the entire book; choose Save as PDF in the print dialog.

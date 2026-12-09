@@ -98,8 +98,12 @@ export function fontStack(family: string): string {
   return `'${family.replace(/'/g, '')}', 'Vazirmatn', sans-serif`
 }
 
+// Keep the current tab usable when browser storage is full or blocked.
+let temporaryFonts: StoredFont[] | null = null
+
 export function loadStoredFonts(): StoredFont[] {
   if (typeof window === 'undefined') return []
+  if (temporaryFonts) return [...temporaryFonts]
   try {
     const raw = window.localStorage.getItem(CUSTOM_FONTS_KEY)
     if (!raw) return []
@@ -121,8 +125,10 @@ export function persistFonts(fonts: StoredFont[]): boolean {
   if (typeof window === 'undefined') return false
   try {
     window.localStorage.setItem(CUSTOM_FONTS_KEY, JSON.stringify(fonts))
+    temporaryFonts = null
     return true
   } catch {
+    temporaryFonts = [...fonts]
     return false
   }
 }
