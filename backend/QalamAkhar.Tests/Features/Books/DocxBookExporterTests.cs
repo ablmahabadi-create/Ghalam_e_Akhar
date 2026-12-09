@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -93,6 +94,34 @@ public sealed class DocxBookExporterTests
         CollectionAssert.AreEqual(new[] { "Test Body", "Test Heading", "KFGQPC Uthman Taha Naskh", "Taher" }, names);
         Assert.AreEqual("متن", paragraphs[0].InnerText);
         Assert.AreEqual("تیتر", paragraphs[1].InnerText);
+    }
+
+    [TestMethod]
+    public void Export_ShouldReferenceCustomFontByNameWithoutEmbeddingFontFiles()
+    {
+        // قرارداد خروجی Word: فقط نام فونت نوشته می‌شود؛ فایل فونت هرگز در بسته جاسازی نمی‌شود.
+        var source = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("متن لاتین و فارسی")))));
+        var result = new DocxBookExporter().Export(new MemoryStream(source), [], "Vazirmatn", "Vazirmatn");
+
+        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
+        var fonts = package.MainDocumentPart!.Document!.Body!.Descendants<Run>().Single().RunProperties!.RunFonts!;
+        CollectionAssert.AreEqual(
+            new[] { "Vazirmatn", "Vazirmatn", "Vazirmatn", "Vazirmatn" },
+            new[] { fonts.Ascii?.Value, fonts.HighAnsi?.Value, fonts.ComplexScript?.Value, fonts.EastAsia?.Value },
+            "نام فونت باید برای متن لاتین، فارسی و نگاره‌های شرقی یکسان نوشته شود.");
+
+        Assert.IsNull(package.MainDocumentPart.FontTablePart, "جدول فونت جاسازی‌شده نباید ساخته شود.");
+
+        using var archive = new ZipArchive(new MemoryStream(result), ZipArchiveMode.Read);
+        var embedded = archive.Entries
+            .Select(entry => entry.FullName)
+            .Where(name => name.EndsWith(".odttf", StringComparison.OrdinalIgnoreCase) ||
+                           name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) ||
+                           name.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) ||
+                           name.EndsWith(".woff", StringComparison.OrdinalIgnoreCase) ||
+                           name.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.AreEqual(0, embedded.Length, $"فایل فونت نباید در بسته باشد: {string.Join(", ", embedded)}");
     }
 
     [TestMethod]
