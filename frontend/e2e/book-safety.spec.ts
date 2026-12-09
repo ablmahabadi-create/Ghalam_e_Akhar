@@ -109,3 +109,23 @@ test('selected recovery draft can be deleted only after confirmation and stale s
   expect(server.content()).toBe(original)
   await expect(page.getByLabel('پیش‌نویس محلی')).toHaveValue('پیش نویس دو\n')
 })
+
+test('draft manager includes backups equal to the server and does not alter server text', async ({ context }) => {
+  const server = await mockBookApi(context)
+  const page = await context.newPage()
+  const key = 'qalam:book-draft:document-one:matching'
+  await page.goto('/login')
+  await page.evaluate(({ key, html }) => localStorage.setItem(key, JSON.stringify({ base: html, html, updatedAt: 10 })), { key, html: original })
+  await page.goto(`/editor/${bookId}`)
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeVisible()
+  await expect(page.getByLabel('انتخاب پیش‌نویس')).not.toBeVisible()
+  await page.getByRole('button', { name: 'مدیریت پیش‌نویس‌ها' }).click()
+  await expect(page.getByLabel('انتخاب پیش‌نویس')).toHaveValue(key)
+  await expect(page.getByLabel('آخرین متن تأییدشدهٔ سرور')).toHaveValue('متن اصلی کتاب\n')
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'حذف پیش‌نویس انتخاب‌شده' }).click()
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull()
+  await expect(page.getByLabel('انتخاب پیش‌نویس')).not.toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeEditable()
+  expect(server.content()).toBe(original)
+})
