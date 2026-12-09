@@ -1,0 +1,61 @@
+import { execFileSync } from 'node:child_process'
+import { test, expect } from '@playwright/test'
+
+// Runs only in the isolated CI job with a seeded PostgreSQL and actual API.
+test.skip(process.env.REAL_BOOK_API !== '1', 'requires real backend and PostgreSQL')
+
+test('a synthetic uploaded book survives two-tab saves and rejects stale restore', async ({ context, request }) => {
+  const login = await request.post('http://127.0.0.1:5000/api/auth/login', { data: { usernameOrEmail: 'admin', password: 'Qalam@1404' } })
+  expect(login.ok()).toBeTruthy()
+  const session = (await login.json()).data as { accessToken: string; refreshToken: string }
+  const headers = { Authorization: `Bearer ${session.accessToken}` }
+  const fixture = execFileSync('python3', ['e2e/synthetic_book.py'])
+  const uploaded = await request.post('http://127.0.0.1:5000/api/books/upload', { headers, multipart: { file: { name: 'synthetic.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: fixture } } })
+  expect(uploaded.ok()).toBeTruthy()
+  const bookId = ((await uploaded.json()).data as { id: string }).id
+  await expect.poll(async () => {
+    const response = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/status`, { headers })
+    return ((await response.json()).data as { status: string }).status
+  }, { timeout: 30000 }).toBe('Ready')
+  const chunkResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/chunks`, { headers })
+  const chunks = (await chunkResponse.json()).data as { id: string }[]
+  expect(chunks.length).toBeGreaterThan(0)
+  const openResponse = await request.post(`http://127.0.0.1:5000/api/documents/book-chunks/${bookId}/${chunks[0]!.id}`, { headers })
+  expect(openResponse.ok()).toBeTruthy()
+  const document = (await openResponse.json()).data as { id: string; content: string }
+  const initialContent = document.content
+  await context.addCookies([
+    { name: 'qalam_access_token', value: session.accessToken, url: 'http://127.0.0.1:3000' },
+    { name: 'qalam_refresh_token', value: session.refreshToken, url: 'http://127.0.0.1:3000' },
+  ])
+  const first = await context.newPage()
+  const second = await context.newPage()
+  await first.goto(`/editor/${bookId}`)
+  await second.goto(`/editor/${bookId}`)
+  const firstEditor = first.getByRole('textbox', { name: 'متن سند' })
+  const secondEditor = second.getByRole('textbox', { name: 'متن سند' })
+  await expect(firstEditor).toBeVisible()
+  await expect(secondEditor).toBeVisible()
+  await firstEditor.fill('ذخیرهٔ نخست در پایگاه داده')
+  await expect.poll(async () => {
+    const response = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
+    return ((await response.json()).data as { plainText: string }).plainText
+  }).toBe('ذخیرهٔ نخست در پایگاه داده')
+  await secondEditor.fill('ویرایش زبانهٔ دوم')
+  const conflict = second.getByRole('region', { name: 'حل تعارض ذخیره' })
+  await expect(conflict).toBeVisible()
+  await conflict.getByRole('button', { name: 'دریافت دوبارهٔ نسخهٔ سرور' }).click()
+  await expect(conflict.getByLabel('نسخهٔ سرور')).toHaveValue('ذخیرهٔ نخست در پایگاه داده')
+  await expect(conflict.getByLabel('متن محلی این زبانه')).toHaveValue('ویرایش زبانهٔ دوم\n')
+  const versionsResponse = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}/versions`, { headers })
+  const versions = (await versionsResponse.json()).data as { id: string }[]
+  expect(versions.length).toBeGreaterThan(0)
+  const restore = await request.post(`http://127.0.0.1:5000/api/documents/${document.id}/versions/${versions[0]!.id}/restore`, { headers, data: { expectedContent: initialContent } })
+  expect(restore.status()).toBe(409)
+  const final = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
+  expect(((await final.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ نخست در پایگاه داده')
+  // The one-paragraph edit no longer matches the original two paragraph map.
+  // The real exporter must refuse rather than emit an incomplete DOCX.
+  const exportResponse = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/export`, { headers })
+  expect(exportResponse.status()).toBe(409)
+})
