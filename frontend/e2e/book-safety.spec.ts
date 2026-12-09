@@ -1,0 +1,76 @@
+import { test, expect, type BrowserContext, type Route } from '@playwright/test'
+
+const bookId = 'book-one'
+const chunkId = 'chunk-one'
+const documentId = 'document-one'
+const original = '<p>متن اصلی کتاب</p>'
+
+async function mockBookApi(context: BrowserContext) {
+  let content = original
+  let disconnected = false
+  const detail = () => ({ id: documentId, title: 'بخش اول', content, plainText: content.replace(/<[^>]*>/g, ''), wordCount: 3, overallScore: 100, goals: { audience: null, tone: null, format: null }, isDeleted: false, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z', suggestions: [] })
+  const ok = (route: Route, data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) })
+  await context.addCookies([{ name: 'qalam_access_token', value: 'test-token', url: 'http://127.0.0.1:3000' }])
+  await context.route('**/api/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/auth/me') return ok(route, { id: 'u', username: 'editor', email: 'a@example.test', fullName: 'ویراستار', isActive: true, roles: [], permissions: ['Site.Access'], menus: [], adminMenus: [] })
+    if (path === `/api/books/${bookId}/status`) return ok(route, { id: bookId, title: 'کتاب آزمون', status: 'Ready', totalChunks: 1, processedChunks: 1, progressPercent: 100, lastEditedChunkIndex: 0, errorMessage: null })
+    if (path === `/api/books/${bookId}/chunks`) return ok(route, [{ id: chunkId, chunkIndex: 0, chapterTitle: 'بخش اول', wordCount: 3, status: 'Completed', originalText: 'متن اصلی کتاب', editedText: 'متن اصلی کتاب', suggestions: [], isReviewed: false }])
+    if (path === `/api/books/${bookId}/style-guide`) return ok(route, { virastarEnabled: true, compoundsEnabled: true, protectedTerms: [], revision: '00000000-0000-0000-0000-000000000000' })
+    if (path === `/api/documents/book-chunks/${bookId}/${chunkId}`) return ok(route, detail())
+    if (path === `/api/documents/${documentId}` && request.method() === 'GET') return ok(route, detail())
+    if (path === `/api/documents/${documentId}` && request.method() === 'PUT') {
+      if (disconnected) return route.abort('internetdisconnected')
+      const payload = request.postDataJSON() as { content: string; expectedContent: string }
+      if (payload.expectedContent !== content) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'متن تغییر کرده است.' }) })
+      content = payload.content
+      return ok(route, detail())
+    }
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ success: false, message: `unexpected route ${path}` }) })
+  })
+  return { content: () => content, disconnect: (value: boolean) => { disconnected = value } }
+}
+
+test('two tabs do not overwrite each other and can compare after conflict', async ({ context }) => {
+  const server = await mockBookApi(context)
+  const first = await context.newPage()
+  const second = await context.newPage()
+  await first.goto(`/editor/${bookId}`)
+  await second.goto(`/editor/${bookId}`)
+  const firstEditor = first.getByRole('textbox', { name: 'متن سند' })
+  const secondEditor = second.getByRole('textbox', { name: 'متن سند' })
+  await expect(firstEditor).toBeVisible()
+  await expect(secondEditor).toBeVisible()
+  await firstEditor.fill('نسخهٔ اول')
+  await expect.poll(server.content).toBe('<p>نسخهٔ اول</p>')
+  await secondEditor.fill('نسخهٔ دوم')
+  const conflict = second.getByRole('region', { name: 'حل تعارض ذخیره' })
+  await expect(conflict).toBeVisible()
+  expect(server.content()).toBe('<p>نسخهٔ اول</p>')
+  await conflict.getByRole('button', { name: 'دریافت دوبارهٔ نسخهٔ سرور' }).click()
+  await expect(conflict.getByLabel('نسخهٔ سرور')).toHaveValue('نسخهٔ اول')
+  await expect(conflict.getByLabel('متن محلی این زبانه')).toHaveValue('نسخهٔ دوم\n')
+  await conflict.getByRole('button', { name: 'ادامه با نسخهٔ سرور و نگه‌داشتن پشتیبان محلی' }).click()
+  await expect(secondEditor).toHaveText('نسخهٔ اول')
+  const localDrafts = await second.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('qalam:book-draft:document-one')).map((key) => localStorage.getItem(key)))
+  expect(localDrafts.some((entry) => entry?.includes('نسخهٔ دوم'))).toBe(true)
+})
+
+test('an unsaved offline edit can be recovered after reopening', async ({ context }) => {
+  const server = await mockBookApi(context)
+  const page = await context.newPage()
+  await page.goto(`/editor/${bookId}`)
+  const editor = page.getByRole('textbox', { name: 'متن سند' })
+  await expect(editor).toBeVisible()
+  server.disconnect(true)
+  await editor.fill('متن هنگام قطع ارتباط')
+  await expect(page.getByTitle('ذخیره نشد')).toBeVisible()
+  expect(server.content()).toBe(original)
+  server.disconnect(false)
+  await page.reload()
+  await expect(page.getByText('پیش‌نویس محلی پیدا شد.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'استفاده از پیش‌نویس انتخاب‌شده' }).click()
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toHaveText('متن هنگام قطع ارتباط')
+  await expect.poll(server.content).toBe('<p>متن هنگام قطع ارتباط</p>')
+})
