@@ -18,7 +18,7 @@ namespace QalamAkhar.Api.Controllers;
 [HasPermission(Permissions.SiteAccess)]
 public sealed class BooksController : ControllerBase
 {
-    private const long MaxUploadBytes = 100 * 1024 * 1024;
+    private const long MaxUploadBytes = QalamAkhar.Application.Features.Books.Processing.BookUploadLimits.MaxBytes;
 
     private readonly IBookService _books;
 
