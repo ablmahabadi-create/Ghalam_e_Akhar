@@ -43,6 +43,12 @@ public interface IBookExporter
     byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits);
 }
 
+/// <summary>حداکثر حجم فشردهٔ فایل اصلی کتاب.</summary>
+public static class BookUploadLimits
+{
+    public const long MaxBytes = 100L * 1024 * 1024;
+}
+
 /// <summary>
 /// قرارداد ذخیرهٔ فایل اصلی docx کتاب‌ها؛ پیاده‌سازی در لایهٔ Infrastructure.
 /// </summary>

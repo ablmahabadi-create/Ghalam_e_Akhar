@@ -1,3 +1,5 @@
+using FluentValidation;
+using QalamAkhar.Application.Features.Books.Processing;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -36,6 +38,46 @@ public sealed class LocalBookFileStorageTests
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class GeneratedStream(long length) : Stream
+    {
+        private long _remaining = length;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = (int)Math.Min(_remaining, count);
+            Array.Clear(buffer, offset, n);
+            _remaining -= n;
+            return n;
+        }
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
+    public void Storage_EnforcesActualStreamSizeAndRemovesOversizedPartialFile()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "qalam-size-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var storage = new LocalBookFileStorage(new TestEnvironment(root));
+            var validId = Guid.NewGuid();
+            var path = storage.Save(validId, "book.docx", new GeneratedStream(BookUploadLimits.MaxBytes));
+            Assert.AreEqual(BookUploadLimits.MaxBytes, new FileInfo(path).Length);
+            var rejectedId = Guid.NewGuid();
+            Assert.ThrowsException<ValidationException>(() => storage.Save(rejectedId, "book.docx", new GeneratedStream(BookUploadLimits.MaxBytes + 1)));
+            Assert.IsFalse(File.Exists(Path.Combine(root, "App_Data", "books", $"{rejectedId:D}.docx")));
+            Assert.AreEqual(BookUploadLimits.MaxBytes, new FileInfo(path).Length);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [TestMethod]

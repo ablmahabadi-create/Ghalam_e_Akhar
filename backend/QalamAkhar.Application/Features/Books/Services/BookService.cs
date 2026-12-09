@@ -16,7 +16,7 @@ namespace QalamAkhar.Application.Features.Books.Services;
 /// </summary>
 public sealed class BookService : IBookService
 {
-    private const long MaxUploadBytes = 100 * 1024 * 1024;
+    private const long MaxUploadBytes = BookUploadLimits.MaxBytes;
 
     /// <summary>جداساز پاراگراف‌ها در متن چانک.</summary>
     public const string ParagraphSeparator = "\n\n";

@@ -37,11 +37,15 @@ public sealed class LocalBookFileStorage : IBookFileStorage
         try
         {
             var buffer = new byte[64 * 1024];
+            long total = 0;
             int count;
             while ((count = content.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (count > BookUploadLimits.MaxBytes - total)
+                    throw new ValidationException("حجم فایل کتاب باید حداکثر ۱۰۰ مگابایت باشد.");
                 target.Write(buffer, 0, count);
+                total += count;
             }
             cancellationToken.ThrowIfCancellationRequested();
             return path;
