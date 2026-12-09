@@ -56,6 +56,7 @@ import type {
   DocumentSuggestion,
 } from '@/types/document'
 import type { BookChunk } from '@/types/book'
+import { restoreEditorLineBreaks } from '@/lib/documents/editor-line-breaks'
 
 const DEFAULT_CATEGORIES: CategoryScore[] = [
   { category: 'Correctness', categoryKey: 'correctness', score: 100, issueCount: 0 },
@@ -158,7 +159,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   useEffect(() => {
     void Promise.all(loadStoredFonts().map((font) => registerFont(font)))
   }, [])
-  const [previewHtml, setPreviewHtml] = useState(initial.content)
+  const initialEditorContent = useMemo(
+    () => bookId ? restoreEditorLineBreaks(initial.content) : initial.content,
+    [bookId, initial.content],
+  )
+  const [previewHtml, setPreviewHtml] = useState(initialEditorContent)
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -334,7 +339,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       }),
       SuggestionHighlight.configure({ getState: () => highlightRef.current }),
     ],
-    content: initial.content,
+    content: initialEditorContent,
     editorProps: {
       attributes: {
         class: 'min-h-full outline-none',
@@ -848,8 +853,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                     }
                     contentRef.current = server.content
                     revisionRef.current = server.contentRevision
-                    editor.commands.setContent(server.content, { emitUpdate: false })
-                    setPreviewHtml(server.content)
+                    editor.commands.setContent(restoreEditorLineBreaks(server.content), { emitUpdate: false })
+                    setPreviewHtml(editor.getHTML())
                     setWordCount(server.wordCount)
                     conflictGate.current.resolve()
                     setSaveConflict(null)
@@ -886,7 +891,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                   }
                   setRecoveryDrafts([])
                   editor.setEditable(true, false)
-                  editor.commands.setContent(draft.html)
+                  editor.commands.setContent(restoreEditorLineBreaks(draft.html))
                 }}>استفاده از پیش‌نویس انتخاب‌شده</button>
                 <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
                   editor?.setEditable(true, false)

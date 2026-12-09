@@ -29,6 +29,31 @@ function describeChange(original: string, suggested: string) {
 
 type ProtectedRange = { start: number; end: number }
 
+function findEnglishNumbers(text: string): ProtectedRange[] {
+  const tokens = /[0-9۰-۹٠-٩]+(?:[.,:/\u066b\u066c–-][0-9۰-۹٠-٩]+)*|[\p{L}\p{M}\u200c]+|[^\p{L}\p{M}\p{N}\u200c\s]+|[\r\n]+/gu
+  const parts = [...text.matchAll(tokens)]
+  const latin = /\p{Script=Latin}/u
+  const letters = /\p{L}/u
+  const ranges: ProtectedRange[] = []
+
+  for (const [index, part] of parts.entries()) {
+    if (!/^[0-9۰-۹٠-٩]/u.test(part[0])) continue
+    let leftIndex = index - 1
+    let rightIndex = index + 1
+    if (/^[([{"«“]+$/u.test(parts[leftIndex]?.[0] ?? '')) leftIndex--
+    if (/^[)\]}"»”]+$/u.test(parts[rightIndex]?.[0] ?? '')) rightIndex++
+    const previous = parts[leftIndex]
+    const next = parts[rightIndex]
+    const start = part.index
+    const end = start + part[0].length
+    const left = previous && letters.test(previous[0]) ? previous : undefined
+    const right = next && letters.test(next[0]) ? next : undefined
+    const context = right?.index === end ? right : left ?? right
+    if (context && latin.test(context[0])) ranges.push({ start, end })
+  }
+  return ranges
+}
+
 function mergeProtectedRanges(text: string, ranges: ProtectedRange[]): ProtectedRange[] {
   const sorted = ranges
     .filter(({ start, end }) => Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= text.length)
@@ -75,7 +100,17 @@ export function proofreadWithVirastar(
   if (!text) return []
 
   const ranges = mergeProtectedRanges(text, protectedRanges)
-  const corrected = processWithProtectedRanges(text, ranges, contextualPrefixes)
+  const englishNumbers = findEnglishNumbers(text).filter((number) =>
+    !ranges.some((range) => number.start < range.end && number.end > range.start))
+  let cursor = 0
+  let input = ''
+  for (const { start, end } of englishNumbers) {
+    input += text.slice(cursor, start) + text.slice(start, end).replace(/[۰-۹٠-٩]/gu, (digit) =>
+      String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)))
+    cursor = end
+  }
+  input += text.slice(cursor)
+  const corrected = processWithProtectedRanges(input, mergeProtectedRanges(input, [...ranges, ...englishNumbers]), contextualPrefixes)
   if (corrected === text) return []
 
   const suggestions: DocumentSuggestion[] = []
