@@ -84,7 +84,11 @@ export function dismissBookSuggestion(
 }
 
 /** دریافت فایل نهایی docx ویراسته و ذخیرهٔ آن. */
-export async function downloadBookExport(id: string, title: string): Promise<void> {
-  const { blob, fileName } = await apiDownload(`/api/books/${id}/export`, `${title}.docx`)
+export async function downloadBookExport(id: string, title: string, fonts: { body?: string; heading?: string } = {}): Promise<void> {
+  const params = new URLSearchParams()
+  if (fonts.body) params.set('bodyFont', fonts.body)
+  if (fonts.heading) params.set('headingFont', fonts.heading)
+  const query = params.toString()
+  const { blob, fileName } = await apiDownload(`/api/books/${id}/export${query ? `?${query}` : ''}`, `${title}.docx`)
   saveBlob(blob, fileName)
 }

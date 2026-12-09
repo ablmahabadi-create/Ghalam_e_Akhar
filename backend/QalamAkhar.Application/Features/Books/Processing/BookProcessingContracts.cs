@@ -40,7 +40,7 @@ public interface IBookChunker
 public interface IBookExporter
 {
     /// <summary>ساخت خروجی از کپی فایل اصلی و ویرایش‌های چانک‌ها.</summary>
-    byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits);
+    byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits, string? bodyFont = null, string? headingFont = null);
 }
 
 /// <summary>حداکثر حجم فشردهٔ فایل اصلی کتاب.</summary>

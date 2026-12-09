@@ -131,3 +131,30 @@ test('draft manager includes backups equal to the server and does not alter serv
   await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeEditable()
   expect(server.content()).toBe(original)
 })
+
+
+test('system font reaches the browser print layout and produces PDF without server PDF request', async ({ context }) => {
+  await mockBookApi(context)
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'queryLocalFonts', { value: async () => [{ family: 'Arial' }], configurable: true })
+    window.print = () => { document.documentElement.dataset.printCalled = 'yes' }
+  })
+  await page.goto(`/editor/${bookId}`)
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeVisible()
+  await page.getByTitle('پیش‌نمایش چاپ کتاب').click()
+  await page.getByRole('tab', { name: 'تایپوگرافی' }).click()
+  await page.getByRole('button', { name: 'افزودن فونت' }).click()
+  await page.getByLabel('فونت‌های نصب‌شده').selectOption('Arial')
+  const flow = page.locator('.q-pp-print-host .q-pp-flow').first()
+  await expect(flow).toHaveCSS('--pp-body-font', "\"Arial\", 'Vazirmatn', sans-serif")
+  await page.getByTitle('چاپ یا ذخیرهٔ PDF با مرورگر').click()
+  await expect(page.locator('html')).toHaveAttribute('data-print-called', 'yes')
+  await expect(page.locator('body')).toHaveClass(/q-pp-printing/)
+  await page.emulateMedia({ media: 'print' })
+  await expect(flow).toBeVisible()
+  const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true })
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(page.locator('body')).not.toHaveClass(/q-pp-printing/)
+})

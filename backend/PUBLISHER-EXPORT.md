@@ -31,3 +31,16 @@ original number of paragraphs before retrying. Line breaks and empty blocks may
 also be counted as paragraph changes by the current HTML-to-text conversion.
 Matching counts alone do not guarantee structural fidelity: complex documents,
 formatting, whitespace, fields and footnotes still require manual inspection.
+
+## Browser-selected system fonts
+
+The book export can optionally receive the selected body and heading system
+font family names. Only the names are sent to the server; font files are never
+uploaded or embedded. Word needs those fonts installed on the device opening
+the file. If they are absent Word may substitute another font. The publisher
+profile still determines the remaining typography and page layout; Quran,
+Arabic/formula, explicitly Arabic runs and English footnotes keep their special
+fonts. This does not guarantee Word pagination matches the browser preview.
+Fonts added from files cannot currently be carried into Word; the editor warns
+before continuing. The browser print/PDF action prints the displayed section,
+not necessarily the entire book; choose Save as PDF in the print dialog.

@@ -18,7 +18,6 @@ import {
 import { flowStyle, PrintPage } from '@/components/editor/print-preview/print-page'
 import { PrintSettingsPanel } from '@/components/editor/print-preview/print-settings-panel'
 import { cn } from '@/lib/utils'
-import { axiosInstance } from '@/lib/api/client'
 import { faDigits } from '@/lib/print/settings'
 import {
   DEFAULT_PRINT_SETTINGS,
@@ -268,45 +267,21 @@ export function PrintPreviewPanel({ html, title, onClose, settings, setSettings,
     setCurrentPage(visible)
   }, [])
 
-  const handlePrint = useCallback(async () => {
-    setNotice(null)
-    try {
-      const response = await axiosInstance.post<Blob>(
-        '/api/print/pdf',
-        {
-          title,
-          html,
-          widthMm: settings.page.widthMm,
-          heightMm: settings.page.heightMm,
-          fontSizePt: settings.body.fontSizePt,
-          lineHeight: settings.body.lineHeight,
-        },
-        { responseType: 'blob', timeout: 60000 },
-      )
-      const blob = response.data
-      const objectUrl = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = objectUrl
-      link.download = `${title || 'document'}.pdf`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 2000)
-    } catch (error) {
-      setNotice('تولید PDF سمت سرور ناموفق بود؛ از چاپ مرورگر استفاده می‌شود.')
-      // بازگشت به روش قبلی مرورگر
-      document.body.classList.add('q-pp-printing')
-      const cleanup = () => {
-        document.body.classList.remove('q-pp-printing')
-        window.removeEventListener('afterprint', cleanup)
-      }
-      window.addEventListener('afterprint', cleanup)
-      window.setTimeout(() => {
-        window.print()
-        window.setTimeout(cleanup, 800)
-      }, 60)
+  const handlePrint = useCallback(() => {
+    setNotice('در پنجرهٔ چاپ مرورگر می‌توانید «ذخیره به صورت PDF» را انتخاب کنید. خروجی مربوط به بخش نمایش‌داده‌شده است.')
+    document.body.classList.add('q-pp-printing')
+    const cleanup = () => {
+      document.body.classList.remove('q-pp-printing')
+      window.removeEventListener('afterprint', cleanup)
     }
-  }, [title, html, settings])
+    window.addEventListener('afterprint', cleanup)
+    try {
+      window.print()
+    } finally {
+      // Some browsers omit afterprint; cleanup must not leave the app in print mode.
+      window.setTimeout(cleanup, 60000)
+    }
+  }, [])
 
   const installFont = useCallback(
     async (file: File) => {
@@ -429,7 +404,7 @@ export function PrintPreviewPanel({ html, title, onClose, settings, setSettings,
           <ToolButton label="تنظیمات" active={settingsOpen} onClick={() => setSettingsOpen((value) => !value)}>
             <Settings2 className="size-3.5" />
           </ToolButton>
-          <ToolButton label="PDF" title="خروجی PDF آزمایشی" onClick={handlePrint}>
+          <ToolButton label="چاپ / PDF" title="چاپ یا ذخیرهٔ PDF با مرورگر" onClick={handlePrint}>
             <FileDown className="size-3.5" />
           </ToolButton>
           <button

@@ -11,7 +11,7 @@ internal static partial class PublisherBookFormatting
     private const string ArabicFont = "Taher";
     private const string QuranFont = "KFGQPC Uthman Taha Naskh";
 
-    public static void Apply(MainDocumentPart main, Body body, string? language, string? trim)
+    public static void Apply(MainDocumentPart main, Body body, string? language, string? trim, string? bodyFont, string? headingFont)
     {
         var styles = main.StyleDefinitionsPart?.Styles;
         var defaultLanguage = styles?.DocDefaults?.RunPropertiesDefault?.RunPropertiesBaseStyle?.GetFirstChild<Languages>();
@@ -34,13 +34,13 @@ internal static partial class PublisherBookFormatting
         main.Document?.RemoveAllChildren<DocumentBackground>();
 
         foreach (var paragraph in body.Descendants<Paragraph>())
-            ApplyParagraph(paragraph, styleIndex, font, arabic, vaziri, footnote: false);
+            ApplyParagraph(paragraph, styleIndex, font, arabic, vaziri, footnote: false, bodyFont, headingFont);
         if (main.FootnotesPart?.Footnotes is { } footnotes)
         {
             foreach (var paragraph in footnotes.Elements<Footnote>()
                 .Where(note => (note.Id?.Value ?? 0) > 0)
                 .SelectMany(note => note.Descendants<Paragraph>()))
-                ApplyParagraph(paragraph, styleIndex, font, arabic, vaziri, footnote: true);
+                ApplyParagraph(paragraph, styleIndex, font, arabic, vaziri, footnote: true, bodyFont, headingFont);
             footnotes.Save();
         }
     }
@@ -76,7 +76,7 @@ internal static partial class PublisherBookFormatting
     }
 
     private static void ApplyParagraph(
-        Paragraph paragraph, Dictionary<string, Style> styles, string font, bool arabic, bool vaziri, bool footnote)
+        Paragraph paragraph, Dictionary<string, Style> styles, string font, bool arabic, bool vaziri, bool footnote, string? bodyFont, string? headingFont)
     {
         var properties = paragraph.ParagraphProperties ??= new ParagraphProperties();
         var styleId = properties.ParagraphStyleId?.Val?.Value ?? "";
@@ -134,7 +134,8 @@ internal static partial class PublisherBookFormatting
                 Role.Quran => QuranFont,
                 Role.Formula or Role.Arabic => ArabicFont,
                 Role.EnglishFootnote => "Times New Roman",
-                _ => explicitArabic ? ArabicFont : font,
+                Role.Heading1 or Role.Heading2 or Role.Heading3 or Role.PartNumber or Role.PartTitle or Role.ChapterNumber => explicitArabic ? ArabicFont : headingFont ?? font,
+                _ => explicitArabic ? ArabicFont : bodyFont ?? font,
             };
             runProperties.SetChild(new RunFonts { Ascii = runFont, HighAnsi = runFont, ComplexScript = runFont, EastAsia = runFont });
             runProperties.SetChild(new FontSize { Val = (size * 2).ToString() });

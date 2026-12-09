@@ -19,7 +19,7 @@ public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBo
     private const string ParagraphSeparator = "\n\n";
 
     /// <inheritdoc />
-    public byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits)
+    public byte[] Export(Stream originalDocx, IReadOnlyList<BookChunkEdit> edits, string? bodyFont = null, string? headingFont = null)
     {
         DocxPackageSafety.Validate(originalDocx);
         using var buffer = new MemoryStream();
@@ -37,7 +37,7 @@ public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBo
             ApplyEdits(body, edits);
             PublisherBookFormatting.Apply(
                 package.MainDocumentPart!, body,
-                configuration?["PublisherExport:Language"], configuration?["PublisherExport:Trim"]);
+                configuration?["PublisherExport:Language"], configuration?["PublisherExport:Trim"], bodyFont, headingFont);
             document.Save();
         }
 
