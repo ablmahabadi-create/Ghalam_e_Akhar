@@ -178,6 +178,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [bubbleOpen, setBubbleOpen] = useState(false)
   const [bubbleSuggestion, setBubbleSuggestion] = useState<DocumentSuggestion | null>(null)
   const bubbleAnchorRef = useRef<HTMLElement | null>(null)
+  const [suggestionPopupOpen, setSuggestionPopupOpen] = useState(false)
+  const [suggestionPopupSuggestion, setSuggestionPopupSuggestion] = useState<DocumentSuggestion | null>(null)
   const [dismissedLocal, setDismissedLocal] = useState<ReadonlySet<string>>(() => new Set())
   const [lexicon, setLexicon] = useState<PersianLexicon>()
   const [lexiconUnavailable, setLexiconUnavailable] = useState(false)
@@ -375,8 +377,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         const suggestion = reviewSuggestions.find((item) => item.id === id)
         if (suggestion) {
           bubbleAnchorRef.current = (element as HTMLElement) ?? null
-          setBubbleSuggestion(suggestion)
-          setBubbleOpen(true)
+          setSuggestionPopupSuggestion(suggestion)
+          setSuggestionPopupOpen(true)
           setActiveId(id)
           setExpandedId(null)
           setTab('suggestions')
@@ -1170,6 +1172,70 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                     }}
                     busy={busyId === bubbleSuggestion.id}
                   />
+                )}
+                {suggestionPopupOpen && suggestionPopupSuggestion && (
+                  <div className="fixed z-[100] pointer-events-none" style={{ top: 0, left: 0 }}>
+                    <div className="pointer-events-auto z-[61] flex w-[300px] flex-col rounded-xl border shadow-q-md ring-1 ring-q-brand/20 bg-q-surface animate-in fade-in zoom-in duration-200" style={{ top: 0, left: 0 }}>
+                      <div className="flex items-center gap-2 rounded-t-xl px-3 py-2 border-b border-q-line/50 bg-q-surface/50">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--q-correctness)', color: 'var(--q-surface-ink)' }}>
+                          <span className="size-3.5" />
+                        </span>
+                        <span className="min-w-0 flex-1 text-[11.5px] font-semibold leading-5 text-q-ink truncate">
+                          {suggestionPopupSuggestion.title}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSuggestionPopupOpen(false)}
+                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-q-soft hover:bg-q-hover hover:text-q-ink transition"
+                          aria-label="بستن"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                      <div className="p-3 space-y-3">
+                        <div className="rounded-lg border border-q-line bg-q-hover p-2">
+                          <dt className="flex items-center gap-1 text-[10px] font-medium text-q-soft">متن فعلی</dt>
+                          <dd dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-q-ink">{suggestionPopupSuggestion.originalText || 'نوشتن این بخش'}</dd>
+                        </div>
+                        <div className="rounded-lg border border-q-brand/30 bg-q-brand-soft/40 p-2">
+                          <dt className="flex items-center gap-1 text-[10px] font-medium text-q-soft">نسخه پیشنهادی</dt>
+                          <dd dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-sm font-semibold leading-6 text-q-ink">{suggestionPopupSuggestion.suggestedText || 'حذف این بخش'}</dd>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={false}
+                            onClick={() => {
+                              handleAccept(suggestionPopupSuggestion)
+                              setSuggestionPopupOpen(false)
+                            }}
+                            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-q-ink px-3 text-xs font-semibold text-q-surface hover:opacity-90 disabled:opacity-60 transition"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2zm-3 1H5a2 2 0 00-2 2v3a2 2 0 002 2h7a2 2 0 002-2v-3zM5 5a2 2 0 00-2 2h3m2 4H5a2 2 0 00-2 2v3a2 2 0 002 2h7a2 2 0 002-2v-3z" />
+                            </svg>
+                            اعمال پیشنهاد
+                          </button>
+                          <button
+                            type="button"
+                            disabled={false}
+                            onClick={() => setSuggestionPopupOpen(false)}
+                            className="min-h-10 flex-1 rounded-lg border border-q-line px-3 text-xs font-semibold text-q-ink hover:bg-q-hover disabled:opacity-60 transition"
+                          >
+                            حفظ متن فعلی
+                          </button>
+                        </div>
+                        {suggestionPopupSuggestion.explanation?.trim() && (
+                          <div className="mt-2 pt-2 border-t border-q-line/50 text-q-soft">
+                            <p className="text-[10px] font-semibold mb-1">چرا این تغییر؟</p>
+                            <p className="text-[10.5px] leading-5">{suggestionPopupSuggestion.explanation}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
