@@ -25,6 +25,7 @@ builder.Services.AddControllers()
 // احراز هویت توکن JWT
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
     ?? throw new InvalidOperationException("پیکربندی «Jwt» در appsettings یافت نشد.");
+JwtProductionKeyGuard.Validate(jwtOptions.SecretKey, builder.Environment.IsDevelopment());
 
 builder.Services
     .AddAuthentication(options =>
