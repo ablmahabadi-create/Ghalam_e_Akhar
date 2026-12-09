@@ -26,6 +26,8 @@ import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
+import { ApiError } from '@/lib/api/client'
+import { SaveConflictGate } from '@/lib/documents/save-conflict-gate'
 import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
 import { acknowledgeRecoveryDraft, listRecoveryDrafts, recoveryTextPreview, writeRecoveryDraft, type StoredRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { VIRASTAR_RULE } from '@/lib/proofreading/virastar'
@@ -39,6 +41,7 @@ import {
   dismissSuggestion,
   downloadDocument,
   emptyMetrics,
+  getDocument,
   plainTextToHtml,
   updateDocument,
 } from '@/lib/api/documents'
@@ -173,10 +176,16 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [localBackupFailed, setLocalBackupFailed] = useState(false)
   const savingRef = useRef(false)
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
+  const editorRef = useRef<Editor | null>(null)
+  const conflictGate = useRef(new SaveConflictGate())
+  const [saveConflict, setSaveConflict] = useState<{ local: string; server: DocumentDetail | null } | null>(null)
+  const [loadingConflict, setLoadingConflict] = useState(false)
 
   const persistContent = useCallback(
     (html: string): Promise<boolean> => {
+      const generation = conflictGate.current.snapshot()
       const next = saveQueue.current.then(async () => {
+      if (!conflictGate.current.canSave(generation)) return false
       if (html === contentRef.current) {
         if (book) acknowledgeRecoveryDraft(documentId, html, html, draftOwner)
         setSaveState('saved')
@@ -194,7 +203,18 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         return true
       } catch (cause) {
         setSaveState('error')
-        setError(cause instanceof Error ? cause.message : 'ذخیرهٔ سند ناموفق بود.')
+        if (book && cause instanceof ApiError && cause.status === 409) {
+          conflictGate.current.block()
+          if (saveTimer.current) clearTimeout(saveTimer.current)
+          const currentEditor = editorRef.current
+          const local = currentEditor?.getHTML() ?? html
+          if (!writeRecoveryDraft(documentId, { base: contentRef.current, html: local }, draftOwner)) setLocalBackupFailed(true)
+          currentEditor?.setEditable(false, false)
+          setSaveConflict({ local, server: null })
+          setError('نسخهٔ سرور تغییر کرده است. متن محلی ذخیره نشده؛ برای مقایسه نسخهٔ سرور را دریافت کنید.')
+        } else {
+          setError(cause instanceof Error ? cause.message : 'ذخیرهٔ سند ناموفق بود.')
+        }
         return false
       } finally {
         savingRef.current = false
@@ -241,6 +261,12 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
   const handleContentChange = useCallback(
     (editor: Editor) => {
+      if (conflictGate.current.isBlocked()) {
+        const html = editor.getHTML()
+        if (!writeRecoveryDraft(documentId, { base: contentRef.current, html }, draftOwner)) setLocalBackupFailed(true)
+        setSaveConflict((current) => current ? { ...current, local: html } : current)
+        return
+      }
       setSaveState('saving')
       if (book) {
         const saved = writeRecoveryDraft(documentId, { base: contentRef.current, html: editor.getHTML() }, draftOwner)
@@ -317,6 +343,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     },
   })
 
+  editorRef.current = editor
+
   const editorDoc = editor?.state.doc
   const previewTextMap = useMemo(() => editorDoc ? buildTextMap(editorDoc) : null, [editorDoc])
   const localSuggestions = useMemo(() => {
@@ -329,7 +357,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   ], [localSuggestions, suggestions, dismissedLocal])
 
   const flushSave = useCallback(async () => {
-    if (recoveryDrafts.length > 0) return false
+    if (recoveryDrafts.length > 0 || conflictGate.current.isBlocked()) return false
     if (saveTimer.current) clearTimeout(saveTimer.current)
     return editor ? persistContent(editor.getHTML()) : true
   }, [recoveryDrafts, editor, persistContent])
@@ -723,6 +751,64 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         {localBackupFailed && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">ذخیرهٔ پشتیبان در مرورگر در دسترس نیست. به وضعیت ذخیره در سرور توجه کنید.</p>}
         {book && lexiconUnavailable && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">واژه‌نامهٔ فارسی بارگذاری نشد؛ برخی پیشنهادهای نیم‌فاصله و واژه‌های مرکب در دسترس نیستند. اتصال را بررسی و صفحه را دوباره باز کنید.</p>}
+        {saveConflict && (
+          <section className="q-no-print space-y-2 border-b border-q-line px-4 py-3 text-xs" aria-label="حل تعارض ذخیره">
+            <p role="alert">ذخیره متوقف شده است؛ متن این زبانه با نسخهٔ سرور تعارض دارد. پیش‌نویس محلی را نگه دارید و پیش از انتخاب مقایسه کنید.</p>
+            <button type="button" className="rounded border border-q-line px-2 py-2" disabled={loadingConflict} onClick={() => {
+              setLoadingConflict(true)
+              void getDocument(documentId).then((server) => {
+                setSaveConflict((current) => current ? { ...current, server } : current)
+                setError(null)
+              }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'دریافت نسخهٔ سرور ناموفق بود.')).finally(() => setLoadingConflict(false))
+            }}>{loadingConflict ? 'در حال دریافت…' : 'دریافت دوبارهٔ نسخهٔ سرور'}</button>
+            {saveConflict.server && (
+              <>
+                <div className="grid gap-2 md:grid-cols-2">
+                  <label>نسخهٔ سرور<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={saveConflict.server.plainText} /></label>
+                  <label>متن محلی این زبانه<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={recoveryTextPreview(saveConflict.local)} /></label>
+                </div>
+                <p>انتخاب متن محلی، در صورت ذخیرهٔ موفق، تمام متن بخش را جایگزین نسخهٔ نمایش‌داده‌شدهٔ سرور می‌کند؛ ادغام خودکار انجام نمی‌شود. اگر سرور دوباره تغییر کند، ذخیره رد خواهد شد.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+                    const server = saveConflict.server
+                    if (!editor || !server) return
+                    const local = editor.getHTML()
+                    if (!writeRecoveryDraft(documentId, { base: server.content, html: local }, draftOwner)) {
+                      setLocalBackupFailed(true)
+                      return
+                    }
+                    contentRef.current = server.content
+                    conflictGate.current.resolve()
+                    setSaveConflict(null)
+                    setError(null)
+                    editor.setEditable(true, false)
+                    void persistContent(local)
+                  }}>جایگزینی نسخهٔ سرور با متن محلی</button>
+                  <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+                    const server = saveConflict.server
+                    if (!editor || !server) return
+                    // Archive under a different owner so subsequent typing cannot
+                    // overwrite the local text the user chose to keep.
+                    const archiveOwner = `archive-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
+                    if (!writeRecoveryDraft(documentId, { base: contentRef.current, html: editor.getHTML() }, archiveOwner)) {
+                      setLocalBackupFailed(true)
+                      return
+                    }
+                    contentRef.current = server.content
+                    editor.commands.setContent(server.content, { emitUpdate: false })
+                    setPreviewHtml(server.content)
+                    setWordCount(server.wordCount)
+                    conflictGate.current.resolve()
+                    setSaveConflict(null)
+                    setError(null)
+                    setSaveState('saved')
+                    editor.setEditable(true, false)
+                  }}>ادامه با نسخهٔ سرور و نگه‌داشتن پشتیبان محلی</button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
         {recoveryDrafts.length > 0 && (() => {
           const draft = recoveryDrafts.find((item) => item.key === selectedDraftKey) ?? recoveryDrafts[0]!
           const preview = recoveryTextPreview(draft.html)
