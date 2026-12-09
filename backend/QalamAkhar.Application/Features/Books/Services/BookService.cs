@@ -28,6 +28,7 @@ public sealed class BookService : IBookService
     private readonly IBookExporter _exporter;
     private readonly BookProcessingChannel _channel;
     private readonly IValidator<UpdateProgressRequest> _progressValidator;
+    private readonly IValidator<UpdateEditorPositionRequest> _positionValidator;
 
     public BookService(
         IApplicationDbContext db,
@@ -36,7 +37,8 @@ public sealed class BookService : IBookService
         IBookFileStorage storage,
         IBookExporter exporter,
         BookProcessingChannel channel,
-        IValidator<UpdateProgressRequest> progressValidator)
+        IValidator<UpdateProgressRequest> progressValidator,
+        IValidator<UpdateEditorPositionRequest> positionValidator)
     {
         _db = db;
         _currentUser = currentUser;
@@ -45,6 +47,7 @@ public sealed class BookService : IBookService
         _exporter = exporter;
         _channel = channel;
         _progressValidator = progressValidator;
+        _positionValidator = positionValidator;
     }
 
     /// <inheritdoc />
@@ -299,6 +302,67 @@ public sealed class BookService : IBookService
     }
 
     /// <inheritdoc />
+    public async Task<BookStatusDto> UpdatePositionAsync(Guid bookId, UpdateEditorPositionRequest request, CancellationToken cancellationToken = default)
+    {
+        await _positionValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var book = await RequireOwnedBookAsync(bookId, cancellationToken);
+        if (book.TotalChunks > 0 && (request.ChunkIndex < 0 || request.ChunkIndex >= book.TotalChunks))
+        {
+            throw new ValidationException("شمارهٔ بخش خارج از محدودهٔ کتاب است.");
+        }
+
+        var chunkExists = await _db.BookChunks
+            .AnyAsync(c => c.BookDocumentId == bookId && c.ChunkIndex == request.ChunkIndex, cancellationToken);
+        if (!chunkExists)
+        {
+            throw new ValidationException("این بخش در کتاب وجود ندارد.");
+        }
+
+        book.LastEditedChunkIndex = request.ChunkIndex;
+        book.EditorCursorOffset = request.CursorOffset;
+        book.EditorScrollRatio = request.ScrollRatio;
+        book.LastOpenedAtUtc = _dateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return MapStatus(book);
+    }
+
+    /// <inheritdoc />
+    public async Task<EditorResumePointDto?> GetResumePointAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+
+        var book = await _db.BookDocuments
+            .AsNoTracking()
+            .Where(b => b.UserId == userId && b.LastOpenedAtUtc != null)
+            .OrderByDescending(b => b.LastOpenedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (book is null)
+        {
+            return null;
+        }
+
+        var chunkTitle = await _db.BookChunks
+            .AsNoTracking()
+            .Where(c => c.BookDocumentId == book.Id && c.ChunkIndex == book.LastEditedChunkIndex)
+            .Select(c => c.ChapterTitle)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new EditorResumePointDto(
+            book.Id,
+            book.Title,
+            book.Status,
+            book.LastEditedChunkIndex,
+            chunkTitle,
+            book.TotalChunks,
+            book.EditorCursorOffset,
+            book.EditorScrollRatio,
+            book.LastOpenedAtUtc!.Value);
+    }
+
+    /// <inheritdoc />
     public async Task<SuggestionDecisionDto> DecideSuggestionAsync(Guid bookId, Guid chunkId, Guid suggestionId, bool accept, CancellationToken cancellationToken = default)
     {
         await RequireOwnedBookAsync(bookId, cancellationToken);
@@ -409,7 +473,10 @@ public sealed class BookService : IBookService
         book.ProcessedChunks,
         book.TotalChunks == 0 ? 0 : (int)Math.Round(book.ProcessedChunks * 100.0 / book.TotalChunks),
         book.LastEditedChunkIndex,
-        book.ErrorMessage);
+        book.ErrorMessage,
+        book.EditorCursorOffset,
+        book.EditorScrollRatio,
+        book.LastOpenedAtUtc);
 
     private static ChunkSuggestionDto MapSuggestion(ChunkSuggestion suggestion) => new(
         suggestion.Id,

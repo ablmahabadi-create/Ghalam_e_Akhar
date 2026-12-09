@@ -69,10 +69,10 @@ export function BookStyleGuideDialog({ open, bookId, initial, onClose, onSaved }
     <div className="space-y-4 text-sm">
       <label className="flex items-center gap-2"><input type="checkbox" checked={guide.virastarEnabled} onChange={(event) => setGuide({ ...guide, virastarEnabled: event.target.checked })} />پیشنهادهای عمومی نگارشی و نویسه‌ها</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={guide.compoundsEnabled} onChange={(event) => setGuide({ ...guide, compoundsEnabled: event.target.checked })} />پیشنهادهای واژهٔ مرکب و نیم‌فاصلهٔ واژه‌نامه</label>
-      <label className="block">واژه‌ها یا عبارت‌هایی که نباید پیشنهاد تغییر برایشان داده شود، هر مورد در یک خط
+      <label className="block">استثناهای این کتاب: واژه‌ها یا عبارت‌هایی که نباید پیشنهاد تغییر برایشان داده شود، هر مورد در یک خط
         <textarea className="mt-2 h-40 w-full rounded border border-q-line bg-q-surface p-2" value={terms} maxLength={10100} onChange={(event) => setTerms(event.target.value)} />
       </label>
-      <p className="text-xs text-q-soft">فقط عبارت دقیق و مستقل محافظت می‌شود؛ شکل‌های دیگر، پسوندها و فاصله‌های متفاوت خودکار تشخیص داده نمی‌شوند. این فهرست، واژه‌نامهٔ تولید پیشنهاد نیست.</p>
+      <p className="text-xs text-q-soft">هر موردی که در کارت پیشنهاد روی «این عبارت در این کتاب استثنا شود» بزنید، همین‌جا اضافه می‌شود و با حذف خط، دوباره پیشنهادها برمی‌گردند. فقط عبارت دقیق و مستقل محافظت می‌شود؛ شکل‌های دیگر، پسوندها و فاصله‌های متفاوت خودکار تشخیص داده نمی‌شوند. این فهرست فقط برای همین کتاب است و واژه‌نامهٔ تولید پیشنهاد نیست.</p>
       {error && <p role="alert">{error}</p>}
       {conflict && <div className="space-y-2"><p>شیوه‌نامه در جای دیگری تغییر کرده است. برای جلوگیری از جایگزینی ناخواسته، ابتدا تنظیمات تازه را دریافت کنید. متن تایپ‌شده در این پنجره با این کار پاک می‌شود؛ در صورت نیاز آن را کپی کنید.</p><button type="button" disabled={busy} className={qBtn.outline} onClick={() => void reload()}>دریافت تنظیمات تازه و کنارگذاشتن تغییرات این پنجره</button></div>}
     </div>

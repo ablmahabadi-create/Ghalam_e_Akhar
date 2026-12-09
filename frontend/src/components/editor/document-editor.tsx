@@ -27,11 +27,11 @@ import { ConfirmDialog } from '@/components/docs/ui'
 import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
-import { deleteBook, downloadBookExport, getBookStyleGuide } from '@/lib/api/books'
-import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
+import { deleteBook, downloadBookExport, getBookStyleGuide, updateBookPosition, updateBookPositionOnExit, updateBookStyleGuide } from '@/lib/api/books'
+import { protectedTermForSuggestion, withProtectedTerm, withoutProtectedTerm, type BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import { ApiError } from '@/lib/api/client'
 import { SaveConflictGate } from '@/lib/documents/save-conflict-gate'
-import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
+import { buildTextMap, countWords, editorPositionForPlainOffset, isSuggestionSnapshotCurrent, plainOffsetForEditorPosition, resolveSuggestionRange } from '@/lib/documents/text-map'
 import { acknowledgeRecoveryDraft, deleteRecoveryDraft, listRecoveryDrafts, recoveryTextPreview, writeRecoveryDraft, type StoredRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { VIRASTAR_RULE } from '@/lib/proofreading/virastar'
 import { COMPOUND_WORD_RULE } from '@/lib/proofreading/compound-words'
@@ -94,13 +94,15 @@ function estimateReadingMinutes(words: number): number {
  * ویرایشگر سند به سبک گرامرلی (RTL):
  * نوار بالا، برگهٔ ویرایش با زیرخط رنگی، نوار ابزار پایین و ستون پیشنهادها.
  */
-export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, renderNavigation, onRestore }: {
+export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, renderNavigation, onRestore, resumePosition }: {
   initial: DocumentDetail
   book?: { id: string; title: string }
   bookChunk?: BookChunk
   onBookChunkChange?: (chunk: BookChunk) => void
   renderNavigation?: (save: () => Promise<boolean>) => ReactNode
   onRestore: (document: DocumentDetail) => void
+  /** جای ذخیره‌شدهٔ مکان‌نما و پیمایش برای ادامهٔ دقیق نشست قبل. */
+  resumePosition?: { cursorOffset: number; scrollRatio: number }
 }) {
   const router = useRouter()
   const documentId = initial.id
@@ -138,6 +140,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [styleGuideOpen, setStyleGuideOpen] = useState(false)
   const [styleGuide, setStyleGuide] = useState<BookStyleGuide | null>(null)
   const [styleGuideError, setStyleGuideError] = useState(false)
+  const [exceptionNotice, setExceptionNotice] = useState<{ term: string; guide: BookStyleGuide } | null>(null)
+  const [undoingException, setUndoingException] = useState(false)
   const [styleGuideRetry, setStyleGuideRetry] = useState(0)
   const bookId = book?.id
   useEffect(() => {
@@ -203,6 +207,14 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
   const editorRef = useRef<Editor | null>(null)
   const conflictGate = useRef(new SaveConflictGate())
+  // نقطهٔ ادامهٔ کار: مکان‌نما و پیمایش صفحه به‌صورت دوره‌ای و در لحظهٔ خروج ذخیره می‌شود.
+  const mainScrollRef = useRef<HTMLElement | null>(null)
+  const positionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const selectionHeadRef = useRef<number | null>(null)
+  const cursorOffsetRef = useRef(resumePosition?.cursorOffset ?? 0)
+  const scrollRatioRef = useRef(resumePosition?.scrollRatio ?? 0)
+  const positionRestored = useRef(false)
+  const lastSavedPosition = useRef('')
   const [saveConflict, setSaveConflict] = useState<{ local: string; server: DocumentDetail | null; source: 'save' | 'restore' } | null>(null)
   const [loadingConflict, setLoadingConflict] = useState(false)
 
@@ -427,6 +439,94 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     }
   }, [reviewSuggestions, activeId, editor])
 
+  // ادامه از همان جای نشست قبل: بازگرداندن مکان‌نما و پیمایش ذخیره‌شده.
+  useEffect(() => {
+    if (!editor || positionRestored.current) return
+    positionRestored.current = true
+    const position = resumePosition
+
+    const restoreScroll = () => {
+      const element = mainScrollRef.current
+      if (!element || !position) return
+      const max = element.scrollHeight - element.clientHeight
+      if (max > 0) element.scrollTop = Math.min(1, Math.max(0, position.scrollRatio)) * max
+    }
+
+    if (position && position.cursorOffset > 0) {
+      const map = buildTextMap(editor.state.doc)
+      const at = editorPositionForPlainOffset(map, position.cursorOffset)
+      if (at !== null && at <= editor.state.doc.content.size) {
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)))
+      }
+    }
+    requestAnimationFrame(() => requestAnimationFrame(restoreScroll))
+
+    // ثبت «آخرین کتاب بازشده» حتی اگر کاربر چیزی تایپ نکند.
+    if (book && bookChunk) {
+      const body = {
+        chunkIndex: bookChunk.chunkIndex,
+        cursorOffset: cursorOffsetRef.current,
+        scrollRatio: Math.round(scrollRatioRef.current * 1000) / 1000,
+      }
+      lastSavedPosition.current = `${body.chunkIndex}:${body.cursorOffset}:${body.scrollRatio}`
+      void updateBookPosition(book.id, body).catch(() => undefined)
+    }
+  }, [book, bookChunk, editor, resumePosition])
+
+  // ذخیرهٔ جای کار با تأخیر کوتاه تا حرکت مکان‌نما و پیمایش، درخواست پی‌درپی نسازد.
+  const queuePositionSave = useCallback(() => {
+    if (!book || !bookChunk) return
+    if (positionTimer.current) clearTimeout(positionTimer.current)
+    positionTimer.current = setTimeout(() => {
+      const current = editorRef.current
+      if (current && selectionHeadRef.current !== null) {
+        cursorOffsetRef.current = plainOffsetForEditorPosition(buildTextMap(current.state.doc), selectionHeadRef.current)
+      }
+      const body = {
+        chunkIndex: bookChunk.chunkIndex,
+        cursorOffset: cursorOffsetRef.current,
+        scrollRatio: Math.round(scrollRatioRef.current * 1000) / 1000,
+      }
+      const key = `${body.chunkIndex}:${body.cursorOffset}:${body.scrollRatio}`
+      if (key === lastSavedPosition.current) return
+      lastSavedPosition.current = key
+      void updateBookPosition(book.id, body).catch(() => undefined)
+    }, 1800)
+  }, [book, bookChunk])
+
+  useEffect(() => {
+    if (!editor || !book || !bookChunk) return
+    const onSelection = () => {
+      selectionHeadRef.current = editor.state.selection.head
+      queuePositionSave()
+    }
+    editor.on('selectionUpdate', onSelection)
+    return () => { editor.off('selectionUpdate', onSelection) }
+  }, [book, bookChunk, editor, queuePositionSave])
+
+  useEffect(() => {
+    if (!book || !bookChunk) return
+    const flushPosition = () => {
+      if (positionTimer.current) clearTimeout(positionTimer.current)
+      const current = editorRef.current
+      if (current && selectionHeadRef.current !== null) {
+        cursorOffsetRef.current = plainOffsetForEditorPosition(buildTextMap(current.state.doc), selectionHeadRef.current)
+      }
+      updateBookPositionOnExit(book.id, {
+        chunkIndex: bookChunk.chunkIndex,
+        cursorOffset: cursorOffsetRef.current,
+        scrollRatio: scrollRatioRef.current,
+      })
+    }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flushPosition() }
+    window.addEventListener('pagehide', flushPosition)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flushPosition)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [book, bookChunk])
+
   // تحلیل نخستین و پاک‌سازی تایمرها
   useEffect(() => {
     if (!book) void runAnalysis()
@@ -436,6 +536,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (analyzeTimer.current) clearTimeout(analyzeTimer.current)
       if (titleTimer.current) clearTimeout(titleTimer.current)
       if (previewTimer.current) clearTimeout(previewTimer.current)
+      if (positionTimer.current) clearTimeout(positionTimer.current)
     }
   }, [book, runAnalysis])
 
@@ -632,6 +733,64 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     [documentId],
   )
 
+  const handleException = useCallback(
+    async (suggestion: DocumentSuggestion) => {
+      if (!book || !styleGuide || !previewTextMap) return
+      const term = protectedTermForSuggestion(previewTextMap.text, suggestion)
+      if (!term) {
+        setError('برای این پیشنهاد عبارت روشنی پیدا نشد که استثنا شود.')
+        return
+      }
+      const next = withProtectedTerm(styleGuide, term)
+      if (!next) {
+        setError(styleGuide.protectedTerms.includes(term)
+          ? `«${term}» از قبل در این کتاب استثنا شده است.`
+          : 'فهرست استثناهای این کتاب پر شده است (حداکثر ۱۰۰ مورد).')
+        return
+      }
+
+      setBusyId(suggestion.id)
+      setError(null)
+      try {
+        let saved: BookStyleGuide
+        try {
+          saved = await updateBookStyleGuide(book.id, next)
+        } catch (cause) {
+          // اگر شیوه‌نامه در جای دیگری تغییر کرده باشد، یک‌بار با نسخهٔ تازه ادغام می‌کنیم.
+          if (!(cause instanceof ApiError) || cause.status !== 409) throw cause
+          const latest = await getBookStyleGuide(book.id)
+          const merged = withProtectedTerm(latest, term)
+          if (!merged) throw new Error('شیوه‌نامهٔ کتاب هم‌زمان تغییر کرده و این عبارت هم‌اکنون در فهرست است. یک‌بار دیگر تلاش کنید.')
+          saved = await updateBookStyleGuide(book.id, merged)
+        }
+        setStyleGuide(saved)
+        setExceptionNotice({ term, guide: saved })
+        setExpandedId(null)
+        setActiveId(null)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'ثبت استثنا ناموفق بود.')
+      } finally {
+        setBusyId(null)
+      }
+    },
+    [book, previewTextMap, styleGuide],
+  )
+
+  const undoException = useCallback(async () => {
+    if (!book || !exceptionNotice) return
+    setUndoingException(true)
+    setError(null)
+    try {
+      const saved = await updateBookStyleGuide(book.id, withoutProtectedTerm(exceptionNotice.guide, exceptionNotice.term))
+      setStyleGuide(saved)
+      setExceptionNotice(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'واگردانی استثنا ناموفق بود.')
+    } finally {
+      setUndoingException(false)
+    }
+  }, [book, exceptionNotice])
+
   const saveGoals = useCallback(
     async (next: DocumentGoals) => {
       setGoalsBusy(true)
@@ -757,6 +916,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     onActivate: setActiveId,
     onAccept: (suggestion: DocumentSuggestion) => void handleAccept(suggestion),
     onDismiss: (suggestion: DocumentSuggestion) => void handleDismiss(suggestion),
+    onException: book && styleGuide ? (suggestion: DocumentSuggestion) => void handleException(suggestion) : undefined,
+    exceptionTermFor: book && styleGuide && previewTextMap
+      ? (suggestion: DocumentSuggestion) => protectedTermForSuggestion(previewTextMap.text, suggestion)
+      : undefined,
     onApplyRewrite: applyRewrite,
     documentId,
   }
@@ -941,7 +1104,16 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
           </div>
         )}
 
-        <main className="q-print-area q-scroll min-h-0 flex-1 overflow-y-auto bg-q-canvas">
+        <main
+          ref={mainScrollRef}
+          onScroll={(event) => {
+            const element = event.currentTarget
+            const max = element.scrollHeight - element.clientHeight
+            scrollRatioRef.current = max > 0 ? Math.min(1, Math.max(0, element.scrollTop / max)) : 0
+            queuePositionSave()
+          }}
+          className="q-print-area q-scroll min-h-0 flex-1 overflow-y-auto bg-q-canvas"
+        >
           <div className="mx-auto w-full max-w-4xl px-3 pb-10 pt-4 sm:px-6 sm:pt-7">
             <div className="q-no-print mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex rounded-lg border border-q-line bg-q-surface p-1" role="group" aria-label="نمای ویرایشگر">
@@ -996,6 +1168,38 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
               publisherDefaults={publisherDefaults}
               onClose={() => setPrintOpen(false)}
             />
+          </div>
+        </div>
+      )}
+
+      {exceptionNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 start-4 z-[80] w-[min(92vw,24rem)] rounded-xl border border-q-line bg-q-surface p-3 shadow-lg lg:bottom-20 lg:start-5"
+        >
+          <p className="text-xs font-semibold leading-6 text-q-ink">
+            «{exceptionNotice.term}» در استثناهای این کتاب ثبت شد.
+          </p>
+          <p className="mt-0.5 text-[11px] leading-5 text-q-soft">
+            از این پس برای همین عبارت در این کتاب پیشنهادی نشان داده نمی‌شود.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              disabled={undoingException}
+              onClick={() => void undoException()}
+              className="min-h-9 flex-1 rounded-lg border border-q-line px-2 text-[11px] font-semibold text-q-ink hover:bg-q-hover disabled:opacity-60"
+            >
+              {undoingException ? 'در حال واگردانی…' : 'واگردانی'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExceptionNotice(null)}
+              className="min-h-9 flex-1 rounded-lg px-2 text-[11px] font-medium text-q-soft hover:bg-q-hover"
+            >
+              بستن
+            </button>
           </div>
         </div>
       )}

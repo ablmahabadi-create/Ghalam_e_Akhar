@@ -124,6 +124,9 @@ function EditorWorkspace({ id }: { id: string }) {
         initial={draft}
         book={book ?? undefined}
         bookChunk={chunks[chunkIndex]}
+        resumePosition={book && book.lastEditedChunkIndex === chunks[chunkIndex]?.chunkIndex
+          ? { cursorOffset: book.editorCursorOffset ?? 0, scrollRatio: book.editorScrollRatio ?? 0 }
+          : undefined}
         onBookChunkChange={(updated) => setChunks((items) => items.map((item) => item.id === updated.id ? updated : item))}
         onRestore={(restored) => {
           setDraft(restored)

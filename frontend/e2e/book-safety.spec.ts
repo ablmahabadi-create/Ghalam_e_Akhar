@@ -5,10 +5,12 @@ const chunkId = 'chunk-one'
 const documentId = 'document-one'
 const original = '<p>متن اصلی کتاب</p>'
 
-async function mockBookApi(context: BrowserContext) {
-  let content = original
+async function mockBookApi(context: BrowserContext, options: { content?: string } = {}) {
+  let content = options.content ?? original
   let revision = '00000000-0000-0000-0000-000000000001'
   let disconnected = false
+  let guide = { virastarEnabled: true, compoundsEnabled: true, protectedTerms: [] as string[], revision: '00000000-0000-0000-0000-000000000000' }
+  const positions: { chunkIndex: number; cursorOffset: number; scrollRatio: number }[] = []
   const detail = () => ({ id: documentId, title: 'بخش اول', content, contentRevision: revision, plainText: content.replace(/<[^>]*>/g, ''), wordCount: 3, overallScore: 100, goals: { audience: null, tone: null, format: null }, isDeleted: false, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z', suggestions: [] })
   const ok = (route: Route, data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) })
   await context.addCookies([{ name: 'qalam_access_token', value: 'test-token', url: 'http://127.0.0.1:3000' }])
@@ -18,7 +20,18 @@ async function mockBookApi(context: BrowserContext) {
     if (path === '/api/auth/me') return ok(route, { id: 'u', username: 'editor', email: 'a@example.test', fullName: 'ویراستار', isActive: true, roles: [], permissions: ['Site.Access'], menus: [], adminMenus: [] })
     if (path === `/api/books/${bookId}/status`) return ok(route, { id: bookId, title: 'کتاب آزمون', status: 'Ready', totalChunks: 1, processedChunks: 1, progressPercent: 100, lastEditedChunkIndex: 0, errorMessage: null })
     if (path === `/api/books/${bookId}/chunks`) return ok(route, [{ id: chunkId, chunkIndex: 0, chapterTitle: 'بخش اول', wordCount: 3, status: 'Completed', originalText: 'متن اصلی کتاب', editedText: 'متن اصلی کتاب', suggestions: [], isReviewed: false }])
-    if (path === `/api/books/${bookId}/style-guide`) return ok(route, { virastarEnabled: true, compoundsEnabled: true, protectedTerms: [], revision: '00000000-0000-0000-0000-000000000000' })
+    if (path === `/api/books/${bookId}/style-guide` && request.method() === 'GET') return ok(route, guide)
+    if (path === `/api/books/${bookId}/style-guide` && request.method() === 'PUT') {
+      const payload = request.postDataJSON() as { virastarEnabled: boolean; compoundsEnabled: boolean; protectedTerms: string[]; expectedRevision: string }
+      if (payload.expectedRevision !== guide.revision) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'شیوه‌نامه تغییر کرده است.' }) })
+      guide = { virastarEnabled: payload.virastarEnabled, compoundsEnabled: payload.compoundsEnabled, protectedTerms: payload.protectedTerms, revision: crypto.randomUUID() }
+      return ok(route, guide)
+    }
+    if (path === `/api/books/${bookId}/position` && request.method() === 'PUT') {
+      positions.push(request.postDataJSON() as { chunkIndex: number; cursorOffset: number; scrollRatio: number })
+      return ok(route, { id: bookId, title: 'کتاب آزمون', status: 'Ready', totalChunks: 1, processedChunks: 1, progressPercent: 100, lastEditedChunkIndex: 0, errorMessage: null })
+    }
+    if (path === '/api/books/resume' && request.method() === 'GET') return ok(route, null)
     if (path === `/api/documents/book-chunks/${bookId}/${chunkId}`) return ok(route, detail())
     if (path === `/api/documents/${documentId}` && request.method() === 'GET') return ok(route, detail())
     if (path === `/api/documents/${documentId}` && request.method() === 'PUT') {
@@ -31,7 +44,12 @@ async function mockBookApi(context: BrowserContext) {
     }
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ success: false, message: `unexpected route ${path}` }) })
   })
-  return { content: () => content, disconnect: (value: boolean) => { disconnected = value } }
+  return {
+    content: () => content,
+    disconnect: (value: boolean) => { disconnected = value },
+    guide: () => guide,
+    positions: () => positions,
+  }
 }
 
 test('two tabs do not overwrite each other and can compare after conflict', async ({ context }) => {
@@ -183,4 +201,41 @@ test('a font file supplies its real family to Word without uploading font bytes'
   await download
   expect(new URL(exportUrl).searchParams.get('bodyFont')).toBe('Vazirmatn')
   expect(exportUrl).not.toContain('QalamFont')
+})
+
+test('a proposal can be excluded for this book only and the exception reaches the server', async ({ context }) => {
+  const server = await mockBookApi(context, { content: '<p>ي ك می رود،این متن است!</p>' })
+  const page = await context.newPage()
+  await page.goto(`/editor/${bookId}`)
+  await expect(page.getByRole('textbox', { name: 'متن سند' })).toBeVisible()
+
+  const cards = page.locator('article[aria-busy]')
+  await expect(cards.first()).toBeVisible()
+  const total = await cards.count()
+
+  // فقط پیشنهادهایی که استثنای عبارت واقعاً آن‌ها را حذف می‌کند دکمهٔ استثنا دارند؛
+  // پیشنهادهای نقطه‌گذاری تنها عمداً این دکمه را نشان نمی‌دهند.
+  let excluded = false
+  for (let index = 0; index < total && !excluded; index += 1) {
+    const card = cards.nth(index)
+    await card.locator('button[aria-expanded]').click()
+    const action = card.getByRole('button', { name: 'این عبارت در این کتاب استثنا شود' })
+    if (await action.isVisible()) {
+      await action.click()
+      excluded = true
+    } else {
+      await card.locator('button[aria-expanded]').click()
+    }
+  }
+  expect(excluded).toBe(true)
+
+  await expect.poll(() => server.guide().protectedTerms.length).toBe(1)
+  expect(server.guide().protectedTerms[0]!.length).toBeGreaterThan(0)
+  await expect(page.getByRole('status').filter({ hasText: 'در استثناهای این کتاب ثبت شد' })).toBeVisible()
+  await expect.poll(() => server.positions().length).toBeGreaterThan(0)
+
+  // واگردانی از همان اعلان باید استثنا را از سرور هم بردارد.
+  await page.getByRole('button', { name: 'واگردانی' }).click()
+  await expect.poll(() => server.guide().protectedTerms.length).toBe(0)
+  await expect(page.getByRole('status').filter({ hasText: 'در استثناهای این کتاب ثبت شد' })).toBeHidden()
 })

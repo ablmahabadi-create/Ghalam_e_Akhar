@@ -44,6 +44,8 @@ export function SuggestionPanel({
   onActivate,
   onAccept,
   onDismiss,
+  onException,
+  exceptionTermFor,
   onApplyRewrite,
   documentId,
   className,
@@ -67,6 +69,10 @@ export function SuggestionPanel({
   onActivate: (id: string) => void
   onAccept: (suggestion: DocumentSuggestion) => void
   onDismiss: (suggestion: DocumentSuggestion) => void
+  /** در ویرایشگر کتاب: افزودن عبارت به استثناهای همان کتاب. */
+  onException?: (suggestion: DocumentSuggestion) => void
+  /** عبارت پیشنهادی برای استثنا؛ اگر عبارت نتواند همین پیشنهاد را حذف کند null. */
+  exceptionTermFor?: (suggestion: DocumentSuggestion) => string | null
   onApplyRewrite: (text: string) => Promise<void>
   documentId: string
   className?: string
@@ -171,6 +177,9 @@ export function SuggestionPanel({
                     onActivate={() => onActivate(suggestion.id)}
                     onAccept={() => onAccept(suggestion)}
                     onDismiss={() => onDismiss(suggestion)}
+                    onException={onException && exceptionTermFor?.(suggestion)
+                      ? () => onException(suggestion)
+                      : undefined}
                   />
                 </div>
               ))

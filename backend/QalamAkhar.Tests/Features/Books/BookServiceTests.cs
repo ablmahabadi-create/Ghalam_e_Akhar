@@ -57,7 +57,7 @@ public sealed class BookServiceTests
             storage,
             new DocxBookExporter(),
             new BookProcessingChannel(),
-            new UpdateProgressRequestValidator());
+            new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
 
         return (service, db, storage);
     }
@@ -174,9 +174,52 @@ public sealed class BookServiceTests
             CollectionAssert.AreEqual(new[] { "نام خاص" }, loaded.ProtectedTerms.ToArray());
             await Assert.ThrowsExceptionAsync<ConflictException>(() => service.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, Array.Empty<string>(), defaults.Revision)));
             await Assert.ThrowsExceptionAsync<ValidationException>(() => service.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, new[] { "دو\nخط" }, loaded.Revision)));
-            var other = new BookService(db, new FakeCurrentUser(Guid.NewGuid()), new DateTimeService(), storage, new DocxBookExporter(), new BookProcessingChannel(), new UpdateProgressRequestValidator());
+            var other = new BookService(db, new FakeCurrentUser(Guid.NewGuid()), new DateTimeService(), storage, new DocxBookExporter(), new BookProcessingChannel(), new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
             await Assert.ThrowsExceptionAsync<NotFoundException>(() => other.GetStyleGuideAsync(bookId));
             await Assert.ThrowsExceptionAsync<NotFoundException>(() => other.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, Array.Empty<string>(), loaded.Revision)));
+        }
+    }
+
+    [TestMethod]
+    public async Task EditorPosition_IsValidatedSavedAndOfferedAsResumePoint()
+    {
+        var (service, db, storage) = CreateService();
+        using (db)
+        {
+            var (bookId, _) = await SeedChunkedBookAsync(db, storage, BuildDocx(body => body.Append(new Paragraph(new Run(new Text("نمونه"))))));
+            Assert.IsNull(await service.GetResumePointAsync(), "پیش از بازکردن کتاب هیچ نقطهٔ ادامه‌ای نباید وجود داشته باشد.");
+
+            var status = await service.UpdatePositionAsync(bookId, new UpdateEditorPositionRequest(0, 12, 0.5));
+            Assert.AreEqual(12, status.EditorCursorOffset);
+            Assert.AreEqual(0.5, status.EditorScrollRatio);
+            Assert.IsNotNull(status.LastOpenedAtUtc);
+
+            var point = await service.GetResumePointAsync();
+            Assert.IsNotNull(point);
+            Assert.AreEqual(bookId, point!.BookId);
+            Assert.AreEqual(0, point.ChunkIndex);
+            Assert.AreEqual("فصل آزمایشی", point.ChunkTitle);
+            Assert.AreEqual(12, point.CursorOffset);
+            Assert.AreEqual(0.5, point.ScrollRatio);
+            Assert.AreEqual("کتاب آزمایشی", point.Title);
+
+            await Assert.ThrowsExceptionAsync<ValidationException>(() =>
+                service.UpdatePositionAsync(bookId, new UpdateEditorPositionRequest(1, 0, 0)));
+            await Assert.ThrowsExceptionAsync<ValidationException>(() =>
+                service.UpdatePositionAsync(bookId, new UpdateEditorPositionRequest(0, -1, 0)));
+            await Assert.ThrowsExceptionAsync<ValidationException>(() =>
+                service.UpdatePositionAsync(bookId, new UpdateEditorPositionRequest(0, 0, 1.5)));
+
+            var other = new BookService(db, new FakeCurrentUser(Guid.NewGuid()), new DateTimeService(), storage, new DocxBookExporter(), new BookProcessingChannel(), new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
+            await Assert.ThrowsExceptionAsync<NotFoundException>(() =>
+                other.UpdatePositionAsync(bookId, new UpdateEditorPositionRequest(0, 0, 0)));
+            Assert.IsNull(await other.GetResumePointAsync(), "نقطهٔ ادامهٔ هر کاربر فقط برای خودش است.");
+
+            // کتابِ در سطل زباله نباید کاربر را به ادامهٔ کار دعوت کند.
+            await service.DeleteAsync(bookId);
+            Assert.IsNull(await service.GetResumePointAsync());
+            await service.RestoreAsync(bookId);
+            Assert.IsNotNull(await service.GetResumePointAsync());
         }
     }
 
@@ -249,7 +292,7 @@ public sealed class BookServiceTests
             storage,
             new DocxBookExporter(),
             new BookProcessingChannel(),
-            new UpdateProgressRequestValidator());
+            new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
 
         var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
 

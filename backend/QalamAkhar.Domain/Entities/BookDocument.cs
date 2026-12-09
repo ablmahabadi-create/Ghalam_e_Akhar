@@ -31,6 +31,15 @@ public class BookDocument : SoftDeletableEntity
     /// <summary>آخرین چانکی که کاربر روی آن کار می‌کرده (برای ادامهٔ ویرایش).</summary>
     public int LastEditedChunkIndex { get; set; }
 
+    /// <summary>زمان آخرین بازکردن کتاب برای ادامهٔ کار در نشست بعد.</summary>
+    public DateTime? LastOpenedAtUtc { get; set; }
+
+    /// <summary>جای مکان‌نما در متن سادهٔ چانک جاری (آفست UTF-16).</summary>
+    public int EditorCursorOffset { get; set; }
+
+    /// <summary>نسبت پیمایش عمودی صفحه (۰ تا ۱) برای بازگرداندن همان نمای قبلی.</summary>
+    public double EditorScrollRatio { get; set; }
+
     /// <summary>وضعیت پردازش کتاب.</summary>
     public BookDocumentStatus Status { get; set; } = BookDocumentStatus.Uploaded;
 

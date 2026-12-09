@@ -99,3 +99,30 @@ export function countWords(text: string): number {
   const matches = text.match(/[\p{L}\p{N}]+(?:[\u200C'’][\p{L}\p{N}]+)*/gu)
   return matches ? matches.length : 0
 }
+
+/**
+ * موقعیت ویرایشگر برای یک آفست متن ساده. آفست در محدودهٔ متن نگه داشته می‌شود
+ * تا نقطهٔ ذخیره‌شده پس از ویرایش‌های کوچک نیز امن و قابل استفاده بماند.
+ */
+export function editorPositionForPlainOffset(map: EditorTextMap, offset: number): number | null {
+  if (map.positions.length === 0) return null
+  const index = Math.max(0, Math.min(map.positions.length - 1, Math.trunc(offset)))
+  return map.positions[index] ?? null
+}
+
+/** آفست متن ساده برای موقعیت مکان‌نما؛ مبنای ذخیرهٔ «ادامه از همان‌جا». */
+export function plainOffsetForEditorPosition(map: EditorTextMap, position: number): number {
+  let low = 0
+  let high = map.positions.length - 1
+  let found = 0
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    if ((map.positions[middle] ?? 0) <= position) {
+      found = middle
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return found
+}

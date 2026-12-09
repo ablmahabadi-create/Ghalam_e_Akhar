@@ -1,7 +1,7 @@
 'use client'
 
 import { useId } from 'react'
-import { Check, ChevronDown, Info, Minus, Plus } from 'lucide-react'
+import { Check, ChevronDown, Info, Minus, Plus, ShieldOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CATEGORY_META } from '@/lib/documents/categories'
 import { changeLabel, suggestionPreview } from '@/lib/documents/suggestion-preview'
@@ -20,6 +20,7 @@ export function SuggestionCard({
   onActivate,
   onAccept,
   onDismiss,
+  onException,
 }: {
   suggestion: DocumentSuggestion
   textMap: EditorTextMap | null
@@ -30,6 +31,8 @@ export function SuggestionCard({
   onActivate: () => void
   onAccept: () => void
   onDismiss: () => void
+  /** وقتی کتاب مشخص است: این عبارت دیگر در همین کتاب پیشنهاد نگیرد. */
+  onException?: () => void
 }) {
   const detailsId = useId()
   const meta = CATEGORY_META[suggestion.categoryKey]
@@ -137,6 +140,25 @@ export function SuggestionCard({
                 حفظ متن فعلی
               </button>
             </div>
+            {onException && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onException}
+                  className={cn(
+                    'inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-q-line bg-q-canvas px-3 text-xs font-medium text-q-soft transition-colors hover:border-q-brand/60 hover:text-q-brand-ink disabled:opacity-60',
+                    focusRing,
+                  )}
+                >
+                  <ShieldOff aria-hidden="true" className="size-4" />
+                  این عبارت در این کتاب استثنا شود
+                </button>
+                <p className="mt-1.5 text-[10.5px] leading-5 text-q-faint">
+                  بعد از این، برای همین عبارت در این کتاب پیشنهادی نشان داده نمی‌شود. از «شیوه‌نامهٔ کتاب» می‌توانید بازگردانید.
+                </p>
+              </div>
+            )}
           </>
         )}
       </div>

@@ -27,7 +27,22 @@ public sealed record BookStatusDto(
     int ProcessedChunks,
     int ProgressPercent,
     int LastEditedChunkIndex,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    int EditorCursorOffset = 0,
+    double EditorScrollRatio = 0,
+    DateTime? LastOpenedAtUtc = null);
+
+/// <summary>نقطهٔ ادامهٔ کار: آخرین کتابی که کاربر در آن بوده است.</summary>
+public sealed record EditorResumePointDto(
+    Guid BookId,
+    string Title,
+    BookDocumentStatus Status,
+    int ChunkIndex,
+    string? ChunkTitle,
+    int TotalChunks,
+    int CursorOffset,
+    double ScrollRatio,
+    DateTime LastOpenedAtUtc);
 
 /// <summary>یک پیشنهاد ویرایشی چانک.</summary>
 public sealed record ChunkSuggestionDto(
@@ -54,6 +69,9 @@ public sealed record BookChunkDto(
 
 /// <summary>درخواست ثبت آخرین چانک در حال ویرایش.</summary>
 public sealed record UpdateProgressRequest(int LastEditedChunkIndex, bool? IsReviewed = null);
+
+/// <summary>ثبت جای دقیق کار در ویرایشگر برای ادامهٔ نشست بعد.</summary>
+public sealed record UpdateEditorPositionRequest(int ChunkIndex, int CursorOffset, double ScrollRatio);
 
 /// <summary>نتیجهٔ تصمیم دربارهٔ یک پیشنهاد.</summary>
 public sealed record SuggestionDecisionDto(
