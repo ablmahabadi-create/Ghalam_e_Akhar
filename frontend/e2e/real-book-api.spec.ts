@@ -85,6 +85,17 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
     const response = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
     return ((await response.json()).data as { plainText: string }).plainText
   }).toBe('ذخیرهٔ نخست در پایگاه داده')
+  // The section listing must reflect the same saved text as the editor, and
+  // legacy suggestion endpoints must not modify a separate stale copy.
+  const chunkAfterSave = await request.get(`http://127.0.0.1:5000/api/books/${bookId}/chunks`, { headers })
+  const currentChunk = ((await chunkAfterSave.json()).data as { id: string; editedText: string }[]).find((item) => item.id === chunks[0]!.id)!
+  expect(currentChunk.editedText).toBe('ذخیرهٔ نخست در پایگاه داده')
+  for (const decision of ['accept', 'dismiss']) {
+    const legacy = await request.post(`http://127.0.0.1:5000/api/books/${bookId}/chunks/${chunks[0]!.id}/suggestions/00000000-0000-0000-0000-000000000001/${decision}`, { headers })
+    expect(legacy.status()).toBe(409)
+  }
+  const afterLegacy = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
+  expect(((await afterLegacy.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ نخست در پایگاه داده')
   await secondEditor.fill('ویرایش زبانهٔ دوم')
   const conflict = second.getByRole('region', { name: 'حل تعارض ذخیره' })
   await expect(conflict).toBeVisible()

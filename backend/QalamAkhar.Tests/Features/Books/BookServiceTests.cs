@@ -181,69 +181,57 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
-    public async Task DecideSuggestion_Accept_ShouldRebuildEditedTextWithoutBreakingOtherOffsets()
+    public async Task LegacySuggestionDecisions_AreBlockedWithoutChangingAnyBookText()
     {
         var (service, db, storage) = CreateService();
-        var docx = BuildDocx(body =>
+        using (db)
         {
-            body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
-            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
-        });
-        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
-
-        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
-        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true);
-
-        Assert.AreEqual(SuggestionStatus.Accepted, decision.Status);
-        Assert.AreEqual($"این جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.", decision.EditedText);
-
-        // متن ویراسته در پایگاه داده هم ذخیره شده باشد.
-        var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
-        Assert.AreEqual(decision.EditedText, chunk.EditedText);
-
-        // پذیرش پیشنهاد دوم روی آفست پیش از خودش باید بدون تداخل کار کند.
-        var second = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 20);
-        var decision2 = await service.DecideSuggestionAsync(bookId, chunkId, second.Id, accept: true);
-        Assert.AreEqual($"این جملهٔ اول است.{ParagraphSeparator}کتاب در حال ویرایش است.", decision2.EditedText);
+            var source = BuildDocx(body =>
+            {
+                body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
+                body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
+            });
+            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
+            var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
+            var suggestion = await db.ChunkSuggestions.FirstAsync(s => s.BookChunkId == chunkId);
+            var editor = new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>" };
+            db.Documents.Add(editor);
+            await db.SaveChangesAsync();
+            var originalRevision = editor.ContentRevision;
+            foreach (var accept in new[] { true, false })
+                await Assert.ThrowsExceptionAsync<ConflictException>(() => service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept));
+            Assert.AreEqual(SuggestionStatus.Pending, suggestion.Status);
+            Assert.IsNull(chunk.EditedText);
+            Assert.AreEqual(originalRevision, editor.ContentRevision);
+            Assert.AreEqual("<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>", editor.Content);
+            var listed = (await service.GetChunksAsync(bookId)).Single();
+            Assert.AreEqual("ویرایش جدید\n\nکتاب ویرایش شد.", listed.EditedText);
+            var (bytes, _, _) = await service.ExportAsync(bookId);
+            using var output = new MemoryStream(bytes);
+            using var word = WordprocessingDocument.Open(output, false);
+            var paragraphs = word.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().ToList();
+            Assert.AreEqual("ویرایش جدید", paragraphs[0].InnerText);
+            Assert.AreEqual("کتاب ویرایش شد.", paragraphs[1].InnerText);
+        }
     }
 
     [TestMethod]
-    public async Task DecideSuggestion_Accept_ShouldWorkForChunkOpenedInEditor()
+    public async Task DivergentLegacyAndEditorEdits_StopExportWithoutDiscardingEither()
     {
         var (service, db, storage) = CreateService();
-        var docx = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("متن آزمایشی")))));
-        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
-        db.Documents.Add(new QalamAkhar.Domain.Entities.Document
+        using (db)
         {
-            BookChunkId = chunkId,
-            UserId = Guid.Parse(CurrentUserId),
-            Title = "فصل آزمایشی",
-            Content = "<p>متن آزمایشی</p>"
-        });
-        await db.SaveChangesAsync();
-
-        var suggestion = await db.ChunkSuggestions.FirstAsync(item => item.BookChunkId == chunkId);
-        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true);
-
-        Assert.AreEqual(SuggestionStatus.Accepted, decision.Status);
-    }
-
-    [TestMethod]
-    public async Task DecideSuggestion_Dismiss_ShouldKeepTextUnchanged()
-    {
-        var (service, db, storage) = CreateService();
-        var docx = BuildDocx(body =>
-        {
-            body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
-            body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
-        });
-        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
-
-        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
-        var decision = await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: false);
-
-        Assert.AreEqual(SuggestionStatus.Dismissed, decision.Status);
-        Assert.AreEqual($"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.", decision.EditedText);
+            var source = BuildDocx(body => { body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است.")))); body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است.")))); });
+            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
+            var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
+            chunk.EditedText = "نسخه قدیمی\n\nکتاب قدیمی";
+            var editor = new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>نسخه جدید</p><p>کتاب جدید</p>" };
+            db.Documents.Add(editor);
+            await db.SaveChangesAsync();
+            await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
+            Assert.AreEqual("نسخه قدیمی\n\nکتاب قدیمی", chunk.EditedText);
+            Assert.AreEqual("<p>نسخه جدید</p><p>کتاب جدید</p>", editor.Content);
+        }
     }
 
     [TestMethod]
@@ -306,12 +294,9 @@ public sealed class BookServiceTests
         });
         var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
 
-        // پیشنهاد سوم برای پاراگراف جدول — نباید پذیرفته شود چون جدول نباید تغییر کند؛ در واقع
-        // آفست‌ها به متن چانک اشاره دارند و جدول در متن چانک نیست (متن چانک دو پاراگراف بدنه است).
-        var first = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
-        var second = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 20);
-        await service.DecideSuggestionAsync(bookId, chunkId, first.Id, accept: true);
-        await service.DecideSuggestionAsync(bookId, chunkId, second.Id, accept: true);
+        // Current editor content is the source used for the export.
+        db.Documents.Add(new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>این جملهٔ اول است.</p><p>کتاب در حال ویرایش است.</p>" });
+        await db.SaveChangesAsync();
 
         var (content, fileName, contentType) = await service.ExportAsync(bookId);
 
@@ -388,11 +373,7 @@ public sealed class BookServiceTests
         });
         var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
 
-        // هر دو پیشنهاد رد می‌شوند؛ خروجی باید عین فایل اصلی باشد.
-        foreach (var suggestion in await db.ChunkSuggestions.Where(s => s.BookChunkId == chunkId).ToListAsync())
-        {
-            await service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: false);
-        }
+        // No edit has been made; original text should remain unchanged.
 
         var (content, _, _) = await service.ExportAsync(bookId);
 
