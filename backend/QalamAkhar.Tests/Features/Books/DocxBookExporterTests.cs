@@ -30,7 +30,7 @@ public sealed class DocxBookExporterTests
     }
 
     [TestMethod]
-    public void Export_ShouldKeepFormattingOfUntouchedRuns()
+    public void Export_ShouldKeepRunEmphasisAndApplyPublisherTypography()
     {
         var docx = BuildDocx(body =>
         {
@@ -61,15 +61,17 @@ public sealed class DocxBookExporterTests
         var runs = paragraph.Descendants<Run>().ToList();
         Assert.AreEqual(3, runs.Count, "هیچ Runی نباید حذف یا اضافه شود.");
 
-        // Run بولد/ایتالیک با فونت و اندازهٔ اختصاصی خودش دست‌نخورده است.
+        // تأکید درون‌خطی حفظ می‌شود، اما قالب ناشر فونت و اندازه را تغییر می‌دهد.
         var keyword = runs.Single(run => run.InnerText == "کلیدواژه");
         Assert.IsNotNull(keyword.RunProperties?.Bold);
         Assert.IsNotNull(keyword.RunProperties?.Italic);
-        Assert.AreEqual("Arial", keyword.RunProperties?.RunFonts?.Ascii?.Value);
-        Assert.AreEqual("28", keyword.RunProperties?.FontSize?.Val?.Value);
+        Assert.AreEqual("IRLotus", keyword.RunProperties?.RunFonts?.Ascii?.Value);
+        Assert.AreEqual("26", keyword.RunProperties?.FontSize?.Val?.Value);
 
-        // Run پایانی بدون قالب باقی مانده و پسوند متنش حفظ شده است.
-        Assert.IsNull(runs[^1].RunProperties);
+        // قالب ناشر به Run پایانی نیز اعمال می‌شود، ولی متن و تأکید آن تغییر نمی‌کند.
+        Assert.IsNotNull(runs[^1].RunProperties);
+        Assert.IsNull(runs[^1].RunProperties?.Bold);
+        Assert.IsNull(runs[^1].RunProperties?.Italic);
         Assert.AreEqual(" پایان", runs[^1].InnerText);
     }
 

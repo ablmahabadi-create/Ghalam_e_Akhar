@@ -49,6 +49,14 @@ test('template conversion maps page, body, headings, and print controls', () => 
   assert.equal(settings.numbering.enabled, true)
 })
 
+test('manual list numbering rules do not disable page numbers', () => {
+  const template = getTemplateById('persian-raqi-research')
+  assert.ok(template)
+  assert.equal(template.rules.forbidAutoNumbering, true)
+  assert.equal(templateToPrintSettings(template).numbering.enabled, true)
+  assert.equal(templateToPrintSettings({ ...template, rules: { ...template.rules, forbidAutoNumbering: false } }).numbering.enabled, true)
+})
+
 test('print settings round-trip into a valid custom template', () => {
   const template = printSettingsToTemplate(DEFAULT_PRINT_SETTINGS, {
     name: 'قالب آزمایشی', language: 'persian', bookType: 'research', bookSize: 'raqi',

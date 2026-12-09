@@ -29,11 +29,22 @@ function describeChange(original: string, suggested: string) {
 
 type ProtectedRange = { start: number; end: number }
 
-function processWithProtectedRanges(text: string, protectedRanges: ProtectedRange[], contextualPrefixes: boolean): string {
+function mergeProtectedRanges(text: string, ranges: ProtectedRange[]): ProtectedRange[] {
+  const sorted = ranges
+    .filter(({ start, end }) => Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= text.length)
+    .map(({ start, end }) => ({ start, end }))
+    .sort((left, right) => left.start - right.start || left.end - right.end)
+  const merged: ProtectedRange[] = []
+  for (const range of sorted) {
+    const last = merged.at(-1)
+    if (last && range.start <= last.end) last.end = Math.max(last.end, range.end)
+    else merged.push(range)
+  }
+  return merged
+}
+
+function processWithProtectedRanges(text: string, ranges: ProtectedRange[], contextualPrefixes: boolean): string {
   const process = (value: string) => virastar.process(value, contextualPrefixes ? { replacePrefixSpacing: false } : undefined)
-  const ranges = protectedRanges
-    .filter((range) => range.start >= 0 && range.end > range.start && range.end <= text.length)
-    .sort((left, right) => left.start - right.start)
   if (ranges.length === 0) return process(text)
 
   let result = ''
@@ -63,7 +74,8 @@ export function proofreadWithVirastar(
 ): DocumentSuggestion[] {
   if (!text) return []
 
-  const corrected = processWithProtectedRanges(text, protectedRanges, contextualPrefixes)
+  const ranges = mergeProtectedRanges(text, protectedRanges)
+  const corrected = processWithProtectedRanges(text, ranges, contextualPrefixes)
   if (corrected === text) return []
 
   const suggestions: DocumentSuggestion[] = []
@@ -106,5 +118,10 @@ export function proofreadWithVirastar(
   }
   flush()
 
-  return suggestions
+  // Diff alignment can otherwise place an edit inside repeated protected text,
+  // even though the placeholder was restored unchanged. Fail closed at boundaries.
+  return suggestions.filter((item) => !ranges.some(({ start, end }) =>
+    item.startOffset === item.endOffset
+      ? item.startOffset >= start && item.startOffset <= end
+      : item.startOffset < end && item.endOffset > start))
 }

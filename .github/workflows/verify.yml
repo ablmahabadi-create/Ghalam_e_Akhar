@@ -1,0 +1,77 @@
+name: Verify book editing
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:proofreading
+      - run: pnpm run test:print-templates
+      - run: pnpm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qalamakhar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qalamakhar"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=qalamakhar;Username=postgres;Password=postgres
+      AdminSeed__Password: Qalam@1404
+      ASPNETCORE_ENVIRONMENT: Development
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run backend tests
+        shell: bash
+        run: |
+          set +e
+          dotnet test QalamAkhar.slnx --configuration Release > test-output.log 2>&1
+          result=$?
+          cat test-output.log
+          if [ "$result" -ne 0 ]; then
+            # Surface useful diagnostics in check annotations as well as logs.
+            grep -iE 'error|failed|exception' test-output.log | tail -n 20 | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$result"

@@ -26,10 +26,11 @@ import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
 import { deleteBook, downloadBookExport } from '@/lib/api/books'
-import { buildTextMap, countWords, resolveSuggestionRange } from '@/lib/documents/text-map'
+import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
 import { acknowledgeRecoveryDraft, readRecoveryDraft, writeRecoveryDraft } from '@/lib/documents/recovery-draft'
-import { proofreadWithVirastar, VIRASTAR_RULE } from '@/lib/proofreading/virastar'
-import { COMPOUND_WORD_RULE, findCompoundSuggestions, preservesLexicalHalfSpace } from '@/lib/proofreading/compound-words'
+import { VIRASTAR_RULE } from '@/lib/proofreading/virastar'
+import { COMPOUND_WORD_RULE } from '@/lib/proofreading/compound-words'
+import { proofreadBookText, suggestionsOverlap } from '@/lib/proofreading/book-proofreading'
 import { loadPersianLexicon, type PersianLexicon } from '@/lib/proofreading/persian-lexicon'
 import {
   acceptSuggestion,
@@ -75,11 +76,6 @@ function isLocalSuggestion(suggestion: DocumentSuggestion) {
 
 function localSuggestionKey(suggestion: DocumentSuggestion) {
   return JSON.stringify([suggestion.ruleId, suggestion.startOffset, suggestion.originalText, suggestion.suggestedText])
-}
-
-function suggestionsOverlap(first: DocumentSuggestion, second: DocumentSuggestion) {
-  if (first.startOffset === second.startOffset) return true
-  return first.startOffset < second.endOffset && second.startOffset < first.endOffset
 }
 
 /** تخمین زمان مطالعه پیش از اولین تحلیل. */
@@ -150,6 +146,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const highlightRef = useRef<HighlightState>({ suggestions, activeId: null })
   const [dismissedLocal, setDismissedLocal] = useState<ReadonlySet<string>>(() => new Set())
   const [lexicon, setLexicon] = useState<PersianLexicon>()
+  const [lexiconUnavailable, setLexiconUnavailable] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -157,6 +154,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (mounted) setLexicon(data)
     }).catch((cause: unknown) => {
       console.warn('Could not load the Persian proofreading lexicon', cause)
+      if (mounted) setLexiconUnavailable(true)
     })
     return () => { mounted = false }
   }, [])
@@ -319,15 +317,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const previewTextMap = useMemo(() => editorDoc ? buildTextMap(editorDoc) : null, [editorDoc])
   const localSuggestions = useMemo(() => {
     if (!previewTextMap) return []
-    const { protectedRanges } = previewTextMap
-    const text = previewTextMap.text.replace(/\n$/, '')
-    const compounds = findCompoundSuggestions({ text, protectedRanges }, lexicon)
-    return [
-      ...compounds,
-      ...proofreadWithVirastar(text, protectedRanges, true).filter((item) =>
-        !preservesLexicalHalfSpace(text, item, lexicon) &&
-        !compounds.some((compound) => suggestionsOverlap(compound, item))),
-    ]
+    return proofreadBookText(previewTextMap, lexicon)
   }, [previewTextMap, lexicon])
   const reviewSuggestions = useMemo(() => [
     ...localSuggestions.filter((item) => !dismissedLocal.has(localSuggestionKey(item))),
@@ -447,6 +437,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     try {
       const { state, view } = editor
       const map = buildTextMap(state.doc)
+      if (!isSuggestionSnapshotCurrent(previewTextMap?.text, map)) {
+        throw new Error('متن پس از نمایش پیشنهادها تغییر کرده است؛ پیشنهادهای تازه را بررسی کنید.')
+      }
       const edits = reviewSuggestions.map((suggestion) => {
         const range = resolveSuggestionRange(map, suggestion)
         if (!range) throw new Error('یکی از پیشنهادها با متن فعلی هم‌خوان نیست. فهرست پیشنهادها را دوباره بررسی کنید.')
@@ -481,7 +474,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     } finally {
       setApplyingAll(false)
     }
-  }, [editor, book, bookChunk, applyingAll, busyId, reviewSuggestions, persistContent, onBookChunkChange])
+  }, [editor, book, bookChunk, applyingAll, busyId, reviewSuggestions, previewTextMap, persistContent, onBookChunkChange])
 
   const handleAccept = useCallback(
     async (suggestion: DocumentSuggestion) => {
@@ -491,7 +484,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
       try {
         if (book && bookChunk) {
-          const range = resolveSuggestionRange(buildTextMap(editor.state.doc), suggestion)
+          const map = buildTextMap(editor.state.doc)
+          if (!isSuggestionSnapshotCurrent(previewTextMap?.text, map)) {
+            throw new Error('متن پس از نمایش پیشنهاد تغییر کرده است؛ پیشنهادهای تازه را بررسی کنید.')
+          }
+          const range = resolveSuggestionRange(map, suggestion)
           if (!range) throw new Error('این پیشنهاد با متن فعلی هم‌خوان نیست؛ بخش را دوباره باز کنید.')
           if (suggestion.suggestedText.includes('\n')) {
             const applied = editor.commands.insertContentAt(range, toInsertContent(suggestion.suggestedText))
@@ -549,7 +546,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         setBusyId(null)
       }
     },
-    [book, bookChunk, documentId, editor, onBookChunkChange, persistContent, scheduleAnalysis],
+    [book, bookChunk, documentId, editor, onBookChunkChange, persistContent, previewTextMap, scheduleAnalysis],
   )
 
   const handleDismiss = useCallback(
@@ -728,6 +725,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         {renderNavigation?.(flushSave)}
 
         {localBackupFailed && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">ذخیرهٔ پشتیبان در مرورگر در دسترس نیست. به وضعیت ذخیره در سرور توجه کنید.</p>}
+        {book && lexiconUnavailable && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">واژه‌نامهٔ فارسی بارگذاری نشد؛ برخی پیشنهادهای نیم‌فاصله و واژه‌های مرکب در دسترس نیستند. اتصال را بررسی و صفحه را دوباره باز کنید.</p>}
         {conflictingDraft !== null && (
           <div className="q-no-print flex flex-wrap items-center gap-2 border-b border-q-line px-4 py-2 text-xs">
             <p role="status">یک پیش‌نویس محلی وجود دارد و متن روی سرور هم تغییر کرده است.</p>

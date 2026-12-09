@@ -21,14 +21,15 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
     positions.push(position)
   }
 
-  const walk = (node: ProseMirrorNode, position: number): void => {
+  const walk = (node: ProseMirrorNode, position: number, inCodeBlock = false): void => {
+    const protectedCode = inCodeBlock || node.type.spec.code === true
     if (node.isText) {
       const value = node.text ?? ''
       const start = text.length
       for (let index = 0; index < value.length; index += 1) {
         push(value[index] ?? '', position + index)
       }
-      if (node.marks.some((mark) => mark.type.name === 'code')) {
+      if (protectedCode || node.marks.some((mark) => mark.type.name === 'code')) {
         protectedRanges.push({ start, end: text.length })
       }
       return
@@ -44,7 +45,7 @@ export function buildTextMap(doc: ProseMirrorNode): EditorTextMap {
     }
 
     node.forEach((child, offset) => {
-      walk(child, position + 1 + offset)
+      walk(child, position + 1 + offset, protectedCode)
     })
 
     if (node.isTextblock) {
@@ -70,10 +71,12 @@ function toRange(map: EditorTextMap, start: number, end: number): { from: number
   return { from, to: last + 1 }
 }
 
-/**
- * یافتن بازهٔ یک پیشنهاد در سند.
- * ابتدا آفست سرور آزموده می‌شود و در صورت ناهم‌خوانی، نزدیک‌ترین تکرار متن اصلی انتخاب می‌شود.
- */
+/** متن زمان تولید پیشنهاد باید با متن فعلی یکسان باشد، حتی برای درج بدون متن اصلی. */
+export function isSuggestionSnapshotCurrent(snapshot: string | undefined, current: EditorTextMap): boolean {
+  return snapshot !== undefined && snapshot === current.text
+}
+
+/** یافتن بازهٔ پیشنهاد فقط در آفست اصلی؛ جابه‌جایی به متن تکراری امن نیست. */
 export function resolveSuggestionRange(
   map: EditorTextMap,
   suggestion: { startOffset: number; endOffset?: number; originalText: string },
@@ -86,25 +89,9 @@ export function resolveSuggestionRange(
     return { from: anchor, to: anchor }
   }
 
-  if (map.text.slice(hint, hint + originalText.length) === originalText) {
-    return toRange(map, hint, hint + originalText.length)
-  }
-
-  let best = -1
-  let bestDistance = Number.POSITIVE_INFINITY
-  let cursor = map.text.indexOf(originalText)
-
-  while (cursor >= 0) {
-    const distance = Math.abs(cursor - hint)
-    if (distance < bestDistance) {
-      bestDistance = distance
-      best = cursor
-    }
-    cursor = map.text.indexOf(originalText, cursor + 1)
-  }
-
-  if (best < 0) return null
-  return toRange(map, best, best + originalText.length)
+  if (hint < 0 || (suggestion.endOffset !== undefined && suggestion.endOffset !== hint + originalText.length)) return null
+  if (map.text.slice(hint, hint + originalText.length) !== originalText) return null
+  return toRange(map, hint, hint + originalText.length)
 }
 
 /** شمارش واژه‌های متن با در نظر گرفتن نیم‌فاصله. */

@@ -7,7 +7,10 @@ or accept pending editorial suggestions.
 Set `PublisherExport__Language` to `fa` or `ar` and
 `PublisherExport__Trim` to `raqei` or `vaziri` to configure the export
 profile for an installation. Without overrides the exporter reads the document
-default language and page size; the fallback is Persian, raqei.
+default language and page size; the fallback is Persian, raqei. Publisher export
+changes fonts, font sizes and paragraph/page layout even for unedited text; it
+is not a formatting-preserving export mode. Existing bold, italic and color
+are tested for ordinary body runs, but users should review the result.
 
 Paragraph roles come from Word style names or identifiers. For special
 paragraphs, use `QuranVerse`, `Formula`, `Arabic`, `Quote`, `PartNumber`,

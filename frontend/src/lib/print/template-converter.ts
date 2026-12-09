@@ -53,7 +53,8 @@ export function templateToPrintSettings(template: BookTemplate): PrintSettings {
       ...DEFAULT_PRINT_SETTINGS.header,
       enabled: true,
     },
-    numbering: { ...DEFAULT_PRINT_SETTINGS.numbering, enabled: !template.rules.forbidAutoNumbering, format: 'plain' },
+    // The template's manual numbering rule concerns lists, not page numbers.
+    numbering: { ...DEFAULT_PRINT_SETTINGS.numbering, format: 'plain' },
     paper: { ...DEFAULT_PRINT_SETTINGS.paper, tone: 'white', texture: false },
   }
 }
