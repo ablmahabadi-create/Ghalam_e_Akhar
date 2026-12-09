@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:proofreading": "node --import tsx --test src/lib/proofreading/virastar.test.ts src/lib/proofreading/compound-words.test.ts src/lib/proofreading/book-proofreading.test.ts src/lib/documents/text-map.test.ts src/lib/documents/book-editor-safety.test.ts",
-    "test:print-templates": "node --import tsx --test src/lib/print/__tests__/templates.test.ts",
+    "test:print-templates": "node --import tsx --test src/lib/print/__tests__/templates.test.ts src/lib/print/__tests__/preview-security.test.ts",
     "test:editor-ui": "node --import tsx --test src/components/editor/versions-dialog.test.tsx src/components/editor/book-style-guide-dialog.test.tsx",
     "test:e2e": "playwright test"
   },
@@ -24,6 +24,7 @@
     "clsx": "2.1.0",
     "date-fns": "3.6.0",
     "diff": "^9.0.0",
+    "dompurify": "3.5.1",
     "lucide-react": "1.87.0",
     "next": "16.5.1",
     "react": "19.2.0",
