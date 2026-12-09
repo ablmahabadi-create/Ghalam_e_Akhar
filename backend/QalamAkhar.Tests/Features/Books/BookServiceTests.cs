@@ -128,6 +128,37 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
+    public async Task StyleGuide_IsBookScopedValidatedAndRejectsStaleRevision()
+    {
+        var (service, db, storage) = CreateService();
+        using (db)
+        {
+            var (bookId, _) = await SeedChunkedBookAsync(db, storage, BuildDocx(body => body.Append(new Paragraph(new Run(new Text("نمونه"))))));
+            var defaults = await service.GetStyleGuideAsync(bookId);
+            Assert.IsTrue(defaults.VirastarEnabled);
+            Assert.IsTrue(defaults.CompoundsEnabled);
+            Assert.AreEqual(0, defaults.ProtectedTerms.Count);
+            var saved = await service.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(false, true, new[] { " نام خاص ", "نام خاص" }, defaults.Revision));
+            Assert.AreNotEqual(defaults.Revision, saved.Revision);
+            Assert.IsFalse(saved.VirastarEnabled);
+            CollectionAssert.AreEqual(new[] { "نام خاص" }, saved.ProtectedTerms.ToArray());
+            var (secondBookId, _) = await SeedChunkedBookAsync(db, storage, BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب دوم"))))));
+            var secondGuide = await service.GetStyleGuideAsync(secondBookId);
+            Assert.IsTrue(secondGuide.VirastarEnabled);
+            Assert.AreEqual(0, secondGuide.ProtectedTerms.Count);
+            db.ChangeTracker.Clear();
+            var loaded = await service.GetStyleGuideAsync(bookId);
+            Assert.AreEqual(saved.Revision, loaded.Revision);
+            CollectionAssert.AreEqual(new[] { "نام خاص" }, loaded.ProtectedTerms.ToArray());
+            await Assert.ThrowsExceptionAsync<ConflictException>(() => service.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, Array.Empty<string>(), defaults.Revision)));
+            await Assert.ThrowsExceptionAsync<ValidationException>(() => service.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, new[] { "دو\nخط" }, loaded.Revision)));
+            var other = new BookService(db, new FakeCurrentUser(Guid.NewGuid()), new DateTimeService(), storage, new DocxBookExporter(), new BookProcessingChannel(), new UpdateProgressRequestValidator());
+            await Assert.ThrowsExceptionAsync<NotFoundException>(() => other.GetStyleGuideAsync(bookId));
+            await Assert.ThrowsExceptionAsync<NotFoundException>(() => other.UpdateStyleGuideAsync(bookId, new UpdateBookStyleGuideRequest(true, true, Array.Empty<string>(), loaded.Revision)));
+        }
+    }
+
+    [TestMethod]
     public async Task DecideSuggestion_Accept_ShouldRebuildEditedTextWithoutBreakingOtherOffsets()
     {
         var (service, db, storage) = CreateService();

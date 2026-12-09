@@ -87,6 +87,22 @@ public sealed class BooksController : ControllerBase
         return Ok(ApiResponse<BookStatusDto>.Ok(result));
     }
 
+    /// <summary>دریافت تنظیمات ویراستاری کتاب.</summary>
+    [HttpGet("{id:guid}/style-guide")]
+    public async Task<ActionResult<IApiResponse<BookStyleGuideDto>>> GetStyleGuide(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _books.GetStyleGuideAsync(id, cancellationToken);
+        return Ok(ApiResponse<BookStyleGuideDto>.Ok(result));
+    }
+
+    /// <summary>ذخیرهٔ تنظیمات ویراستاری کتاب با کنترل بازبینی.</summary>
+    [HttpPut("{id:guid}/style-guide")]
+    public async Task<ActionResult<IApiResponse<BookStyleGuideDto>>> UpdateStyleGuide(Guid id, [FromBody] UpdateBookStyleGuideRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _books.UpdateStyleGuideAsync(id, request, cancellationToken);
+        return Ok(ApiResponse<BookStyleGuideDto>.Ok(result, "شیوه‌نامه ذخیره شد."));
+    }
+
     /// <summary>فهرست چانک‌های کتاب همراه پیشنهادهای ویرایشی.</summary>
     [HttpGet("{id:guid}/chunks")]
     public async Task<ActionResult<IApiResponse<IReadOnlyList<BookChunkDto>>>> GetChunks(

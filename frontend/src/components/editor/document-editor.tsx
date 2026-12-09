@@ -20,12 +20,14 @@ import { loadPrintSettings, MM_TO_PX, savePrintSettings } from '@/lib/print/sett
 import { loadStoredFonts, registerFont } from '@/lib/print/fonts'
 import { GoalsDialog, shouldShowGoalsOnNew } from '@/components/editor/goals-dialog'
 import { VersionsDialog } from '@/components/editor/versions-dialog'
+import { BookStyleGuideDialog } from '@/components/editor/book-style-guide-dialog'
 import { SuggestionHighlight, type HighlightState } from '@/components/editor/suggestion-highlight'
 import { ConfirmDialog } from '@/components/docs/ui'
 import { ErrorBanner } from '@/components/docs/empty-state'
 import { useDocumentCreation } from '@/components/docs/use-document-creation'
 import { useBookUpload } from '@/features/books/use-book-upload'
-import { deleteBook, downloadBookExport } from '@/lib/api/books'
+import { deleteBook, downloadBookExport, getBookStyleGuide } from '@/lib/api/books'
+import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import { ApiError } from '@/lib/api/client'
 import { SaveConflictGate } from '@/lib/documents/save-conflict-gate'
 import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
@@ -131,6 +133,21 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [goalsOpen, setGoalsOpen] = useState(false)
   const [goalsBusy, setGoalsBusy] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
+  const [styleGuideOpen, setStyleGuideOpen] = useState(false)
+  const [styleGuide, setStyleGuide] = useState<BookStyleGuide | null>(null)
+  const [styleGuideError, setStyleGuideError] = useState(false)
+  const [styleGuideRetry, setStyleGuideRetry] = useState(0)
+  const bookId = book?.id
+  useEffect(() => {
+    if (!bookId) return
+    let cancelled = false
+    setStyleGuide(null)
+    setStyleGuideError(false)
+    void getBookStyleGuide(bookId).then((guide) => {
+      if (!cancelled) setStyleGuide(guide)
+    }).catch(() => { if (!cancelled) setStyleGuideError(true) })
+    return () => { cancelled = true }
+  }, [bookId, styleGuideRetry])
   const [panelOpen, setPanelOpen] = useState(false)
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md')
   const [printOpen, setPrintOpen] = useState(false)
@@ -353,9 +370,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const editorDoc = editor?.state.doc
   const previewTextMap = useMemo(() => editorDoc ? buildTextMap(editorDoc) : null, [editorDoc])
   const localSuggestions = useMemo(() => {
-    if (!previewTextMap) return []
-    return proofreadBookText(previewTextMap, lexicon)
-  }, [previewTextMap, lexicon])
+    if (!previewTextMap || (book && !styleGuide)) return []
+    return proofreadBookText(previewTextMap, lexicon, book ? styleGuide ?? undefined : undefined)
+  }, [previewTextMap, lexicon, book, styleGuide])
   const reviewSuggestions = useMemo(() => [
     ...localSuggestions.filter((item) => !dismissedLocal.has(localSuggestionKey(item))),
     ...suggestions.filter((item) => !localSuggestions.some((local) => suggestionsOverlap(local, item))),
@@ -753,6 +770,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         />
 
         {renderNavigation?.(flushSave)}
+        {book && <div className="q-no-print flex flex-wrap items-center gap-2 border-b border-q-line px-4 py-2 text-xs">
+          <button type="button" className="rounded border border-q-line px-2 py-1" disabled={!styleGuide} onClick={() => setStyleGuideOpen(true)}>شیوه‌نامهٔ این کتاب</button>
+          {!styleGuide && !styleGuideError && <span role="status">در حال دریافت شیوه‌نامه؛ پیشنهادها موقتاً نمایش داده نمی‌شوند.</span>}
+          {styleGuideError && <><span role="alert">شیوه‌نامه دریافت نشد؛ پیشنهادها تا دریافت تنظیمات متوقف‌اند.</span><button type="button" className="underline" onClick={() => setStyleGuideRetry((value) => value + 1)}>تلاش دوباره</button></>}
+        </div>}
 
         {localBackupFailed && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">ذخیرهٔ پشتیبان در مرورگر در دسترس نیست. به وضعیت ذخیره در سرور توجه کنید.</p>}
         {book && lexiconUnavailable && <p role="status" className="q-no-print px-4 py-2 text-xs text-q-correctness">واژه‌نامهٔ فارسی بارگذاری نشد؛ برخی پیشنهادهای نیم‌فاصله و واژه‌های مرکب در دسترس نیستند. اتصال را بررسی و صفحه را دوباره باز کنید.</p>}
@@ -985,6 +1007,8 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         onClose={() => setGoalsOpen(false)}
         onSave={(next) => void saveGoals(next)}
       />
+
+      {book && styleGuide && <BookStyleGuideDialog open={styleGuideOpen} bookId={book.id} initial={styleGuide} onClose={() => setStyleGuideOpen(false)} onSaved={setStyleGuide} />}
 
       <VersionsDialog
         open={versionsOpen}

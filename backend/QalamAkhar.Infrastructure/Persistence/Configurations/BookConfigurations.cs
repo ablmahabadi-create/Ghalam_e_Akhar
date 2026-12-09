@@ -40,6 +40,8 @@ public sealed class BookDocumentConfiguration : IEntityTypeConfiguration<BookDoc
         builder.Property(b => b.LastEditedChunkIndex)
             .IsRequired();
 
+        builder.Property(b => b.StyleGuideRevision).IsConcurrencyToken();
+
         builder.HasOne(b => b.User)
             .WithMany()
             .HasForeignKey(b => b.UserId)
