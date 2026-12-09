@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Models;
 using QalamAkhar.Application.Features.Auth.DTOs;
@@ -27,6 +28,7 @@ public sealed class AuthController : ControllerBase
     /// <summary>ورود با نام کاربری یا ایمیل و رمز عبور.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     public async Task<ActionResult<IApiResponse<LoginResponse>>> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
