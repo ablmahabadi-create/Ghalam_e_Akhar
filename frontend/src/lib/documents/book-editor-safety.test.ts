@@ -6,6 +6,7 @@ import { buildTextMap, isSuggestionSnapshotCurrent, resolveSuggestionRange } fro
 import { proofreadWithVirastar } from '../proofreading/virastar'
 import { proofreadBookText } from '../proofreading/book-proofreading'
 import { acknowledgeRecoveryDraft, listRecoveryDrafts, readRecoveryDraft, recoveryTextPreview, writeRecoveryDraft } from './recovery-draft'
+import { SaveConflictGate } from './save-conflict-gate'
 
 const schema = new Schema({
   nodes: {
@@ -64,6 +65,20 @@ test('recovery acknowledgement retains edits made during an in-flight save', () 
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage')
   }
+})
+
+test('conflict blocks queued saves permanently, even after resolution', () => {
+  const gate = new SaveConflictGate()
+  const queuedBeforeConflict = gate.snapshot()
+  assert.equal(gate.canSave(queuedBeforeConflict), true)
+  gate.block()
+  const queuedDuringConflict = gate.snapshot()
+  assert.equal(gate.canSave(queuedBeforeConflict), false)
+  assert.equal(gate.canSave(queuedDuringConflict), false)
+  gate.resolve()
+  assert.equal(gate.canSave(queuedBeforeConflict), false)
+  assert.equal(gate.canSave(queuedDuringConflict), false)
+  assert.equal(gate.canSave(gate.snapshot()), true)
 })
 
 test('recovery comparison uses a plain-text preview instead of rendering HTML', () => {
