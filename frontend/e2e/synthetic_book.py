@@ -2,6 +2,9 @@
 import io
 import sys
 import zipfile
+from xml.sax.saxutils import escape
+
+first_paragraph = escape(sys.argv[1]) if len(sys.argv) > 1 else 'متن نخست کتاب آزمایشی است.'
 
 files = {
     '[Content_Types].xml': '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -14,9 +17,9 @@ files = {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>''',
-    'word/document.xml': '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    'word/document.xml': f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-<w:p><w:r><w:t>متن نخست کتاب آزمایشی است.</w:t></w:r></w:p>
+<w:p><w:r><w:t>{first_paragraph}</w:t></w:r></w:p>
 <w:p><w:r><w:t>این بند دوم کتاب آزمایشی است.</w:t></w:r></w:p>
 <w:sectPr/></w:body></w:document>''',
 }

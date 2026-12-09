@@ -128,6 +128,28 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
+    public async Task Upload_TwoBooksBySameUser_KeepDistinctOriginalFiles()
+    {
+        var (service, db, storage) = CreateService();
+        using (db)
+        {
+            var firstBytes = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب اول")))));
+            var secondBytes = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب دوم")))));
+            var first = await service.UploadAsync("اول.docx", firstBytes.Length, new MemoryStream(firstBytes));
+            var second = await service.UploadAsync("دوم.docx", secondBytes.Length, new MemoryStream(secondBytes));
+            var firstRecord = await db.BookDocuments.SingleAsync(book => book.Id == first.Id);
+            var secondRecord = await db.BookDocuments.SingleAsync(book => book.Id == second.Id);
+            Assert.AreNotEqual(firstRecord.OriginalFilePath, secondRecord.OriginalFilePath);
+            using var a = new MemoryStream();
+            using var b = new MemoryStream();
+            storage.Open(firstRecord.OriginalFilePath).CopyTo(a);
+            storage.Open(secondRecord.OriginalFilePath).CopyTo(b);
+            CollectionAssert.AreEqual(firstBytes, a.ToArray());
+            CollectionAssert.AreEqual(secondBytes, b.ToArray());
+        }
+    }
+
+    [TestMethod]
     public async Task StyleGuide_IsBookScopedValidatedAndRejectsStaleRevision()
     {
         var (service, db, storage) = CreateService();
@@ -319,6 +341,24 @@ public sealed class BookServiceTests
 
         // هیچ پاراگرافی اضافه یا کم نشده باشد.
         Assert.AreEqual(4, paragraphs.Count);
+    }
+
+    [TestMethod]
+    public async Task Export_SharedLegacyOriginalPath_IsRejectedEvenWhenOtherBookIsInTrash()
+    {
+        var (service, db, storage) = CreateService();
+        using (db)
+        {
+            var (bookId, _) = await SeedChunkedBookAsync(db, storage, BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب"))))));
+            var book = await db.BookDocuments.SingleAsync(item => item.Id == bookId);
+            db.BookDocuments.Add(new BookDocument
+            {
+                UserId = book.UserId, Title = "کتاب دیگر", OriginalFilePath = book.OriginalFilePath,
+                OriginalFileName = "other.docx", IsDeleted = true, Status = BookDocumentStatus.Ready
+            });
+            await db.SaveChangesAsync();
+            await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
+        }
     }
 
     [TestMethod]

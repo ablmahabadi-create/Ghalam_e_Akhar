@@ -102,6 +102,26 @@ public sealed class BookProcessingWorkerTests
             NullLogger<BookProcessingWorker>.Instance);
 
     [TestMethod]
+    public async Task ProcessAsync_SharedOriginalFile_MustNotProcessWrongBook()
+    {
+        using var db = TestDb.Create();
+        var bookId = SeedUploadedBook(db);
+        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
+        db.BookDocuments.Add(new BookDocument
+        {
+            UserId = book.UserId, Title = "کتاب دیگر", OriginalFileName = "other.docx",
+            OriginalFilePath = book.OriginalFilePath, IsDeleted = true
+        });
+        await db.SaveChangesAsync();
+        var storage = new InMemoryBookFileStorage();
+        storage.SaveBytes(bookId, BuildSimpleDocx());
+        await CreateWorker(db, storage).ProcessAsync(bookId);
+        Assert.AreEqual(BookDocumentStatus.Failed, book.Status);
+        StringAssert.Contains(book.ErrorMessage!, "مشترک");
+        Assert.AreEqual(0, await db.BookChunks.CountAsync(c => c.BookDocumentId == bookId));
+    }
+
+    [TestMethod]
     public async Task ProcessAsync_WithUploadedBook_ShouldChunkCompleteWithoutBackendSuggestions()
     {
         using var db = TestDb.Create();
