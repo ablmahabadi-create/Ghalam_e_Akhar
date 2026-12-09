@@ -9,6 +9,44 @@ namespace QalamAkhar.Tests.Integration;
 public sealed class DocumentConcurrencyPostgresTests
 {
     [TestMethod]
+    public async Task Revision_RejectsStaleWriteAfterContentReturnsToOriginal()
+    {
+        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
+        if (string.IsNullOrWhiteSpace(connection)) { Assert.Inconclusive("PostgreSQL connection is required."); return; }
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options;
+        await using var setup = new AppDbContext(options);
+        await setup.Database.MigrateAsync();
+        var user = TestDb.AddUser(setup, "aba-" + Guid.NewGuid().ToString("N"), "Passw0rd!");
+        var document = new Document { UserId = user.Id, Title = "کتاب", Content = "<p>A</p>" };
+        setup.Documents.Add(document);
+        await setup.SaveChangesAsync();
+        try
+        {
+            await using var first = new AppDbContext(options);
+            await using var stale = new AppDbContext(options);
+            var a = await first.Documents.SingleAsync(d => d.Id == document.Id);
+            var old = await stale.Documents.SingleAsync(d => d.Id == document.Id);
+            a.Content = "<p>B</p>";
+            a.ContentRevision = Guid.NewGuid();
+            await first.SaveChangesAsync();
+            a.Content = "<p>A</p>";
+            a.ContentRevision = Guid.NewGuid();
+            await first.SaveChangesAsync();
+            old.Content = "<p>stale</p>";
+            old.ContentRevision = Guid.NewGuid();
+            await Assert.ThrowsExceptionAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
+            await using var check = new AppDbContext(options);
+            Assert.AreEqual("<p>A</p>", (await check.Documents.AsNoTracking().SingleAsync(d => d.Id == document.Id)).Content);
+        }
+        finally
+        {
+            setup.ChangeTracker.Clear();
+            setup.Users.Remove(await setup.Users.SingleAsync(u => u.Id == user.Id));
+            await setup.SaveChangesAsync();
+        }
+    }
+
+    [TestMethod]
     public async Task ConcurrentStyleGuides_SecondWriterCannotOverwriteFirst()
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Default");

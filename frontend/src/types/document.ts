@@ -50,6 +50,7 @@ export interface DocumentDetail {
   id: string
   title: string
   content: string
+  contentRevision: string
   plainText: string
   wordCount: number
   overallScore: number

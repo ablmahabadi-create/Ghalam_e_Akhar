@@ -30,6 +30,8 @@ public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
             .IsRequired()
             .IsConcurrencyToken();
 
+        builder.Property(d => d.ContentRevision).IsConcurrencyToken();
+
         builder.Property(d => d.GoalsJson)
             .HasColumnType("text");
 

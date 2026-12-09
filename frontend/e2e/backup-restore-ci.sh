@@ -35,8 +35,9 @@ chunk_id=$(curl -fsS "$api/api/books/$book_id/chunks" -H "Authorization: Bearer 
 doc=$(curl -fsS -X POST "$api/api/documents/book-chunks/$book_id/$chunk_id" -H "Authorization: Bearer $token")
 doc_id=$(jq -er '.data.id' <<< "$doc")
 original=$(jq -er '.data.content' <<< "$doc")
+revision=$(jq -er '.data.contentRevision' <<< "$doc")
 updated='<p>متن ویرایش‌شدهٔ پشتیبان</p><p>بند دوم برای بازیابی</p>'
-payload=$(jq -n --arg content "$updated" --arg expectedContent "$original" '{content:$content,expectedContent:$expectedContent}')
+payload=$(jq -n --arg content "$updated" --arg expectedContent "$original" --arg expectedRevision "$revision" '{content:$content,expectedContent:$expectedContent,expectedRevision:$expectedRevision}')
 curl -fsS -X PUT "$api/api/documents/$doc_id" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$payload" >/dev/null
 
 # Quiesce the only API/worker before taking the DB and file copies. No user

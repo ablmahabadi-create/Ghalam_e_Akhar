@@ -65,7 +65,7 @@ public sealed class DocumentServiceTests
 
         var editor = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
         Assert.AreEqual("متن اصلاح‌شده", editor.PlainText);
-        await service.UpdateDocumentAsync(editor.Id, new UpdateDocumentRequest(null, SampleHtml, null, editor.Content), CancellationToken.None);
+        await service.UpdateDocumentAsync(editor.Id, new UpdateDocumentRequest(null, SampleHtml, null, editor.Content, editor.ContentRevision), CancellationToken.None);
         var reopened = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
         Assert.AreEqual(editor.Id, reopened.Id);
         Assert.AreEqual(SampleHtml, reopened.Content);
@@ -95,14 +95,23 @@ public sealed class DocumentServiceTests
         var first = await service.OpenBookChunkAsync(book.Id, chunk.Id, CancellationToken.None);
         await Assert.ThrowsExceptionAsync<ConflictException>(() =>
             service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>بدون مبنا</p>", null), CancellationToken.None));
-        var saved = await service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>ویرایش اول</p>", null, first.Content), CancellationToken.None);
+        var saved = await service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>ویرایش اول</p>", null, first.Content, first.ContentRevision), CancellationToken.None);
         await Assert.ThrowsExceptionAsync<ConflictException>(() =>
-            service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>ویرایش قدیمی</p>", null, first.Content), CancellationToken.None));
+            service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>ویرایش قدیمی</p>", null, first.Content, first.ContentRevision), CancellationToken.None));
         Assert.AreEqual(saved.Content, (await service.GetDocumentAsync(first.Id, CancellationToken.None)).Content);
         var versions = await service.GetVersionsAsync(first.Id, CancellationToken.None);
         await Assert.ThrowsExceptionAsync<ConflictException>(() =>
-            service.RestoreVersionAsync(first.Id, versions[0].Id, CancellationToken.None, first.Content));
+            service.RestoreVersionAsync(first.Id, versions[0].Id, CancellationToken.None, first.Content, first.ContentRevision));
         Assert.AreEqual(saved.Content, (await service.GetDocumentAsync(first.Id, CancellationToken.None)).Content);
+        // Returning to the old HTML must not make an old revision valid again.
+        var returned = await service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, first.Content, null, saved.Content, saved.ContentRevision), CancellationToken.None);
+        Assert.AreEqual(first.Content, returned.Content);
+        Assert.AreNotEqual(first.ContentRevision, returned.ContentRevision);
+        await Assert.ThrowsExceptionAsync<ConflictException>(() =>
+            service.UpdateDocumentAsync(first.Id, new UpdateDocumentRequest(null, "<p>تغییر قدیمی</p>", null, first.Content, first.ContentRevision), CancellationToken.None));
+        await Assert.ThrowsExceptionAsync<ConflictException>(() =>
+            service.RestoreVersionAsync(first.Id, versions[0].Id, CancellationToken.None, first.Content, first.ContentRevision));
+        Assert.AreEqual(first.Content, (await service.GetDocumentAsync(first.Id, CancellationToken.None)).Content);
     }
 
     [TestMethod]

@@ -12,6 +12,9 @@ public class Document : SoftDeletableEntity
 
     public BookChunk? BookChunk { get; set; }
 
+    /// <summary>شناسهٔ بازبینی محتوا برای تشخیص تغییر و بازگشت به متن پیشین.</summary>
+    public Guid ContentRevision { get; set; } = Guid.NewGuid();
+
     /// <summary>شناسهٔ مالک سند.</summary>
     public Guid UserId { get; set; }
 

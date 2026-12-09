@@ -7,8 +7,9 @@ const original = '<p>متن اصلی کتاب</p>'
 
 async function mockBookApi(context: BrowserContext) {
   let content = original
+  let revision = '00000000-0000-0000-0000-000000000001'
   let disconnected = false
-  const detail = () => ({ id: documentId, title: 'بخش اول', content, plainText: content.replace(/<[^>]*>/g, ''), wordCount: 3, overallScore: 100, goals: { audience: null, tone: null, format: null }, isDeleted: false, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z', suggestions: [] })
+  const detail = () => ({ id: documentId, title: 'بخش اول', content, contentRevision: revision, plainText: content.replace(/<[^>]*>/g, ''), wordCount: 3, overallScore: 100, goals: { audience: null, tone: null, format: null }, isDeleted: false, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z', suggestions: [] })
   const ok = (route: Route, data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) })
   await context.addCookies([{ name: 'qalam_access_token', value: 'test-token', url: 'http://127.0.0.1:3000' }])
   await context.route('**/api/**', async (route) => {
@@ -22,9 +23,10 @@ async function mockBookApi(context: BrowserContext) {
     if (path === `/api/documents/${documentId}` && request.method() === 'GET') return ok(route, detail())
     if (path === `/api/documents/${documentId}` && request.method() === 'PUT') {
       if (disconnected) return route.abort('internetdisconnected')
-      const payload = request.postDataJSON() as { content: string; expectedContent: string }
-      if (payload.expectedContent !== content) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'متن تغییر کرده است.' }) })
+      const payload = request.postDataJSON() as { content: string; expectedContent: string; expectedRevision: string }
+      if (payload.expectedContent !== content || payload.expectedRevision !== revision) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'متن تغییر کرده است.' }) })
       content = payload.content
+      revision = crypto.randomUUID()
       return ok(route, detail())
     }
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ success: false, message: `unexpected route ${path}` }) })

@@ -165,7 +165,7 @@ public sealed class DocumentsController : ControllerBase
         [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] RestoreVersionRequest? request,
         CancellationToken cancellationToken)
     {
-        var result = await _documents.RestoreVersionAsync(id, versionId, cancellationToken, request?.ExpectedContent);
+        var result = await _documents.RestoreVersionAsync(id, versionId, cancellationToken, request?.ExpectedContent, request?.ExpectedRevision);
         return Ok(ApiResponse<DocumentDetailDto>.Ok(result, "نسخهٔ انتخابی بازگردانی شد."));
     }
 

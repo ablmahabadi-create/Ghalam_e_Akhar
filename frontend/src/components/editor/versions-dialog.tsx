@@ -15,6 +15,7 @@ export function VersionsDialog({
   onClose,
   onRestore,
   getExpectedContent,
+  getExpectedRevision,
   onContentConflict,
   canRestore,
 }: {
@@ -23,6 +24,7 @@ export function VersionsDialog({
   onClose: () => void
   onRestore: (document: DocumentDetail) => void
   getExpectedContent?: () => string
+  getExpectedRevision?: () => string
   onContentConflict?: () => void
   canRestore?: () => boolean
 }) {
@@ -60,7 +62,7 @@ export function VersionsDialog({
     }
     setRestoring(true)
     try {
-      const restored = await restoreVersion(preview.documentId, preview.id, getExpectedContent?.())
+      const restored = await restoreVersion(preview.documentId, preview.id, getExpectedContent?.(), getExpectedRevision?.())
       onRestore(restored)
       onClose()
     } catch (cause) {
