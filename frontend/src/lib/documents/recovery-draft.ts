@@ -61,6 +61,22 @@ export function listRecoveryDrafts(id: string): StoredRecoveryDraft[] {
   }
 }
 
+/** Delete only an explicitly selected snapshot. Another tab can still write
+ * between the comparison and removal: users must close other editors first. */
+export function deleteRecoveryDraft(id: string, snapshot: StoredRecoveryDraft): 'deleted' | 'changed' | 'error' {
+  const prefix = draftKey(id)
+  if (snapshot.key !== prefix && !snapshot.key.startsWith(`${prefix}:`)) return 'error'
+  try {
+    const current = parseDraft(localStorage.getItem(snapshot.key))
+    if (!current || current.base !== snapshot.base || current.html !== snapshot.html || (current.updatedAt ?? 0) !== snapshot.updatedAt)
+      return 'changed'
+    localStorage.removeItem(snapshot.key)
+    return 'deleted'
+  } catch {
+    return 'error'
+  }
+}
+
 export function writeRecoveryDraft(id: string, draft: RecoveryDraft | null, owner?: string): boolean {
   try {
     const key = draftKey(id, owner)

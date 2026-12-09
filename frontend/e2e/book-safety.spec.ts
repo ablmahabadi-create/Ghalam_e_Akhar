@@ -74,3 +74,38 @@ test('an unsaved offline edit can be recovered after reopening', async ({ contex
   await expect(page.getByRole('textbox', { name: 'متن سند' })).toHaveText('متن هنگام قطع ارتباط')
   await expect.poll(server.content).toBe('<p>متن هنگام قطع ارتباط</p>')
 })
+
+test('selected recovery draft can be deleted only after confirmation and stale snapshots are retained', async ({ context }) => {
+  const server = await mockBookApi(context)
+  const page = await context.newPage()
+  await page.goto('/login')
+  const keyOne = 'qalam:book-draft:document-one:one'
+  const keyTwo = 'qalam:book-draft:document-one:two'
+  await page.evaluate(([one, two]) => {
+    localStorage.setItem(one!, JSON.stringify({ base: '<p>متن اصلی کتاب</p>', html: '<p>پیش نویس یک</p>', updatedAt: 20 }))
+    localStorage.setItem(two!, JSON.stringify({ base: '<p>متن اصلی کتاب</p>', html: '<p>پیش نویس دو</p>', updatedAt: 10 }))
+  }, [keyOne, keyTwo])
+  await page.goto(`/editor/${bookId}`)
+  const chooser = page.getByLabel('انتخاب پیش‌نویس', { exact: true })
+  await expect(chooser).toBeVisible()
+  await chooser.selectOption(keyOne)
+  const deleteButton = page.getByRole('button', { name: 'حذف پیش‌نویس انتخاب‌شده' })
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await deleteButton.click()
+  expect(await page.evaluate((key) => localStorage.getItem(key), keyOne)).not.toBeNull()
+
+  // A different tab changed this backup since it was displayed.
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ base: '<p>متن اصلی کتاب</p>', html: '<p>متن جدیدتر</p>', updatedAt: 30 })), keyOne)
+  page.once('dialog', (dialog) => dialog.accept())
+  await deleteButton.click()
+  await expect(page.getByText('پیش‌نویس پس از نمایش تغییر کرده یا دیگر وجود ندارد؛ چیزی حذف نشد. فهرست تازه را بررسی کنید.')).toBeVisible()
+  expect(await page.evaluate((key) => localStorage.getItem(key), keyOne)).toContain('متن جدیدتر')
+  await expect(page.getByLabel('پیش‌نویس محلی')).toHaveValue('متن جدیدتر\n')
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await deleteButton.click()
+  expect(await page.evaluate((key) => localStorage.getItem(key), keyOne)).toBeNull()
+  expect(await page.evaluate((key) => localStorage.getItem(key), keyTwo)).toContain('پیش نویس دو')
+  expect(server.content()).toBe(original)
+  await expect(page.getByLabel('پیش‌نویس محلی')).toHaveValue('پیش نویس دو\n')
+})

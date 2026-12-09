@@ -31,7 +31,7 @@ import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import { ApiError } from '@/lib/api/client'
 import { SaveConflictGate } from '@/lib/documents/save-conflict-gate'
 import { buildTextMap, countWords, isSuggestionSnapshotCurrent, resolveSuggestionRange } from '@/lib/documents/text-map'
-import { acknowledgeRecoveryDraft, listRecoveryDrafts, recoveryTextPreview, writeRecoveryDraft, type StoredRecoveryDraft } from '@/lib/documents/recovery-draft'
+import { acknowledgeRecoveryDraft, deleteRecoveryDraft, listRecoveryDrafts, recoveryTextPreview, writeRecoveryDraft, type StoredRecoveryDraft } from '@/lib/documents/recovery-draft'
 import { VIRASTAR_RULE } from '@/lib/proofreading/virastar'
 import { COMPOUND_WORD_RULE } from '@/lib/proofreading/compound-words'
 import { proofreadBookText, suggestionsOverlap } from '@/lib/proofreading/book-proofreading'
@@ -190,6 +190,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const [draftOwner] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`)
   const [recoveryDrafts, setRecoveryDrafts] = useState<StoredRecoveryDraft[]>([])
   const [selectedDraftKey, setSelectedDraftKey] = useState('')
+  const [draftDeletionNotice, setDraftDeletionNotice] = useState('')
   const [localBackupFailed, setLocalBackupFailed] = useState(false)
   const savingRef = useRef(false)
   const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true))
@@ -844,7 +845,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
             <div className="q-no-print space-y-2 border-b border-q-line px-4 py-3 text-xs">
               <p role="status">پیش‌نویس محلی پیدا شد. پیش از انتخاب، آن را با نسخهٔ سرور مقایسه کنید. انتخاب پیش‌نویس می‌تواند پس از ذخیره جایگزین نسخهٔ سرور شود.</p>
               <label className="block">پیش‌نویس
-                <select className="ms-2 rounded border border-q-line bg-q-surface p-2" value={draft.key} onChange={(event) => setSelectedDraftKey(event.target.value)}>
+                <select aria-label="انتخاب پیش‌نویس" className="ms-2 rounded border border-q-line bg-q-surface p-2" value={draft.key} onChange={(event) => setSelectedDraftKey(event.target.value)}>
                   {recoveryDrafts.map((item, index) => <option key={item.key} value={item.key}>پیش‌نویس {index + 1}{item.updatedAt ? ` — ${new Date(item.updatedAt).toLocaleString('fa-IR')}` : ' — نسخهٔ قدیمی'}</option>)}
                 </select>
               </label>
@@ -867,8 +868,26 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                   editor?.setEditable(true, false)
                   setRecoveryDrafts([])
                 }}>ادامه با نسخهٔ سرور</button>
+                <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
+                  if (!window.confirm('فقط پیش‌نویس انتخاب‌شده برای همیشه از این مرورگر حذف می‌شود. پیش از حذف، همهٔ زبانه‌های دیگر این بخش را ببندید و مطمئن شوید به این متن نیاز ندارید. حذف شود؟')) return
+                  const result = deleteRecoveryDraft(documentId, draft)
+                  if (result === 'error') {
+                    setDraftDeletionNotice('حذف انجام نشد؛ دسترسی به فضای ذخیره‌سازی مرورگر ممکن نیست.')
+                    return
+                  }
+                  const remaining = listRecoveryDrafts(documentId).filter((item) => item.html !== contentRef.current)
+                  setRecoveryDrafts(remaining)
+                  setSelectedDraftKey(remaining.find((item) => item.key === draft.key)?.key ?? remaining[0]?.key ?? '')
+                  if (result === 'changed') {
+                    setDraftDeletionNotice('پیش‌نویس پس از نمایش تغییر کرده یا دیگر وجود ندارد؛ چیزی حذف نشد. فهرست تازه را بررسی کنید.')
+                  } else {
+                    setDraftDeletionNotice('پیش‌نویس انتخاب‌شده حذف شد؛ پیش‌نویس‌های دیگر حذف نشدند.')
+                  }
+                  if (remaining.length === 0) editor?.setEditable(true, false)
+                }}>حذف پیش‌نویس انتخاب‌شده</button>
               </div>
-              <p>پیش‌نویس‌های دیگر حذف نمی‌شوند و ممکن است متعلق به زبانه‌ای باز باشند.</p>
+              {draftDeletionNotice && <p role="status">{draftDeletionNotice}</p>}
+              <p>پیش‌نویس‌های دیگر حذف نمی‌شوند و ممکن است متعلق به زبانه‌ای باز باشند. برای حذف امن‌تر، ابتدا سایر زبانه‌های این بخش را ببندید؛ حذف قابل بازگشت نیست.</p>
             </div>
           )
         })()}
