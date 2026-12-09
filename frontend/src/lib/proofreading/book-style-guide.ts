@@ -35,7 +35,10 @@ const termWordCharacter = /[\p{L}\p{M}\p{N}\u200c]/u
 /**
  * عبارتی که با «استثنا» محافظت می‌شود. اولویت با متن اصلی خود پیشنهاد است
  * (مثل «می شود») و اگر پیشنهاد درج بدون متن باشد، واژهٔ پیرامون مکان‌نما.
- * نبودِ عبارت روشن، null است تا دکمهٔ استثنا نمایش داده نشود.
+ *
+ * تنها عبارتی پیشنهاد می‌شود که محافظت از آن واقعاً همین پیشنهاد را حذف کند؛
+ * وگرنه دکمهٔ استثنا نمایش داده نمی‌شود و کاربر وعدهٔ توخالی نمی‌گیرد. برای
+ * نمونه، استثنای «،» به‌تنهایی هیچ پیشنهاد نقطه‌گذاری‌ای را حذف نمی‌کند.
  */
 export function protectedTermForSuggestion(
   text: string,
@@ -43,9 +46,8 @@ export function protectedTermForSuggestion(
 ): string | null {
   const direct = suggestion.originalText.trim()
   const usable = (value: string): boolean =>
-    value.length > 0 && value.length <= MAX_PROTECTED_TERM_LENGTH && !value.includes('\n') && !value.includes('\r')
-
-  if (usable(direct)) return direct
+    value.length > 0 && value.length <= MAX_PROTECTED_TERM_LENGTH &&
+    !value.includes('\n') && !value.includes('\r') && termWordCharacter.test(value)
 
   const anchor = Math.max(0, Math.min(text.length, suggestion.startOffset))
   const isWord = (char: string | undefined): boolean => Boolean(char && termWordCharacter.test(char))
@@ -54,7 +56,15 @@ export function protectedTermForSuggestion(
   while (from > 0 && isWord(text[from - 1])) from -= 1
   while (to < text.length && isWord(text[to])) to += 1
   const word = text.slice(from, to).trim()
-  return usable(word) ? word : null
+
+  for (const candidate of [direct, word]) {
+    if (!usable(candidate)) continue
+    const covered = protectedTermRanges(text, [candidate]).some((range) =>
+      suggestion.startOffset < range.end && suggestion.endOffset > range.start ||
+      suggestion.startOffset === suggestion.endOffset && suggestion.startOffset >= range.start && suggestion.startOffset <= range.end)
+    if (covered) return candidate
+  }
+  return null
 }
 
 /** افزودن استثنا با رعایت سقف و بی‌تکراربودن؛ اگر افزودنی نباشد null. */

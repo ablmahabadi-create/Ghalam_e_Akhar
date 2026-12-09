@@ -212,10 +212,22 @@ test('a proposal can be excluded for this book only and the exception reaches th
   const cards = page.locator('article[aria-busy]')
   await expect(cards.first()).toBeVisible()
   const total = await cards.count()
-  await cards.first().locator('button[aria-expanded]').click()
-  const exception = page.getByRole('button', { name: 'این عبارت در این کتاب استثنا شود' })
-  await expect(exception).toBeVisible()
-  await exception.click()
+
+  // فقط پیشنهادهایی که استثنای عبارت واقعاً آن‌ها را حذف می‌کند دکمهٔ استثنا دارند؛
+  // پیشنهادهای نقطه‌گذاری تنها عمداً این دکمه را نشان نمی‌دهند.
+  let excluded = false
+  for (let index = 0; index < total && !excluded; index += 1) {
+    const card = cards.nth(index)
+    await card.locator('button[aria-expanded]').click()
+    const action = card.getByRole('button', { name: 'این عبارت در این کتاب استثنا شود' })
+    if (await action.isVisible()) {
+      await action.click()
+      excluded = true
+    } else {
+      await card.locator('button[aria-expanded]').click()
+    }
+  }
+  expect(excluded).toBe(true)
 
   await expect.poll(() => server.guide().protectedTerms.length).toBe(1)
   const term = server.guide().protectedTerms[0]!

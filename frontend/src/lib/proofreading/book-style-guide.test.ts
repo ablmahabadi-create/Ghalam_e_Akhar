@@ -16,17 +16,23 @@ const guide: BookStyleGuide = {
   revision: '00000000-0000-0000-0000-000000000001',
 }
 
-test('the suggestion text itself becomes the exception term', () => {
+test('the suggestion text itself becomes the exception term when it suppresses the proposal', () => {
   const text = 'او می شود بیاید'
   assert.equal(protectedTermForSuggestion(text, { startOffset: 3, endOffset: 9, originalText: 'می شود' }), 'می شود')
-  assert.equal(protectedTermForSuggestion(text, { startOffset: 3, endOffset: 9, originalText: '  کتاب  ' }), 'کتاب')
+  assert.equal(protectedTermForSuggestion(text, { startOffset: 3, endOffset: 9, originalText: 'کتاب' }), 'می')
 })
 
-test('insertion suggestions fall back to the surrounding word and unknown terms stay hidden', () => {
+test('nothing is offered when a term cannot actually hide the proposal', () => {
+  const text = 'او می رود،این متن است!'
+  const comma = text.indexOf('،')
+  assert.equal(protectedTermForSuggestion(text, { startOffset: comma, endOffset: comma + 1, originalText: '،' }), null)
+  assert.equal(protectedTermForSuggestion('...', { startOffset: 1, endOffset: 1, originalText: '' }), null)
+})
+
+test('insertion proposals fall back to the surrounding word', () => {
   const text = 'کتاب را بخوان'
   const anchor = text.indexOf('بخوان')
   assert.equal(protectedTermForSuggestion(text, { startOffset: anchor, endOffset: anchor, originalText: '' }), 'بخوان')
-  assert.equal(protectedTermForSuggestion('...', { startOffset: 1, endOffset: 1, originalText: '' }), null)
   // متن پیشنهاد بیش از حد بلند است؛ به‌جای آن واژهٔ پیرامون مکان‌نما محافظت می‌شود.
   assert.equal(protectedTermForSuggestion(text, { startOffset: 0, endOffset: 0, originalText: 'x'.repeat(61) }), 'کتاب')
 })

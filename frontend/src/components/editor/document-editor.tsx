@@ -912,6 +912,9 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
     onAccept: (suggestion: DocumentSuggestion) => void handleAccept(suggestion),
     onDismiss: (suggestion: DocumentSuggestion) => void handleDismiss(suggestion),
     onException: book && styleGuide ? (suggestion: DocumentSuggestion) => void handleException(suggestion) : undefined,
+    exceptionTermFor: book && styleGuide && previewTextMap
+      ? (suggestion: DocumentSuggestion) => protectedTermForSuggestion(previewTextMap.text, suggestion)
+      : undefined,
     onApplyRewrite: applyRewrite,
     documentId,
   }
