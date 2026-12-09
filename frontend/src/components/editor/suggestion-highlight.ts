@@ -31,7 +31,7 @@ export const SuggestionHighlight = Extension.create<SuggestionHighlightOptions>(
         key: new PluginKey('suggestionHighlight'),
         props: {
           decorations(state) {
-            const { suggestions, activeId } = state.context
+            const { suggestions, activeId } = state.context || {}
             if (!suggestions || suggestions.length === 0) {
               return DecorationSet.empty
             }
