@@ -229,7 +229,22 @@ export async function apiDownload(
 
     return { blob: response.data, fileName }
   } catch (error) {
-    throw new Error(extractErrorMessage(error, 'دریافت فایل ناموفق بود'))
+    // Axios returns even JSON error responses as a Blob for file downloads.
+    // Decode a small JSON error so the user sees why an export was refused.
+    if (axios.isAxiosError(error)) {
+      const data: unknown = error.response?.data
+      if (data instanceof Blob && data.size <= 65536 && data.type.toLowerCase().includes('json')) {
+        try {
+          const body: unknown = JSON.parse(await data.text())
+          if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+            throw new ApiError(body.message, error.response?.status)
+          }
+        } catch (cause) {
+          if (cause instanceof ApiError) throw cause
+        }
+      }
+    }
+    throw new ApiError(extractErrorMessage(error, 'دریافت فایل ناموفق بود'), axios.isAxiosError(error) ? error.response?.status : undefined)
   }
 }
 

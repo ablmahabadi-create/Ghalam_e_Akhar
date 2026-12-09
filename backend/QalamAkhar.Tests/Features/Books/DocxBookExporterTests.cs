@@ -3,6 +3,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.Processing;
+using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Infrastructure.Documents;
 
 namespace QalamAkhar.Tests.Features.Books;
@@ -76,20 +77,17 @@ public sealed class DocxBookExporterTests
     }
 
     [TestMethod]
-    public void Export_WithMismatchedMapping_ShouldLeaveDocumentUntouched()
+    public void Export_WithMismatchedMapping_ShouldFailRatherThanDropOrMergeText()
     {
         var docx = BuildDocx(body =>
             body.Append(new Paragraph(new Run(new Text("متن اصلی دست‌نخورده.")))));
-
         var exporter = new DocxBookExporter();
-
-        // نگاشت یک پاراگراف است اما متن ویراسته دو پاراگراف دارد: خروجی باید بی‌تغییر بماند.
-        var result = exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "خط اول\n\nخط دوم")]);
-
-        using var package = WordprocessingDocument.Open(new MemoryStream(result), false);
-        var paragraph = package.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().Single();
-
-        Assert.AreEqual("متن اصلی دست‌نخورده.", paragraph.InnerText);
+        Assert.ThrowsException<ConflictException>(() => exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "خط اول\n\nخط دوم")]));
+        var twoParagraphs = BuildDocx(body => { body.Append(new Paragraph(new Run(new Text("اول")))); body.Append(new Paragraph(new Run(new Text("دوم")))); });
+        Assert.ThrowsException<ConflictException>(() => exporter.Export(new MemoryStream(twoParagraphs), [new BookChunkEdit("[0,1]", "خط اول")]));
+        Assert.ThrowsException<ConflictException>(() => exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[]", "خط اول")]));
+        Assert.ThrowsException<ConflictException>(() => exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[99]", "خط اول")]));
+        Assert.ThrowsException<ConflictException>(() => exporter.Export(new MemoryStream(docx), [new BookChunkEdit("[0]", "یک"), new BookChunkEdit("[0]", "دو")]));
     }
 
     [TestMethod]

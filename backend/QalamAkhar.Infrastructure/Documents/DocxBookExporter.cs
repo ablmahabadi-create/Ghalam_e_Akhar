@@ -4,19 +4,15 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Extensions.Configuration;
+using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Features.Books.Processing;
 
 namespace QalamAkhar.Infrastructure.Documents;
 
 /// <summary>
-/// سازندهٔ خروجی docx ویراسته با حفظ ۱۰۰٪ ساختار سند اصلی:
-/// فایل اصلی به‌صورت کپی باز می‌شود و ویرایش هر پاراگراف «در سطح Run» اعمال می‌گردد.
-/// برای هر پاراگراف، متن فعلی از دنبالهٔ <c>w:t</c>ها ساخته می‌شود، تفاوت متن ویراسته
-/// با آن محاسبه می‌گردد و فقط بازهٔ تغییر یافته جایگزین می‌شود؛ بنابراین <c>w:rPr</c>
-/// (بولد، ایتالیک، زیرخط، رنگ، فونت، اندازه و RTL) هر Run دیگری دست‌نخورده می‌ماند.
-/// تصاویر و اشیای گرافیکی (<c>w:drawing</c>/<c>w:pict</c>)، نشانگرهای پاورقی
-/// (<c>w:footnoteReference</c>) و همهٔ المان‌های غیرمتنی هرگز حذف یا بازسازی نمی‌شوند،
-/// و جدول‌ها به‌عنوان بخشی از ساختار سند عیناً باقی می‌مانند.
+/// سازندهٔ خروجی از کپی فایل اصلی؛ متن با نگاشت پاراگراف و Run جایگزین می‌شود،
+/// سپس قالب ناشر اعمال می‌شود. این روش حفظ کامل قالب یا همهٔ ساختارهای پیچیده را تضمین نمی‌کند.
+/// نگاشت نامعتبر و تغییر تعداد پاراگراف‌ها به‌جای خروجی ناقص با خطا رد می‌شوند.
 /// </summary>
 public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBookExporter
 {
@@ -34,14 +30,14 @@ public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBo
             var document = package.MainDocumentPart?.Document;
             var body = document?.Body;
 
-            if (body is not null && document is not null)
-            {
-                ApplyEdits(body, edits);
-                PublisherBookFormatting.Apply(
-                    package.MainDocumentPart!, body,
-                    configuration?["PublisherExport:Language"], configuration?["PublisherExport:Trim"]);
-                document.Save();
-            }
+            if (body is null || document is null)
+                throw new ConflictException("ساختار متن فایل Word معتبر نیست؛ خروجی ساخته نشد.");
+
+            ApplyEdits(body, edits);
+            PublisherBookFormatting.Apply(
+                package.MainDocumentPart!, body,
+                configuration?["PublisherExport:Language"], configuration?["PublisherExport:Trim"]);
+            document.Save();
         }
 
         return buffer.ToArray();
@@ -50,39 +46,25 @@ public sealed class DocxBookExporter(IConfiguration? configuration = null) : IBo
     private static void ApplyEdits(Body body, IReadOnlyList<BookChunkEdit> edits)
     {
         var paragraphs = body.Descendants<Paragraph>().ToList();
-        if (paragraphs.Count == 0)
-        {
-            return;
-        }
-
+        var used = new HashSet<int>();
+        // Validate the entire export before applying anything; never produce a
+        // seemingly successful file with silently omitted or merged edits.
+        var validated = new List<(List<int> Mapping, string[] Lines)>();
         foreach (var edit in edits)
         {
             var mapping = ParseMapping(edit.ElementMappingJson);
-            if (mapping.Count == 0)
-            {
-                continue;
-            }
+            if (mapping.Count == 0 || mapping.Any(index => index < 0 || index >= paragraphs.Count || !used.Add(index)))
+                throw new ConflictException("نگاشت بخش کتاب به پاراگراف‌های فایل اصلی نامعتبر است؛ خروجی ساخته نشد.");
 
             var lines = edit.EditedText.Split(ParagraphSeparator);
-            if (lines.Length != mapping.Count && !edit.AllowParagraphChanges)
-            {
-                continue;
-            }
-
-            for (var k = 0; k < mapping.Count; k++)
-            {
-                var paragraphIndex = mapping[k];
-                if (paragraphIndex < 0 || paragraphIndex >= paragraphs.Count)
-                {
-                    continue;
-                }
-
-                var text = k == mapping.Count - 1 && lines.Length > mapping.Count
-                    ? string.Join(" ", lines.Skip(k))
-                    : k < lines.Length ? lines[k] : string.Empty;
-                ApplyParagraphText(paragraphs[paragraphIndex], text);
-            }
+            if (lines.Length != mapping.Count)
+                throw new ConflictException("تعداد پاراگراف‌های یکی از بخش‌ها تغییر کرده است؛ برای جلوگیری از حذف یا ادغام متن، خروجی ساخته نشد. تعداد پاراگراف‌ها را به حالت اولیه برگردانید و دوباره تلاش کنید.");
+            validated.Add((mapping, lines));
         }
+
+        foreach (var (mapping, lines) in validated)
+            for (var k = 0; k < mapping.Count; k++)
+                ApplyParagraphText(paragraphs[mapping[k]], lines[k]);
     }
 
     private static List<int> ParseMapping(string json)

@@ -318,7 +318,7 @@ public sealed class DocxBookRoundTripTests
         var editorHtml = "<p>بند اول ویرایش‌شده</p><p>بند دوم</p><p>بند سوم جدید</p>";
         var mappedText = HtmlText.ToParagraphSeparatedPlainText(editorHtml);
         var exported = new DocxBookExporter().Export(source, [
-            new BookChunkEdit("[0,1,2]", mappedText, AllowParagraphChanges: true)
+            new BookChunkEdit("[0,1,2]", mappedText)
         ]);
 
         var paragraphs = ParagraphsOf(exported);
