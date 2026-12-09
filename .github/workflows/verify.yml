@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
@@ -30,6 +30,36 @@ jobs:
       - run: pnpm run test:print-templates
       - run: pnpm run test:editor-ui
       - run: pnpm run build
+      - name: Install Chromium for browser tests
+        shell: bash
+        run: |
+          set +e
+          pnpm exec playwright install --with-deps chromium > chromium-output.log 2>&1
+          result=$?
+          cat chromium-output.log
+          if [ "$result" -ne 0 ]; then
+            tail -n 30 chromium-output.log | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$result"
+      - name: Test two tabs and recovery in Chromium
+        shell: bash
+        run: |
+          set +e
+          pnpm run test:e2e > e2e-output.log 2>&1
+          result=$?
+          cat e2e-output.log
+          if [ "$result" -ne 0 ]; then
+            tail -n 50 e2e-output.log | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$result"
 
   backend:
     runs-on: ubuntu-latest

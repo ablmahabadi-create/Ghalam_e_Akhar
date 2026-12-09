@@ -13,7 +13,9 @@ import {
   setTokens,
 } from '@/lib/auth/token-storage'
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
+// Default to the same origin; Next's /api rewrite reaches the backend. An
+// explicit public URL can still be configured for separate deployments.
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _retried?: boolean
