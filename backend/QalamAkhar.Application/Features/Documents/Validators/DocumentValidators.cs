@@ -35,6 +35,11 @@ public sealed class UpdateDocumentRequestValidator : AbstractValidator<UpdateDoc
             .When(x => x.Content is not null)
             .WithMessage("محتوای سند بیش از حد مجاز است.");
 
+        RuleFor(x => x.ExpectedContent)
+            .MaximumLength(400_000)
+            .When(x => x.ExpectedContent is not null)
+            .WithMessage("مبنای محتوای سند بیش از حد مجاز است.");
+
         RuleFor(x => x.Goals!.Audience)
             .MaximumLength(80)
             .When(x => x.Goals is not null)

@@ -41,7 +41,12 @@ public sealed class DocumentConcurrencyPostgresTests
         }
         finally
         {
-            setup.Users.Remove(user);
+            // Discard the setup context's stale tracked document before the
+            // database cascades user deletion; otherwise EF tries to delete
+            // the original content using the concurrency token.
+            setup.ChangeTracker.Clear();
+            var cleanupUser = await setup.Users.SingleAsync(item => item.Id == user.Id);
+            setup.Users.Remove(cleanupUser);
             await setup.SaveChangesAsync();
         }
     }
