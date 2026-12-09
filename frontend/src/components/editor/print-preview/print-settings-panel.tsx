@@ -17,6 +17,8 @@ export interface PrintSettingsPanelProps {
   onChange: (next: PrintSettings) => void
   onReset: () => void
   customFonts: StoredFont[]
+  systemFonts: string[]
+  onChooseSystemFont: (family: string) => void
   onInstallFont: (file: File) => void
   onRemoveFont: (id: string) => void
   fontBusy: boolean
@@ -32,6 +34,8 @@ export function PrintSettingsPanel({
   onChange,
   onReset,
   customFonts,
+  systemFonts,
+  onChooseSystemFont,
   onInstallFont,
   onRemoveFont,
   fontBusy,
@@ -217,7 +221,7 @@ export function PrintSettingsPanel({
         </div>
 
 
-        {activeTab === 'typography' && <div id="print-panel-typography" role="tabpanel" aria-labelledby="print-tab-typography"><TypographyPanel settings={settings} onChange={onChange} customFonts={customFonts} onInstallFont={onInstallFont} onRemoveFont={onRemoveFont} fontBusy={fontBusy} pendingFont={pendingFont} onConfirmFont={onConfirmFont} onCancelFont={onCancelFont} /></div>}
+        {activeTab === 'typography' && <div id="print-panel-typography" role="tabpanel" aria-labelledby="print-tab-typography"><TypographyPanel settings={settings} onChange={onChange} customFonts={customFonts} systemFonts={systemFonts} onChooseSystemFont={onChooseSystemFont} onInstallFont={onInstallFont} onRemoveFont={onRemoveFont} fontBusy={fontBusy} pendingFont={pendingFont} onConfirmFont={onConfirmFont} onCancelFont={onCancelFont} /></div>}
 
         <div id="print-panel-other" role="tabpanel" aria-labelledby="print-tab-other" hidden={activeTab !== 'other'}>
 

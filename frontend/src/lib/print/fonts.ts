@@ -42,6 +42,40 @@ export const BOOK_FONTS: FontChoice[] = [
 ]
 
 export const CUSTOM_FONTS_KEY = 'qalam-print-custom-fonts'
+export const SYSTEM_FONTS_KEY = 'qalam-print-system-fonts'
+
+/** Only selected family names are remembered, never the complete system list. */
+export function validSystemFontFamily(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 160 &&
+    value === value.trim() && !/[\u0000-\u001f\u007f]/u.test(value)
+}
+
+export function systemFontStack(family: string): string {
+  if (!validSystemFontFamily(family)) throw new Error('نام فونت نامعتبر است.')
+  return `"${family.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}", 'Vazirmatn', sans-serif`
+}
+
+export function loadSystemFontFamilies(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(SYSTEM_FONTS_KEY) ?? '[]')
+    return Array.isArray(parsed) ? [...new Set(parsed.filter(validSystemFontFamily))] : []
+  } catch { return [] }
+}
+
+export function persistSystemFontFamilies(families: string[]): boolean {
+  try {
+    window.localStorage.setItem(SYSTEM_FONTS_KEY, JSON.stringify([...new Set(families.filter(validSystemFontFamily))]))
+    return true
+  } catch { return false }
+}
+
+/** Requires an explicit user gesture, a secure context and browser permission. */
+export async function querySystemFontFamilies(): Promise<string[]> {
+  const browser = window as Window & { queryLocalFonts?: () => Promise<{ family: string }[]> }
+  if (typeof browser.queryLocalFonts !== 'function') throw new Error('مرورگر شما فهرست فونت‌های نصب‌شده را پشتیبانی نمی‌کند. می‌توانید فایل فونت را انتخاب کنید.')
+  const fonts = await browser.queryLocalFonts()
+  return [...new Set(fonts.map(font => font.family).filter(validSystemFontFamily))].sort((a, b) => a.localeCompare(b, 'fa'))
+}
 
 export interface StoredFont {
   id: string

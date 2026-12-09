@@ -1,16 +1,18 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Trash2, Upload } from 'lucide-react'
-import { BOOK_FONTS, fontStack, type StoredFont } from '@/lib/print/fonts'
+import { BOOK_FONTS, fontStack, querySystemFontFamilies, systemFontStack, type StoredFont } from '@/lib/print/fonts'
 import type { BodyTypography, HeadingTypography, PrintSettings } from '@/lib/print/types'
 
 const inputClass = 'h-8 w-full rounded-[5px] border border-q-line bg-q-surface px-2 text-[11px] tabular-nums text-q-ink outline-none focus:border-q-brand focus:ring-2 focus:ring-q-brand/15'
 
-export function TypographyPanel({ settings, onChange, customFonts, onInstallFont, onRemoveFont, fontBusy, pendingFont, onConfirmFont, onCancelFont }: {
+export function TypographyPanel({ settings, onChange, customFonts, systemFonts, onChooseSystemFont, onInstallFont, onRemoveFont, fontBusy, pendingFont, onConfirmFont, onCancelFont }: {
   settings: PrintSettings
   onChange: (settings: PrintSettings) => void
   customFonts: StoredFont[]
+  systemFonts: string[]
+  onChooseSystemFont: (family: string) => void
   onInstallFont: (file: File) => void
   onRemoveFont: (id: string) => void
   fontBusy: boolean
@@ -19,10 +21,31 @@ export function TypographyPanel({ settings, onChange, customFonts, onInstallFont
   onCancelFont: () => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [availableFonts, setAvailableFonts] = useState<string[]>([])
+  const [search, setSearch] = useState('')
+  const [systemBusy, setSystemBusy] = useState(false)
+  const [systemNotice, setSystemNotice] = useState('')
+  const openSystemFonts = async () => {
+    setPickerOpen(true)
+    setSystemBusy(true)
+    setSystemNotice('')
+    setAvailableFonts([])
+    try {
+      const families = await querySystemFontFamilies()
+      setAvailableFonts(families)
+      if (families.length === 0) setSystemNotice('فونتی از سیستم دریافت نشد. می‌توانید فایل فونت را انتخاب کنید.')
+    } catch (error) {
+      setSystemNotice(error instanceof Error && error.message.includes('پشتیبانی نمی‌کند')
+        ? error.message
+        : 'دسترسی به فونت‌های سیستم داده نشد یا در این محیط مجاز نیست. می‌توانید فایل فونت را انتخاب کنید.')
+    } finally { setSystemBusy(false) }
+  }
   const patchBody = (values: Partial<BodyTypography>) => onChange({ ...settings, body: { ...settings.body, ...values } })
   const patchHeadings = (values: Partial<HeadingTypography>) => onChange({ ...settings, headings: { ...settings.headings, ...values } })
   const fonts = [
     ...BOOK_FONTS.map((font) => ({ value: font.stack, label: font.label })),
+    ...systemFonts.map((family) => ({ value: systemFontStack(family), label: `${family} (سیستم)` })),
     ...customFonts.map((font) => ({ value: fontStack(font.family), label: `${font.label} (سفارشی)` })),
   ]
 
@@ -40,7 +63,23 @@ export function TypographyPanel({ settings, onChange, customFonts, onInstallFont
           </select>
         </label>
         <input ref={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) onInstallFont(file); event.target.value = '' }} />
-        <button type="button" onClick={() => fileInput.current?.click()} disabled={fontBusy} className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-q-line text-[10.5px] text-q-soft hover:bg-q-hover disabled:opacity-60"><Upload className="size-3.5" />{fontBusy ? 'در حال بارگذاری…' : 'افزودن فونت'}</button>
+        <button type="button" onClick={() => { if (pickerOpen) setPickerOpen(false); else void openSystemFonts() }} disabled={fontBusy || systemBusy} aria-expanded={pickerOpen} aria-controls="system-font-picker" className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-q-line text-[10.5px] text-q-soft hover:bg-q-hover disabled:opacity-60"><Upload className="size-3.5" />{systemBusy ? 'در حال دریافت فونت‌ها…' : fontBusy ? 'در حال بارگذاری…' : 'افزودن فونت'}</button>
+        {pickerOpen && <div id="system-font-picker" className="space-y-2 rounded border border-q-line bg-q-canvas p-2">
+          <p className="text-[10.5px] leading-5 text-q-soft">برای دیدن فونت‌های نصب‌شده ممکن است مرورگر اجازه بخواهد. فقط نام فونت انتخابی در این مرورگر نگهداری می‌شود.</p>
+          {systemBusy && <p role="status" className="text-[10.5px] text-q-soft">در حال دریافت فهرست فونت‌های سیستم…</p>}
+          {systemNotice && <p role="status" className="text-[10.5px] text-q-soft">{systemNotice}</p>}
+          {availableFonts.length > 0 && <>
+            <label className="block text-[10.5px] text-q-soft">جست‌وجوی فونت سیستم<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className={`${inputClass} mt-1`} placeholder="نام فونت" /></label>
+            <label className="block text-[10.5px] text-q-soft">فونت‌های نصب‌شده
+              <select aria-label="فونت‌های نصب‌شده" size={6} value="" onChange={(event) => { if (!event.target.value) return; onChooseSystemFont(event.target.value); setPickerOpen(false); setSearch('') }} className="mt-1 w-full rounded border border-q-line bg-q-surface p-1 text-xs text-q-ink">
+                {availableFonts.filter((family) => family.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map((family) => <option key={family} value={family}>{family}</option>)}
+              </select>
+            </label>
+            {availableFonts.every((family) => !family.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) && <p role="status" className="text-[10.5px] text-q-soft">فونتی با این نام پیدا نشد.</p>}
+          </>}
+          <button type="button" onClick={() => fileInput.current?.click()} disabled={fontBusy} className="rounded border border-q-line px-2 py-1.5 text-[10.5px] text-q-soft">انتخاب فایل فونت از دستگاه</button>
+        </div>}
+        <p className="text-[10px] leading-5 text-q-faint">فونت انتخابی در صفحه‌آرایی و چاپ مرورگر اعمال می‌شود؛ خروجی Word و PDF سرور تنظیمات مستقل دارند.</p>
         {customFonts.map((font) => <div key={font.id} className="flex items-center justify-between text-[10px] text-q-soft"><span>{font.label}</span><button type="button" onClick={() => onRemoveFont(font.id)} className="inline-flex size-7 items-center justify-center rounded hover:bg-q-hover hover:text-q-correctness" aria-label={`حذف فونت ${font.label}`}><Trash2 className="size-3" /></button></div>)}
         {pendingFont && <div className="space-y-2 rounded-md border border-q-brand/40 bg-q-brand-soft/40 p-2.5"><p className="text-[10.5px] font-semibold text-q-brand-ink">پیش‌نمایش فونت: {pendingFont.label}</p><p dir="rtl" style={{ fontFamily: `"${pendingFont.family}"` }} className="text-[13px] leading-7 text-q-ink">نمونهٔ متن فارسی — The quick brown fox jumps over the lazy dog ۰۱۲۳۴۵۶۷۸۹</p><div className="flex gap-2"><button type="button" onClick={onConfirmFont} className="flex-1 rounded border border-q-brand bg-q-brand px-2 py-1 text-[10.5px] text-white">اعمال فونت</button><button type="button" onClick={onCancelFont} className="flex-1 rounded border border-q-line px-2 py-1 text-[10.5px] text-q-soft">انصراف</button></div></div>}
         <div className="grid grid-cols-2 gap-2">

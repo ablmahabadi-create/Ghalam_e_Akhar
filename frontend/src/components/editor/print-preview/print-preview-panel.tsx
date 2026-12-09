@@ -28,6 +28,9 @@ import {
 import {
   fontStack,
   loadStoredFonts,
+  loadSystemFontFamilies,
+  persistSystemFontFamilies,
+  systemFontStack,
   persistFonts,
   readFontFile,
   registerFont,
@@ -95,6 +98,7 @@ export function PrintPreviewPanel({ html, title, onClose, settings, setSettings,
   const [currentPage, setCurrentPage] = useState(1)
   const [mounted, setMounted] = useState(false)
   const [customFonts, setCustomFonts] = useState<StoredFont[]>([])
+  const [systemFonts, setSystemFonts] = useState<string[]>([])
   const [fontBusy, setFontBusy] = useState(false)
   const [fontRevision, setFontRevision] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
@@ -112,6 +116,8 @@ export function PrintPreviewPanel({ html, title, onClose, settings, setSettings,
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  useEffect(() => { setSystemFonts(loadSystemFontFamilies()) }, [])
 
   // ذخیره و بازیابی فونت‌های سفارشی کاربر.
   useEffect(() => {
@@ -391,6 +397,14 @@ export function PrintPreviewPanel({ html, title, onClose, settings, setSettings,
         setNotice(null)
       }}
       customFonts={customFonts}
+      systemFonts={systemFonts}
+      onChooseSystemFont={(family) => {
+        const next = [...new Set([...systemFonts, family])]
+        setSystemFonts(next)
+        if (!persistSystemFontFamilies(next)) setNotice('ذخیرهٔ نام فونت در مرورگر ممکن نبود؛ این انتخاب فقط در این نشست در دسترس است.')
+        else setNotice(null)
+        setSettings((current) => ({ ...current, body: { ...current.body, fontFamily: systemFontStack(family) } }))
+      }}
       onInstallFont={(file) => void installFont(file)}
       onRemoveFont={removeFont}
       fontBusy={fontBusy}
