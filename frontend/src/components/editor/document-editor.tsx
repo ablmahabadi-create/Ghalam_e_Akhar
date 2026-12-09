@@ -374,7 +374,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
 
         const suggestion = reviewSuggestions.find((item) => item.id === id)
         if (suggestion) {
-          bubbleAnchorRef.current = element
+          bubbleAnchorRef.current = (element as HTMLElement) ?? null
           setBubbleSuggestion(suggestion)
           setBubbleOpen(true)
           setActiveId(id)
@@ -385,11 +385,6 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         return true
 
 
-          const cards = document.querySelectorAll<HTMLElement>(`[data-card-anchor="${CSS.escape(id)}"]`)
-          Array.from(cards).find((card) => card.getClientRects().length > 0)
-            ?.scrollIntoView({ block: 'nearest' })
-        })
-        return true
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -469,18 +464,6 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       if (at !== null && at <= editor.state.doc.content.size) {
         editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)))
       }
-    }
-    requestAnimationFrame(() => requestAnimationFrame(restoreScroll))
-
-    // ثبت «آخرین کتاب بازشده» حتی اگر کاربر چیزی تایپ نکند.
-    if (book && bookChunk) {
-      const body = {
-        chunkIndex: bookChunk.chunkIndex,
-        cursorOffset: cursorOffsetRef.current,
-        scrollRatio: Math.round(scrollRatioRef.current * 1000) / 1000,
-      }
-      lastSavedPosition.current = `${body.chunkIndex}:${body.cursorOffset}:${body.scrollRatio}`
-      void updateBookPosition(book.id, body).catch(() => undefined)
     }
   }, [book, bookChunk, editor, resumePosition])
 
