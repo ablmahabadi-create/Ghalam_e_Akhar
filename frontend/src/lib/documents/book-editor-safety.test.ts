@@ -5,7 +5,7 @@ import { EditorState } from '@tiptap/pm/state'
 import { buildTextMap, isSuggestionSnapshotCurrent, resolveSuggestionRange } from './text-map'
 import { proofreadWithVirastar } from '../proofreading/virastar'
 import { proofreadBookText } from '../proofreading/book-proofreading'
-import { acknowledgeRecoveryDraft, listRecoveryDrafts, readRecoveryDraft, recoveryTextPreview, writeRecoveryDraft } from './recovery-draft'
+import { acknowledgeRecoveryDraft, deleteRecoveryDraft, listRecoveryDrafts, readRecoveryDraft, recoveryTextPreview, writeRecoveryDraft } from './recovery-draft'
 import { SaveConflictGate } from './save-conflict-gate'
 import { AxiosError, type AxiosAdapter } from 'axios'
 import { apiDownload, axiosInstance } from '../api/client'
@@ -126,6 +126,33 @@ test('different editor instances retain independent drafts and list legacy draft
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage')
   }
+})
+
+test('deleting a selected snapshot leaves other drafts and rejects changed or unrelated drafts', () => {
+  const data = new Map<string, string>()
+  const storage = {
+    get length() { return data.size },
+    key: (index: number) => Array.from(data.keys())[index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+  try {
+    writeRecoveryDraft('chunk', { base: 'A', html: 'one' }, 'one')
+    writeRecoveryDraft('chunk', { base: 'A', html: 'two' }, 'two')
+    writeRecoveryDraft('other', { base: 'A', html: 'private' }, 'x')
+    const one = listRecoveryDrafts('chunk').find((item) => item.html === 'one')!
+    const other = listRecoveryDrafts('other')[0]!
+    assert.equal(deleteRecoveryDraft('chunk', other), 'error')
+    writeRecoveryDraft('chunk', { base: 'A', html: 'new one' }, 'one')
+    assert.equal(deleteRecoveryDraft('chunk', one), 'changed')
+    assert.equal(readRecoveryDraft('chunk', 'one')?.html, 'new one')
+    assert.equal(deleteRecoveryDraft('chunk', listRecoveryDrafts('chunk').find((item) => item.html === 'new one')!), 'deleted')
+    assert.equal(readRecoveryDraft('chunk', 'one'), null)
+    assert.equal(readRecoveryDraft('chunk', 'two')?.html, 'two')
+    assert.equal(readRecoveryDraft('other', 'x')?.html, 'private')
+  } finally { Reflect.deleteProperty(globalThis, 'localStorage') }
 })
 
 test('recovery fails safely when storage is unavailable', () => {
