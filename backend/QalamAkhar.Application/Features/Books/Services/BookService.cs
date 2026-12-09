@@ -254,6 +254,10 @@ public sealed class BookService : IBookService
             .ToListAsync(cancellationToken);
 
         var suggestionsByChunk = suggestions.ToLookup(s => s.BookChunkId);
+        var editorContents = await _db.Documents.AsNoTracking()
+            .Where(d => d.BookChunkId != null && chunkIds.Contains(d.BookChunkId.Value))
+            .Select(d => new { ChunkId = d.BookChunkId!.Value, d.Content })
+            .ToDictionaryAsync(d => d.ChunkId, d => d.Content, cancellationToken);
 
         return chunks.Select(c => new BookChunkDto(
                 c.Id,
@@ -262,7 +266,7 @@ public sealed class BookService : IBookService
                 c.WordCount,
                 c.Status,
                 c.OriginalText,
-                c.EditedText,
+                editorContents.TryGetValue(c.Id, out var html) ? ResolveEditorText(html, c.EditedText ?? c.OriginalText) : c.EditedText,
                 suggestionsByChunk[c.Id].Select(MapSuggestion).ToList(),
                 c.IsReviewed))
             .ToList();
@@ -307,59 +311,11 @@ public sealed class BookService : IBookService
             throw new NotFoundException("چانک موردنظر یافت نشد.");
         }
 
-        var suggestion = await _db.ChunkSuggestions
-            .SingleOrDefaultAsync(s => s.Id == suggestionId && s.BookChunkId == chunkId, cancellationToken);
-
-        if (suggestion is null)
-        {
-            throw new NotFoundException("پیشنهاد موردنظر یافت نشد.");
-        }
-
-        if (suggestion.Status != SuggestionStatus.Pending)
-        {
-            throw new ValidationException("این پیشنهاد قبلاً تصمیم‌گیری شده است.");
-        }
-
-        // آفست پیشنهادها نسبت به متن اصلی است؛ متن ویراسته از نو از روی همهٔ
-        // پیشنهادهای پذیرفته‌شده (از انتها به آغاز) ساخته می‌شود تا آفست‌ها جابه‌جا نشوند.
-        suggestion.Status = accept ? SuggestionStatus.Accepted : SuggestionStatus.Dismissed;
-
-        // فهرست پیشنهادهای پذیرفته‌شدهٔ ذخیره‌شده + همین پیشنهاد (تغییر وضعیتش هنوز ذخیره نشده است).
-        var accepted = await _db.ChunkSuggestions
-            .AsNoTracking()
-            .Where(s => s.BookChunkId == chunkId && s.Status == SuggestionStatus.Accepted)
-            .ToListAsync(cancellationToken);
-
-        accepted.RemoveAll(s => s.Id == suggestion.Id);
-        if (accept)
-        {
-            accepted.Add(suggestion);
-        }
-
-        var applied = accepted
-            .OrderByDescending(s => s.StartOffset)
-            .ToList();
-
-        var edited = chunk.OriginalText;
-        foreach (var acceptedSuggestion in applied)
-        {
-            if (acceptedSuggestion.EndOffset > edited.Length ||
-                acceptedSuggestion.StartOffset < 0 ||
-                acceptedSuggestion.StartOffset >= acceptedSuggestion.EndOffset ||
-                edited.Substring(acceptedSuggestion.StartOffset, acceptedSuggestion.EndOffset - acceptedSuggestion.StartOffset) != acceptedSuggestion.OriginalText)
-            {
-                continue;
-            }
-
-            edited = edited
-                .Remove(acceptedSuggestion.StartOffset, acceptedSuggestion.EndOffset - acceptedSuggestion.StartOffset)
-                .Insert(acceptedSuggestion.StartOffset, acceptedSuggestion.SuggestedText);
-        }
-
-        chunk.EditedText = edited;
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return new SuggestionDecisionDto(suggestion.Id, suggestion.Status, chunk.EditedText);
+        // Legacy offsets refer to an old plaintext copy and carry no revision.
+        // Accepting OR dismissing used to rebuild EditedText, possibly silently
+        // overwriting or diverging from current editor content. Use the editor's
+        // version-checked update path instead; no state is changed here.
+        throw new ConflictException("مسیر قدیمی پیشنهادها متوقف شده است. بخش کتاب را در ویرایشگر باز کنید و پیشنهاد را با متن و بازبینی فعلی بررسی و ذخیره کنید.");
     }
 
     /// <inheritdoc />
@@ -389,16 +345,22 @@ public sealed class BookService : IBookService
         var edits = new List<BookChunkEdit>();
         foreach (var chunk in chunks)
         {
-            var originalEditorText = chunk.EditedText ?? chunk.OriginalText;
-            var editorChanged = chunk.EditorHtml is not null && chunk.EditorHtml != HtmlText.FromPlainText(originalEditorText);
-            var editedText = editorChanged
-                ? HtmlText.ToParagraphSeparatedPlainText(chunk.EditorHtml)
-                : chunk.EditedText;
-
-            if (editedText is not null)
+            var legacyText = chunk.EditedText ?? chunk.OriginalText;
+            if (chunk.EditorHtml is null)
             {
-                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText));
+                // Until a section is opened, the historical chunk is the seed.
+                if (chunk.EditedText is not null)
+                    edits.Add(new BookChunkEdit(chunk.ElementMappingJson, chunk.EditedText));
+                continue;
             }
+
+            var editorText = ResolveEditorText(chunk.EditorHtml, legacyText);
+            // Earlier versions could independently change both copies. Their
+            // order cannot be reconstructed reliably: never pick one silently.
+            if (chunk.EditedText is not null && chunk.EditedText != chunk.OriginalText &&
+                HtmlText.ToParagraphSeparatedPlainText(chunk.EditorHtml) != HtmlText.ToParagraphSeparatedPlainText(HtmlText.FromPlainText(chunk.EditedText)))
+                throw new ConflictException("متن ویرایشگر با ویرایش قدیمی این بخش تفاوت دارد؛ برای جلوگیری از حذف متن، پیش از خروجی هر دو نسخه را بررسی و با مسئول بازیابی هماهنگ کنید.");
+            edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editorText));
         }
 
         await using var stream = _storage.Open(book.OriginalFilePath);
@@ -415,6 +377,11 @@ public sealed class BookService : IBookService
 
         return (content, $"{safeTitle}-ویرایش‌شده.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     }
+
+    // Keep the original paragraph separators when the editor contains exactly
+    // the initial generated HTML; otherwise use its current text projection.
+    private static string ResolveEditorText(string html, string seed) =>
+        html == HtmlText.FromPlainText(seed) ? seed : HtmlText.ToParagraphSeparatedPlainText(html);
 
     private async Task<BookDocument> RequireOwnedBookAsync(Guid bookId, CancellationToken cancellationToken)
     {
