@@ -219,19 +219,20 @@ public sealed class DocxBookRoundTripTests
 
         var paragraphs = ParagraphsOf(output);
 
-        // Runهای قالبت‌دار: بولد/ایتالیک با فونت، اندازه و رنگ دقیقاً همان‌ها.
+        // تأکید و رنگ حفظ می‌شوند؛ فونت و اندازه طبق قالب پیش‌فرض ناشر جایگزین می‌شوند.
         var boldRun = paragraphs.SelectMany(p => p.Descendants<Run>())
             .Single(run => run.InnerText == BoldWord);
         Assert.IsNotNull(boldRun.RunProperties?.Bold);
-        Assert.AreEqual("28", boldRun.RunProperties?.FontSize?.Val?.Value);
-        Assert.AreEqual("Times New Roman", boldRun.RunProperties?.RunFonts?.Ascii?.Value);
+        Assert.AreEqual("26", boldRun.RunProperties?.FontSize?.Val?.Value);
+        Assert.AreEqual("IRLotus", boldRun.RunProperties?.RunFonts?.Ascii?.Value);
 
         var italicRun = paragraphs.SelectMany(p => p.Descendants<Run>())
             .Single(run => run.InnerText == ItalicWord);
         Assert.IsNotNull(italicRun.RunProperties?.Italic);
         Assert.IsNull(italicRun.RunProperties?.Bold, "کلمهٔ ایتالیک نباید بولد شود.");
         Assert.AreEqual("1F4E79", italicRun.RunProperties?.Color?.Val?.Value);
-        Assert.AreEqual("Georgia", italicRun.RunProperties?.RunFonts?.Ascii?.Value);
+        Assert.AreEqual("IRLotus", italicRun.RunProperties?.RunFonts?.Ascii?.Value);
+        Assert.AreEqual("26", italicRun.RunProperties?.FontSize?.Val?.Value);
 
         // متن ویراسته در همان پاراگراف نشسته و بقیهٔ متن پاراگراف دست‌نخورده است.
         var editedParagraph = paragraphs.Single(p => p.InnerText.Contains(BoldWord, StringComparison.Ordinal));
