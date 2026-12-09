@@ -21,7 +21,7 @@ public sealed record BookChunkingResult(
 /// <summary>
 /// ویرایش یک چانک برای اعمال در خروجی؛ نگاشت ایندکس پاراگراف‌ها + متن ویراسته.
 /// </summary>
-public sealed record BookChunkEdit(string ElementMappingJson, string EditedText, bool AllowParagraphChanges = false);
+public sealed record BookChunkEdit(string ElementMappingJson, string EditedText);
 
 /// <summary>
 /// قرارداد چانک‌بندی سند docx؛ پیاده‌سازی در لایهٔ Infrastructure با DocumentFormat.OpenXml.
@@ -34,8 +34,8 @@ public interface IBookChunker
 }
 
 /// <summary>
-/// قرارداد تولید خروجی docx ویراسته با حفظ ۱۰۰٪ ساختار سند اصلی؛
-/// کپی فایل اصلی باز می‌شود و فقط متن داخل Run/Text پاراگراف‌های ویراسته جایگزین می‌گردد.
+/// قرارداد تولید خروجی docx از کپی فایل اصلی با نگاشت پاراگراف‌ها.
+/// قالب ناشر نیز اعمال می‌شود؛ حفظ کامل ساختار و قالب فایل اصلی تضمین نشده است.
 /// </summary>
 public interface IBookExporter
 {

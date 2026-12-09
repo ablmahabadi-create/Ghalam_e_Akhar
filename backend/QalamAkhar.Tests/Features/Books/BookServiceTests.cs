@@ -322,6 +322,22 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
+    public async Task Export_EditorParagraphCountChange_ReturnsErrorWithoutChangingBook()
+    {
+        var (service, db, storage) = CreateService();
+        using (db)
+        {
+            var source = BuildDocx(body => { body.Append(new Paragraph(new Run(new Text("اول")))); body.Append(new Paragraph(new Run(new Text("دوم")))); });
+            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
+            var html = "<p>اول</p><p>دوم</p><p>بند جدید</p>";
+            db.Documents.Add(new QalamAkhar.Domain.Entities.Document { UserId = Guid.Parse(CurrentUserId), BookChunkId = chunkId, Title = "بخش", Content = html });
+            await db.SaveChangesAsync();
+            await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
+            Assert.AreEqual(html, (await db.Documents.SingleAsync(d => d.BookChunkId == chunkId)).Content);
+        }
+    }
+
+    [TestMethod]
     public async Task Export_WithUnchangedChunk_ShouldLeaveParagraphRunsUntouched()
     {
         var (service, db, storage) = CreateService();

@@ -383,7 +383,7 @@ public sealed class BookService : IBookService
 
             if (editedText is not null)
             {
-                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText, editorChanged));
+                edits.Add(new BookChunkEdit(chunk.ElementMappingJson, editedText));
             }
         }
 

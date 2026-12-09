@@ -23,3 +23,11 @@ Footnote hanging indentation, identifying book titles within references,
 classifying illustrations, and checking their print quality require review.
 The publisher fonts must be available in the environment used to open the DOCX
 for the specified typography to render.
+
+If the number of text paragraphs no longer matches the original chunk mapping,
+or a mapping is invalid or overlaps another, export is refused with an error.
+The editor content remains saved; no partial Word file is returned. Restore the
+original number of paragraphs before retrying. Line breaks and empty blocks may
+also be counted as paragraph changes by the current HTML-to-text conversion.
+Matching counts alone do not guarantee structural fidelity: complex documents,
+formatting, whitespace, fields and footnotes still require manual inspection.

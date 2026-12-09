@@ -7,6 +7,8 @@ import { proofreadWithVirastar } from '../proofreading/virastar'
 import { proofreadBookText } from '../proofreading/book-proofreading'
 import { acknowledgeRecoveryDraft, listRecoveryDrafts, readRecoveryDraft, recoveryTextPreview, writeRecoveryDraft } from './recovery-draft'
 import { SaveConflictGate } from './save-conflict-gate'
+import { AxiosError, type AxiosAdapter } from 'axios'
+import { apiDownload, axiosInstance } from '../api/client'
 
 const schema = new Schema({
   nodes: {
@@ -64,6 +66,22 @@ test('recovery acknowledgement retains edits made during an in-flight save', () 
     assert.equal(readRecoveryDraft('chunk'), null)
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+test('file download exposes the server explanation for a rejected export', async () => {
+  const previous = axiosInstance.defaults.adapter
+  const adapter: AxiosAdapter = async (config) => {
+    throw new AxiosError('conflict', 'ERR_BAD_REQUEST', config, undefined, {
+      data: new Blob([JSON.stringify({ success: false, message: 'تعداد پاراگراف‌ها تغییر کرده است' })], { type: 'application/json; charset=utf-8' }),
+      status: 409, statusText: 'Conflict', headers: {}, config,
+    })
+  }
+  axiosInstance.defaults.adapter = adapter
+  try {
+    await assert.rejects(() => apiDownload('/api/books/test/export', 'book.docx'), /تعداد پاراگراف‌ها تغییر کرده است/)
+  } finally {
+    axiosInstance.defaults.adapter = previous
   }
 })
 
