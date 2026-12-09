@@ -43,16 +43,17 @@ public sealed record DocumentDetailDto(
     bool IsDeleted,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    IReadOnlyList<SuggestionDto> Suggestions);
+    IReadOnlyList<SuggestionDto> Suggestions,
+    Guid ContentRevision);
 
 /// <summary>درخواست ایجاد سند.</summary>
 public sealed record CreateDocumentRequest(string? Title, string? Content);
 
 /// <summary>درخواست به‌روزرسانی سند (همهٔ فیلدها اختیاری‌اند).</summary>
-public sealed record UpdateDocumentRequest(string? Title, string? Content, DocumentGoalsDto? Goals, string? ExpectedContent = null);
+public sealed record UpdateDocumentRequest(string? Title, string? Content, DocumentGoalsDto? Goals, string? ExpectedContent = null, Guid? ExpectedRevision = null);
 
 /// <summary>مبنای متنی که کاربر پیش از بازگردانی نسخهٔ بخش کتاب دیده است.</summary>
-public sealed record RestoreVersionRequest(string? ExpectedContent);
+public sealed record RestoreVersionRequest(string? ExpectedContent, Guid? ExpectedRevision = null);
 
 /// <summary>درخواست پذیرش پیشنهاد؛ محتوای جدید ویرایشگر برای همگام‌سازی ارسال می‌شود.</summary>
 public sealed record DecideSuggestionRequest(string? Content);

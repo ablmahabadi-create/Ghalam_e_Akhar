@@ -184,6 +184,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contentRef = useRef(initial.content)
+  const revisionRef = useRef(initial.contentRevision)
   const recoveryChecked = useRef(false)
   // A fresh owner per editor instance avoids shared localStorage keys even when
   // a browser clones sessionStorage while duplicating a tab.
@@ -226,9 +227,10 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       setSaveState('saving')
 
       try {
-        const saved = await updateDocument(documentId, { content: html, ...(book ? { expectedContent: contentRef.current } : {}) })
+        const saved = await updateDocument(documentId, { content: html, ...(book ? { expectedContent: contentRef.current, expectedRevision: revisionRef.current } : {}) })
         if (book) acknowledgeRecoveryDraft(documentId, contentRef.current, saved.content, draftOwner)
         contentRef.current = saved.content
+        revisionRef.current = saved.contentRevision
         setSaveState('saved')
         return true
       } catch (cause) {
@@ -827,6 +829,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                       return
                     }
                     contentRef.current = server.content
+                    revisionRef.current = server.contentRevision
                     conflictGate.current.resolve()
                     setSaveConflict(null)
                     setError(null)
@@ -844,6 +847,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                       return
                     }
                     contentRef.current = server.content
+                    revisionRef.current = server.contentRevision
                     editor.commands.setContent(server.content, { emitUpdate: false })
                     setPreviewHtml(server.content)
                     setWordCount(server.wordCount)
@@ -873,7 +877,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                 <label>آخرین متن تأییدشدهٔ سرور<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={recoveryTextPreview(contentRef.current)} /></label>
                 <label>پیش‌نویس محلی<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={preview} /></label>
               </div>
-              <p>{draft.base === contentRef.current ? 'مبنای پیش‌نویس با نسخهٔ سرور یکسان است.' : 'نسخهٔ سرور از زمان ایجاد پیش‌نویس تغییر کرده است.'}</p>
+              <p>{draft.base === contentRef.current ? 'متن مبنای پیش‌نویس با آخرین متن سرور یکسان است؛ ممکن است در فاصلهٔ میان آن‌ها تغییراتی رخ داده باشد.' : 'متن مبنای پیش‌نویس با آخرین متن سرور متفاوت است.'}</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="rounded border border-q-line px-2 py-2" onClick={() => {
                   if (!editor || !writeRecoveryDraft(documentId, { base: contentRef.current, html: draft.html }, draftOwner)) {
@@ -1054,6 +1058,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         documentId={documentId}
         onRestore={onRestore}
         getExpectedContent={book ? () => contentRef.current : undefined}
+        getExpectedRevision={book ? () => revisionRef.current : undefined}
         canRestore={book ? () => Boolean(editor && editor.getHTML() === contentRef.current && !conflictGate.current.isBlocked()) : undefined}
         onContentConflict={book ? () => handleContentConflict(contentRef.current, 'restore') : undefined}
         onClose={() => {

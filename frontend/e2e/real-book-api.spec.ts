@@ -40,8 +40,26 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   expect(chunks.length).toBeGreaterThan(0)
   const openResponse = await request.post(`http://127.0.0.1:5000/api/documents/book-chunks/${bookId}/${chunks[0]!.id}`, { headers })
   expect(openResponse.ok()).toBeTruthy()
-  const document = (await openResponse.json()).data as { id: string; content: string }
+  const document = (await openResponse.json()).data as { id: string; content: string; contentRevision: string }
   const initialContent = document.content
+
+  // A → B → A must not make the old tab's original revision current again.
+  const change = await request.put(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers, data: { content: '<p>تغییر میانی</p>', expectedContent: initialContent, expectedRevision: document.contentRevision } })
+  expect(change.ok()).toBeTruthy()
+  const intermediate = (await change.json()).data as { content: string; contentRevision: string }
+  const revert = await request.put(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers, data: { content: initialContent, expectedContent: intermediate.content, expectedRevision: intermediate.contentRevision } })
+  expect(revert.ok()).toBeTruthy()
+  const current = (await revert.json()).data as { content: string; contentRevision: string }
+  expect(current.content).toBe(initialContent)
+  expect(current.contentRevision).not.toBe(document.contentRevision)
+  const staleAba = await request.put(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers, data: { content: '<p>ویرایش قدیمی</p>', expectedContent: initialContent, expectedRevision: document.contentRevision } })
+  expect(staleAba.status()).toBe(409)
+  const abaVersions = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}/versions`, { headers })
+  const abaVersion = ((await abaVersions.json()).data as { id: string }[])[0]!
+  const staleAbaRestore = await request.post(`http://127.0.0.1:5000/api/documents/${document.id}/versions/${abaVersion.id}/restore`, { headers, data: { expectedContent: initialContent, expectedRevision: document.contentRevision } })
+  expect(staleAbaRestore.status()).toBe(409)
+  expect(((await (await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })).json()).data as { content: string }).content).toBe(initialContent)
+
   await context.addCookies([
     { name: 'qalam_access_token', value: session.accessToken, url: 'http://127.0.0.1:3000' },
     { name: 'qalam_refresh_token', value: session.refreshToken, url: 'http://127.0.0.1:3000' },
@@ -94,7 +112,7 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   const versionsResponse = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}/versions`, { headers })
   const versions = (await versionsResponse.json()).data as { id: string }[]
   expect(versions.length).toBeGreaterThan(0)
-  const restore = await request.post(`http://127.0.0.1:5000/api/documents/${document.id}/versions/${versions[0]!.id}/restore`, { headers, data: { expectedContent: initialContent } })
+  const restore = await request.post(`http://127.0.0.1:5000/api/documents/${document.id}/versions/${versions[0]!.id}/restore`, { headers, data: { expectedContent: initialContent, expectedRevision: document.contentRevision } })
   expect(restore.status()).toBe(409)
   const final = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
   expect(((await final.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ جدیدتر در زبانهٔ دوم')

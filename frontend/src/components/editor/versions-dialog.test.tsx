@@ -19,10 +19,13 @@ test('history hands a restore conflict to the editor without reporting success',
   globals.IS_REACT_ACT_ENVIRONMENT = true
   const previousAdapter = axiosInstance.defaults.adapter
   let sentExpected: string | undefined
+  let sentRevision: string | undefined
   let rejectRestore: (() => void) | undefined
   const adapter: AxiosAdapter = async (config) => {
     if (config.url?.endsWith('/restore')) {
-      sentExpected = (JSON.parse(config.data as string) as { expectedContent: string }).expectedContent
+      const body = JSON.parse(config.data as string) as { expectedContent: string; expectedRevision: string }
+      sentExpected = body.expectedContent
+      sentRevision = body.expectedRevision
       return new Promise((_resolve, reject) => {
         rejectRestore = () => reject(new AxiosError('conflict', 'ERR_BAD_REQUEST', config, undefined, {
           data: { success: false, message: 'changed' }, status: 409, statusText: 'Conflict', headers: {}, config,
@@ -39,7 +42,7 @@ test('history hands a restore conflict to the editor without reporting success',
   const root = createRoot(dom.window.document.getElementById('root')!)
   const click = async (button: Element) => { await act(async () => { button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
   try {
-    await act(async () => { root.render(<VersionsDialog open documentId="book-part" onClose={() => { closed++ }} onRestore={() => { restores++ }} getExpectedContent={() => '<p>مبنای قبلی</p>'} onContentConflict={() => { conflicts++ }} />) })
+    await act(async () => { root.render(<VersionsDialog open documentId="book-part" onClose={() => { closed++ }} onRestore={() => { restores++ }} getExpectedContent={() => '<p>مبنای قبلی</p>'} getExpectedRevision={() => 'revision-old'} onContentConflict={() => { conflicts++ }} />) })
     const buttons = () => [...dom.window.document.querySelectorAll('button')]
     const versionButton = buttons().find((button) => button.textContent?.includes('نسخهٔ اول'))
     assert.ok(versionButton)
@@ -49,6 +52,7 @@ test('history hands a restore conflict to the editor without reporting success',
     assert.ok(restoreButton)
     await click(restoreButton)
     assert.equal(sentExpected, '<p>مبنای قبلی</p>')
+    assert.equal(sentRevision, 'revision-old')
     // Escape must not close the dialog while the request is in flight.
     await act(async () => { dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     assert.equal(closed, 0)
