@@ -773,6 +773,26 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         {renderNavigation?.(flushSave)}
         {book && <div className="q-no-print flex flex-wrap items-center gap-2 border-b border-q-line px-4 py-2 text-xs">
           <button type="button" className="rounded border border-q-line px-2 py-1" disabled={!styleGuide} onClick={() => setStyleGuideOpen(true)}>شیوه‌نامهٔ این کتاب</button>
+          <button type="button" className="rounded border border-q-line px-2 py-1" disabled={!editor || recoveryDrafts.length > 0 || Boolean(saveConflict)} onClick={() => {
+            void flushSave().then((saved) => {
+              if (!saved || !editor) return
+              editor.setEditable(false, false)
+              if (editor.getHTML() !== contentRef.current) {
+                editor.setEditable(true, false)
+                setError('متن هنگام بازکردن پیش‌نویس‌ها تغییر کرد؛ ابتدا آن را ذخیره کنید و دوباره تلاش کنید.')
+                return
+              }
+              const drafts = listRecoveryDrafts(documentId)
+              if (drafts.length === 0) {
+                editor.setEditable(true, false)
+                setError('پیش‌نویسی برای این بخش پیدا نشد یا فضای ذخیره‌سازی مرورگر در دسترس نیست.')
+                return
+              }
+              setDraftDeletionNotice('')
+              setRecoveryDrafts(drafts)
+              setSelectedDraftKey(drafts[0]!.key)
+            })
+          }}>مدیریت پیش‌نویس‌ها</button>
           {!styleGuide && !styleGuideError && <span role="status">در حال دریافت شیوه‌نامه؛ پیشنهادها موقتاً نمایش داده نمی‌شوند.</span>}
           {styleGuideError && <><span role="alert">شیوه‌نامه دریافت نشد؛ پیشنهادها تا دریافت تنظیمات متوقف‌اند.</span><button type="button" className="underline" onClick={() => setStyleGuideRetry((value) => value + 1)}>تلاش دوباره</button></>}
         </div>}
@@ -850,7 +870,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                 </select>
               </label>
               <div className="grid gap-2 md:grid-cols-2">
-                <label>نسخهٔ سرور<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={initial.plainText} /></label>
+                <label>آخرین متن تأییدشدهٔ سرور<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={recoveryTextPreview(contentRef.current)} /></label>
                 <label>پیش‌نویس محلی<textarea readOnly className="mt-1 h-32 w-full rounded border border-q-line bg-q-surface p-2" value={preview} /></label>
               </div>
               <p>{draft.base === contentRef.current ? 'مبنای پیش‌نویس با نسخهٔ سرور یکسان است.' : 'نسخهٔ سرور از زمان ایجاد پیش‌نویس تغییر کرده است.'}</p>
@@ -875,7 +895,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                     setDraftDeletionNotice('حذف انجام نشد؛ دسترسی به فضای ذخیره‌سازی مرورگر ممکن نیست.')
                     return
                   }
-                  const remaining = listRecoveryDrafts(documentId).filter((item) => item.html !== contentRef.current)
+                  const remaining = listRecoveryDrafts(documentId)
                   setRecoveryDrafts(remaining)
                   setSelectedDraftKey(remaining.find((item) => item.key === draft.key)?.key ?? remaining[0]?.key ?? '')
                   if (result === 'changed') {
