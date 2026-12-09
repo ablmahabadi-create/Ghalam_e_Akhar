@@ -59,9 +59,11 @@ export function protectedTermForSuggestion(
 
   for (const candidate of [direct, word]) {
     if (!usable(candidate)) continue
+    // همان قاعدهٔ هم‌پوشانی که در خط تولید پیشنهاد به کار می‌رود؛ درجِ دقیقاً روی
+    // مرز عبارت محافظت‌شده در آن‌جا حذف نمی‌شود، پس این‌جا هم وعده داده نمی‌شود.
     const covered = protectedTermRanges(text, [candidate]).some((range) =>
       suggestion.startOffset < range.end && suggestion.endOffset > range.start ||
-      suggestion.startOffset === suggestion.endOffset && suggestion.startOffset >= range.start && suggestion.startOffset <= range.end)
+      suggestion.startOffset === suggestion.endOffset && suggestion.startOffset > range.start && suggestion.startOffset < range.end)
     if (covered) return candidate
   }
   return null
