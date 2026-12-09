@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { proofreadBookText } from './book-proofreading'
 import {
   MAX_PROTECTED_TERMS,
   protectedTermForSuggestion,
@@ -57,4 +58,15 @@ test('an exception suppresses every exact match in this book and can be undone',
   assert.deepEqual(protectedTermRanges(text, next.protectedTerms), [{ start: 3, end: 9 }])
   assert.deepEqual(protectedTermRanges(text, guide.protectedTerms), [], 'کتاب دیگر نباید از این استثنا اثر بگیرد.')
   assert.deepEqual(withoutProtectedTerm(next, 'می شود').protectedTerms, [])
+})
+
+test('the proofreading pipeline drops proposals covered by a book exception', () => {
+  const text = 'ي ك می رود'
+  const editorMap = { text, positions: Array.from({ length: text.length }, (_, index) => index + 1), protectedRanges: [] }
+  const style = { virastarEnabled: true, compoundsEnabled: true, protectedTerms: [] as string[] }
+  const before = proofreadBookText(editorMap, undefined, style)
+  assert.ok(before.length >= 2)
+  const after = proofreadBookText(editorMap, undefined, { ...style, protectedTerms: ['ي'] })
+  assert.equal(after.length, before.length - 1)
+  assert.ok(!after.some((item) => item.originalText === 'ي'))
 })

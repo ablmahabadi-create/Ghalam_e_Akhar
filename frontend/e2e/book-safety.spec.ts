@@ -230,9 +230,12 @@ test('a proposal can be excluded for this book only and the exception reaches th
   expect(excluded).toBe(true)
 
   await expect.poll(() => server.guide().protectedTerms.length).toBe(1)
-  const term = server.guide().protectedTerms[0]!
-  expect(term.length).toBeGreaterThan(0)
+  expect(server.guide().protectedTerms[0]!.length).toBeGreaterThan(0)
   await expect(page.getByRole('status').filter({ hasText: 'در استثناهای این کتاب ثبت شد' })).toBeVisible()
-  await expect.poll(async () => cards.count()).toBeLessThan(total)
   await expect.poll(() => server.positions().length).toBeGreaterThan(0)
+
+  // واگردانی از همان اعلان باید استثنا را از سرور هم بردارد.
+  await page.getByRole('button', { name: 'واگردانی' }).click()
+  await expect.poll(() => server.guide().protectedTerms.length).toBe(0)
+  await expect(page.getByRole('status').filter({ hasText: 'در استثناهای این کتاب ثبت شد' })).toBeHidden()
 })
