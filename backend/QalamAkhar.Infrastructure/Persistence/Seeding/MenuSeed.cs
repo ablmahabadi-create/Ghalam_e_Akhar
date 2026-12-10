@@ -15,7 +15,6 @@ public static class MenuSeed
     {
         // ناحیهٔ سایت — میز کار ویراستار
         ("اسناد من", "/docs", "FileText", 1, null, Permissions.SiteAccess, MenuArea.Site),
-        ("تاریخچهٔ نسخه‌ها", "/docs/versions", "History", 2, null, Permissions.SiteAccess, MenuArea.Site),
         ("سطل زباله", "/docs/trash", "Trash2", 3, null, Permissions.SiteAccess, MenuArea.Site),
 
         // ناحیهٔ پنل مدیریت

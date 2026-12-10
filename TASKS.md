@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | ۰ | نظم مخزن | `phase/00-repo-hygiene` | `v0.1.0` | در حال انجام |
 | ۱ | امنیت | `phase/01-security` | `v0.2.0` | انجام شد |
-| ۲ | مدل فقط‌کتاب | `phase/02-book-only-model` | `v0.3.0` | شروع نشده |
+| ۲ | مدل فقط‌کتاب | `phase/02-book-only-model` | `v0.3.0` | انجام شد |
 | ۳ | موتور واحد ویراستاری | `phase/03-single-engine` | `v0.4.0` | شروع نشده |
 | ۴ | ذخیره‌سازی و Docker | `phase/04-storage-and-docker` | `v0.5.0` | شروع نشده |
 | ۵ | خروجی Word و Track Changes | `phase/05-word-export` | `v0.6.0` | شروع نشده |
