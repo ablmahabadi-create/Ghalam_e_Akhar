@@ -6,16 +6,12 @@ import axios, {
 } from 'axios'
 import type { ApiResponse } from '@/types/api'
 import { ROUTES } from '@/lib/constants'
-import {
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from '@/lib/auth/token-storage'
 
-// Default to the same origin; Next's /api rewrite reaches the backend. An
-// explicit public URL can still be configured for separate deployments.
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
+/*
+ * تمام درخواست‌های مرورگر به BFF هم‌منشأ Next.js می‌روند.
+ * توکن‌ها فقط در کوکی HttpOnly هستند و JavaScript به آن‌ها دسترسی ندارد.
+ */
+export const API_BASE_URL = ''
 
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _retried?: boolean
@@ -30,49 +26,29 @@ function redirectToLogin(): void {
 export const axiosInstance: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
 })
 
-// افزودن خودکار توکن دسترسی به همه درخواست‌ها
-axiosInstance.interceptors.request.use((config) => {
-  const token = getAccessToken()
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
+// فقط یک تمدید نشست برای درخواست‌های هم‌زمان ۴۰۱ اجرا می‌شود.
+let refreshPromise: Promise<boolean> | null = null
 
-// تمدید یکتای نشست برای همه فراخوانی‌های هم‌زمان ۴۰۱
-let refreshPromise: Promise<string | null> | null = null
-
-async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getRefreshToken()
-  if (!refreshToken) return null
-
+async function refreshSession(): Promise<boolean> {
   try {
-    const response = await axios.post<ApiResponse<{ accessToken: string; refreshToken: string }>>(
-      `${API_BASE_URL}/api/auth/refresh`,
-      { refreshToken },
-      { headers: { 'Content-Type': 'application/json' } },
+    const response = await axios.post<ApiResponse<null>>(
+      '/api/auth/refresh',
+      {},
+      { withCredentials: true },
     )
-
-    const body = response.data
-    if (body.success && body.data) {
-      setTokens(body.data.accessToken, body.data.refreshToken)
-      return body.data.accessToken
-    }
-    clearTokens()
-    return null
+    return response.data.success
   } catch {
-    clearTokens()
-    return null
+    return false
   }
 }
 
-// مدیریت خطای ۴۰۱: تلاش برای تمدید نشست و تکرار درخواست
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -84,14 +60,12 @@ axiosInstance.interceptors.response.use(
       original._retried = true
 
       if (!refreshPromise) {
-        refreshPromise = refreshAccessToken().finally(() => {
+        refreshPromise = refreshSession().finally(() => {
           refreshPromise = null
         })
       }
 
-      const newAccessToken = await refreshPromise
-      if (newAccessToken) {
-        original.headers.Authorization = `Bearer ${newAccessToken}`
+      if (await refreshPromise) {
         return axiosInstance(original)
       }
 
@@ -204,8 +178,6 @@ export async function apiPut<T = unknown>(url: string, body?: unknown): Promise<
 export function apiPutKeepalive(url: string, body: unknown): void {
   if (typeof fetch !== 'function') return
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  const token = getAccessToken()
-  if (token) headers.Authorization = `Bearer ${token}`
   try {
     void fetch(`${API_BASE_URL}${url}`, {
       method: 'PUT',

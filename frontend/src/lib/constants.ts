@@ -1,6 +1,6 @@
 /** کلید کوکی‌های نگهداری نشست. */
-export const ACCESS_TOKEN_KEY = 'qalam_access_token'
-export const REFRESH_TOKEN_KEY = 'qalam_refresh_token'
+export const ACCESS_TOKEN_KEY = 'qa_session'
+export const REFRESH_TOKEN_KEY = 'qa_refresh'
 
 /** مسیرهای اصلی سامانه؛ پنل سایت و پنل مدیریت دو ناحیهٔ جدا هستند. */
 export const ROUTES = {
