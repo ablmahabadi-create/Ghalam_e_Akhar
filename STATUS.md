@@ -37,11 +37,10 @@
 | Postgres تست | `postgres:16-alpine` روی `localhost:5432` |
 | رمز تست ادمین | فقط در ترمینال با `AdminSeed__Password` تنظیم شد؛ داخل Git ذخیره نشده |
 | فرانت‌اند install | موفق با `npm install` |
-| فرانت‌اند build | فعلاً ناموفق به‌دلیل ۳ خطای TypeScript قدیمی |
+| فرانت‌اند build | موفق؛ ۳ خطای TypeScript قدیمی اصلاح شد |
 
-### خطاهای شناخته‌شدهٔ فرانت‌اند
+### اصلاح خطاهای فرانت‌اند
 
-- در `frontend/src/components/editor/document-editor.tsx` دو مورد `class` داخل JSX باید به `className` تبدیل شود.
-- در `frontend/src/components/editor/suggestion-highlight.ts` استفاده از `state.context` معتبر نیست و باید از `this.options.getState()` خوانده شود.
-
-این خطاها در فاز ۰ فقط ثبت شده‌اند و در قدم بعدی جداگانه اصلاح می‌شوند.
+- دو مورد `class` داخل JSX به `className` تبدیل شد.
+- خواندن نامعتبر `state.context` با `this.options.getState()` جایگزین شد.
+- بیلد کامل Next.js پس از اصلاحات موفق شد.
