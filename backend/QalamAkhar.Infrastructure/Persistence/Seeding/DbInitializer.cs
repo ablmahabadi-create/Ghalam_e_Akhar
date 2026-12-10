@@ -191,6 +191,36 @@ public sealed class DbInitializer
     {
         var now = _dateTime.UtcNow;
         var existingMenus = await _db.MenuItems.ToListAsync(cancellationToken);
+
+        // مسیر قدیمی نسخه‌های اسناد آزاد دیگر در رابط کاربری وجود ندارد.
+        // اتصال‌های نقش‌ها ابتدا پاک می‌شوند تا محدودیت کلید خارجی نقض نشود.
+        var obsoleteMenus = existingMenus
+            .Where(menu => string.Equals(
+                menu.Path,
+                "/docs/versions",
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (obsoleteMenus.Count > 0)
+        {
+            var obsoleteMenuIds = obsoleteMenus
+                .Select(menu => menu.Id)
+                .ToHashSet();
+
+            var obsoleteAssignments = await _db.RoleMenuItems
+                .Where(item => obsoleteMenuIds.Contains(item.MenuItemId))
+                .ToListAsync(cancellationToken);
+
+            _db.RoleMenuItems.RemoveRange(obsoleteAssignments);
+            _db.MenuItems.RemoveRange(obsoleteMenus);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            existingMenus.RemoveAll(menu => obsoleteMenuIds.Contains(menu.Id));
+            _logger.LogInformation(
+                "منوی قدیمی تاریخچهٔ نسخه‌ها و اتصال‌های آن حذف شد: {Count} مورد",
+                obsoleteMenus.Count);
+        }
+
         var menuByPath = existingMenus.ToDictionary(m => m.Path, StringComparer.OrdinalIgnoreCase);
         var addedCount = 0;
 

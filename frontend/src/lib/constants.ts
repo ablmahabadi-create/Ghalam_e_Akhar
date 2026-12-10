@@ -13,7 +13,6 @@ export const ROUTES = {
   docs: '/docs',
   books: '/books',
   docsTrash: '/docs/trash',
-  docsVersions: '/docs/versions',
   docsAccount: '/docs/account',
   // پنل مدیریت
   admin: '/admin',

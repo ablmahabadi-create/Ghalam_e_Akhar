@@ -159,7 +159,6 @@ export default function BooksPage() {
         }
         actions={
           <>
-          <Link href="/docs/legacy" className={qBtn.outline}>نوشته‌های قبلی</Link>
           <span className="relative inline-flex">
             <button type="button" className={qBtn.primary} disabled={uploading} onClick={() => pickFile('.docx', pickUploadFile)}>
               {uploading ? (
