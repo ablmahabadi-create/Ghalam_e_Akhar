@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Books.Proofreading;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.BackgroundProcessing;
