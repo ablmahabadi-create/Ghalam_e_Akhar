@@ -11,12 +11,6 @@ import {
 import { useRouter } from 'next/navigation'
 import { fetchCurrentUser, loginRequest, logoutRequest } from '@/lib/api/auth'
 import {
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from '@/lib/auth/token-storage'
-import {
   hasAnyPermission as checkAnyPermission,
   hasAnyRole as checkAnyRole,
   hasPermission as checkPermission,
@@ -50,16 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
 
   const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
-    if (!getAccessToken()) {
-      setUser(null)
-      return null
-    }
     try {
       const currentUser = await fetchCurrentUser()
       setUser(currentUser)
       return currentUser
     } catch {
-      clearTokens()
       setUser(null)
       return null
     }
@@ -70,15 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
 
     async function initSession(): Promise<void> {
-      if (!getAccessToken()) {
-        setIsLoading(false)
-        return
-      }
       try {
         const currentUser = await fetchCurrentUser()
         if (!cancelled) setUser(currentUser)
       } catch {
-        clearTokens()
         if (!cancelled) setUser(null)
       } finally {
         if (!cancelled) setIsLoading(false)
@@ -94,23 +78,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (usernameOrEmail: string, password: string): Promise<AuthUser> => {
       const session = await loginRequest({ usernameOrEmail, password })
-      setTokens(session.accessToken, session.refreshToken)
-      setUser(session.user)
-      return session.user
+      setUser(session)
+      return session
     },
     [],
   )
 
   const logout = useCallback(async (): Promise<void> => {
     try {
-      const refreshToken = getRefreshToken()
-      if (refreshToken) {
-        await logoutRequest(refreshToken)
-      }
+      await logoutRequest()
     } catch {
       // خروج محلی در هر حالتی انجام می‌شود
     }
-    clearTokens()
     setUser(null)
     router.replace(ROUTES.login)
   }, [router])
