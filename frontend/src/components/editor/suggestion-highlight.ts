@@ -26,12 +26,14 @@ export const SuggestionHighlight = Extension.create<SuggestionHighlightOptions>(
   },
 
   addProseMirrorPlugins() {
+    const getHighlightState = this.options.getState
+
     return [
       new Plugin({
         key: new PluginKey('suggestionHighlight'),
         props: {
           decorations(state) {
-            const { suggestions, activeId } = state.context || {}
+            const { suggestions, activeId } = getHighlightState()
             if (!suggestions || suggestions.length === 0) {
               return DecorationSet.empty
             }

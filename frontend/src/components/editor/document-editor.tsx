@@ -1189,7 +1189,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                           className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-q-soft hover:bg-q-hover hover:text-q-ink transition"
                           aria-label="بستن"
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         </button>
@@ -1213,7 +1213,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
                             }}
                             className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-q-ink px-3 text-xs font-semibold text-q-surface hover:opacity-90 disabled:opacity-60 transition"
                           >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2zm-3 1H5a2 2 0 00-2 2v3a2 2 0 002 2h7a2 2 0 002-2v-3zM5 5a2 2 0 00-2 2h3m2 4H5a2 2 0 00-2 2v3a2 2 0 002 2h7a2 2 0 002-2v-3z" />
                             </svg>
                             اعمال پیشنهاد
