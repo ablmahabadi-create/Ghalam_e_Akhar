@@ -76,7 +76,6 @@ export function SuggestionPanel({
   onApplyRewrite: (text: string) => Promise<void>
   chapterId: string
   documentId: string
-  chapterId: string
   className?: string
 }) {
   const counts = countByCategory(suggestions)
