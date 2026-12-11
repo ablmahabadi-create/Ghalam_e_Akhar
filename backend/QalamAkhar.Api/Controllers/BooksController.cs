@@ -143,29 +143,6 @@ public sealed class BooksController : ControllerBase
         return Ok(ApiResponse<EditorResumePointDto?>.Ok(result));
     }
 
-    /// <summary>پذیرش یک پیشنهاد و اعمال متن جایگزین در چانک.</summary>
-    [HttpPost("{id:guid}/chunks/{chunkId:guid}/suggestions/{suggestionId:guid}/accept")]
-    public async Task<ActionResult<IApiResponse<SuggestionDecisionDto>>> AcceptSuggestion(
-        Guid id,
-        Guid chunkId,
-        Guid suggestionId,
-        CancellationToken cancellationToken)
-    {
-        var result = await _books.DecideSuggestionAsync(id, chunkId, suggestionId, accept: true, cancellationToken);
-        return Ok(ApiResponse<SuggestionDecisionDto>.Ok(result, "پیشنهاد پذیرفته شد."));
-    }
-
-    /// <summary>رد یک پیشنهاد.</summary>
-    [HttpPost("{id:guid}/chunks/{chunkId:guid}/suggestions/{suggestionId:guid}/dismiss")]
-    public async Task<ActionResult<IApiResponse<SuggestionDecisionDto>>> DismissSuggestion(
-        Guid id,
-        Guid chunkId,
-        Guid suggestionId,
-        CancellationToken cancellationToken)
-    {
-        var result = await _books.DecideSuggestionAsync(id, chunkId, suggestionId, accept: false, cancellationToken);
-        return Ok(ApiResponse<SuggestionDecisionDto>.Ok(result, "پیشنهاد رد شد."));
-    }
 
     /// <summary>خروجی docx ویراسته؛ کپی فایل اصلی با جایگزینی فقط متن چانک‌های ویراسته.</summary>
     [HttpGet("{id:guid}/export")]

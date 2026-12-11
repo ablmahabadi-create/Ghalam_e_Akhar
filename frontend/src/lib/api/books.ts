@@ -12,7 +12,6 @@ import type {
   BookStatus,
   EditorPosition,
   EditorResumePoint,
-  SuggestionDecision,
 } from '@/types/book'
 
 /** بارگذاری فایل docx کتاب و ورود آن به صف پردازش. */
@@ -100,27 +99,6 @@ export function updateBookProgress(bookId: string, lastEditedChunkIndex: number,
   return apiPut<BookStatus>(`/api/books/${bookId}/progress`, { lastEditedChunkIndex, isReviewed })
 }
 
-/** پذیرش پیشنهاد و دریافت متن ویراستهٔ تازهٔ چانک. */
-export function acceptBookSuggestion(
-  bookId: string,
-  chunkId: string,
-  suggestionId: string,
-): Promise<SuggestionDecision> {
-  return apiPost<SuggestionDecision>(
-    `/api/books/${bookId}/chunks/${chunkId}/suggestions/${suggestionId}/accept`,
-  )
-}
-
-/** رد پیشنهاد. */
-export function dismissBookSuggestion(
-  bookId: string,
-  chunkId: string,
-  suggestionId: string,
-): Promise<SuggestionDecision> {
-  return apiPost<SuggestionDecision>(
-    `/api/books/${bookId}/chunks/${chunkId}/suggestions/${suggestionId}/dismiss`,
-  )
-}
 
 /** دریافت فایل نهایی docx ویراسته و ذخیرهٔ آن. */
 export async function downloadBookExport(id: string, title: string, fonts: { body?: string; heading?: string } = {}): Promise<void> {

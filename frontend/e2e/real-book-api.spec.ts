@@ -100,7 +100,7 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   expect(currentChunk.editedText).toBe('ذخیرهٔ نخست در پایگاه داده')
   for (const decision of ['accept', 'dismiss']) {
     const legacy = await request.post(`http://127.0.0.1:5000/api/books/${bookId}/chunks/${chunks[0]!.id}/suggestions/00000000-0000-0000-0000-000000000001/${decision}`, { headers })
-    expect(legacy.status()).toBe(409)
+    expect(legacy.status()).toBe(404)
   }
   const afterLegacy = await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })
   expect(((await afterLegacy.json()).data as { plainText: string }).plainText).toBe('ذخیرهٔ نخست در پایگاه داده')
