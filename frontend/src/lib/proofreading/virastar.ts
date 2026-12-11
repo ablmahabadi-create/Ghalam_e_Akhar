@@ -1,6 +1,6 @@
 import { diffChars } from 'diff'
 import createVirastar from '@nekofar/virastar'
-import { changeLabel } from '@/lib/documents/suggestion-preview'
+import { changeLabel } from '@/lib/books/suggestion-preview'
 import type { DocumentSuggestion } from '@/types/document'
 
 const virastar = createVirastar()

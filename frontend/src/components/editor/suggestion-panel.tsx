@@ -10,7 +10,7 @@ import { InsightsTab } from '@/components/editor/insights-tab'
 import { goalsSummary } from '@/components/editor/goals-dialog'
 import { faNumber } from '@/lib/documents/format'
 import type { CategoryKey, CategoryScore, DocumentGoals, DocumentSuggestion } from '@/types/document'
-import type { EditorTextMap } from '@/lib/documents/text-map'
+import type { EditorTextMap } from '@/lib/books/text-map'
 
 export type PanelTab = 'suggestions' | 'ai' | 'insights'
 

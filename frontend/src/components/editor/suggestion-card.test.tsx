@@ -5,7 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SuggestionCard } from './suggestion-card'
 import type { DocumentSuggestion } from '@/types/document'
-import type { EditorTextMap } from '@/lib/documents/text-map'
+import type { EditorTextMap } from '@/lib/books/text-map'
 
 const textMap: EditorTextMap = { text: 'می شود', positions: [1, 2, 3, 4, 5, 6], protectedRanges: [] }
 const suggestion: DocumentSuggestion = {

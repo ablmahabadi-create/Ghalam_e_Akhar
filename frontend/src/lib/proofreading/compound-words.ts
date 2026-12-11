@@ -1,4 +1,4 @@
-import type { EditorTextMap } from '@/lib/documents/text-map'
+import type { EditorTextMap } from '@/lib/books/text-map'
 import type { DocumentSuggestion } from '@/types/document'
 import { compactPersianWord as compact, type PersianLexicon } from './persian-lexicon'
 
