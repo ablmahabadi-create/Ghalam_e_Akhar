@@ -83,6 +83,37 @@ public sealed class ChapterServiceTests
             service.SaveAsync(book.Id, chapter.Id, new SaveChapterRequest("<p>تغییر</p>", Guid.NewGuid())));
     }
 
+    [TestMethod]
+    public async Task RestoreRevisionAsync_RejectsStaleCurrentRevision()
+    {
+        using var db = TestDb.Create();
+        var userId = Guid.Parse(UserId);
+        var book = new BookDocument
+        {
+            UserId = userId,
+            Title = "Test book",
+            OriginalFilePath = "book.docx",
+            OriginalFileName = "book.docx",
+            Status = BookDocumentStatus.Ready
+        };
+        var chapter = new Chapter
+        {
+            BookId = book.Id,
+            Index = 0,
+            Title = "Chapter 1",
+            OriginalHtml = "<p>original</p>",
+            CurrentHtml = "<p>current</p>",
+            CurrentRevisionId = Guid.NewGuid()
+        };
+        db.BookDocuments.Add(book);
+        db.Chapters.Add(chapter);
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db, userId);
+        await Assert.ThrowsExceptionAsync<ConflictException>(() =>
+            service.RestoreRevisionAsync(book.Id, chapter.Id, Guid.NewGuid(), Guid.NewGuid()));
+    }
+
     private static ChapterService CreateService(AppDbContext db, Guid userId) =>
         new(db, new FakeCurrentUser(userId), new DocumentAnalysisService([new PersianRuleAnalyzer()]));
 }
