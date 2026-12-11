@@ -2,8 +2,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Features.Books.DTOs;
 using QalamAkhar.Application.Features.Books.Services;
-using QalamAkhar.Application.Features.Documents.Analysis;
-using QalamAkhar.Application.Features.Documents.Services;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 using QalamAkhar.Infrastructure.Persistence;
@@ -21,13 +19,13 @@ public sealed class ChapterServiceTests
     {
         using var db = TestDb.Create();
         var userId = Guid.Parse(UserId);
-        var book = new BookDocument
+        var book = new Book
         {
-            UserId = userId,
+            OwnerUserId = userId,
             Title = "کتاب آزمون",
-            OriginalFilePath = "book.docx",
+            OriginalFileKey = "book.docx",
             OriginalFileName = "book.docx",
-            Status = BookDocumentStatus.Ready
+            Status = BookStatus.Ready
         };
         var chapter = new Chapter
         {
@@ -38,7 +36,7 @@ public sealed class ChapterServiceTests
             CurrentHtml = "<p>متن اصلی</p>",
             ProcessingStatus = ChapterProcessingStatus.Ready
         };
-        db.BookDocuments.Add(book);
+        db.Books.Add(book);
         db.Chapters.Add(chapter);
         await db.SaveChangesAsync();
 
@@ -57,13 +55,13 @@ public sealed class ChapterServiceTests
     {
         using var db = TestDb.Create();
         var userId = Guid.Parse(UserId);
-        var book = new BookDocument
+        var book = new Book
         {
-            UserId = userId,
+            OwnerUserId = userId,
             Title = "کتاب آزمون",
-            OriginalFilePath = "book.docx",
+            OriginalFileKey = "book.docx",
             OriginalFileName = "book.docx",
-            Status = BookDocumentStatus.Ready
+            Status = BookStatus.Ready
         };
         var chapter = new Chapter
         {
@@ -74,7 +72,7 @@ public sealed class ChapterServiceTests
             CurrentHtml = "<p>متن اصلی</p>",
             CurrentRevisionId = Guid.NewGuid()
         };
-        db.BookDocuments.Add(book);
+        db.Books.Add(book);
         db.Chapters.Add(chapter);
         await db.SaveChangesAsync();
 
@@ -88,13 +86,13 @@ public sealed class ChapterServiceTests
     {
         using var db = TestDb.Create();
         var userId = Guid.Parse(UserId);
-        var book = new BookDocument
+        var book = new Book
         {
-            UserId = userId,
+            OwnerUserId = userId,
             Title = "Test book",
-            OriginalFilePath = "book.docx",
+            OriginalFileKey = "book.docx",
             OriginalFileName = "book.docx",
-            Status = BookDocumentStatus.Ready
+            Status = BookStatus.Ready
         };
         var chapter = new Chapter
         {
@@ -105,7 +103,7 @@ public sealed class ChapterServiceTests
             CurrentHtml = "<p>current</p>",
             CurrentRevisionId = Guid.NewGuid()
         };
-        db.BookDocuments.Add(book);
+        db.Books.Add(book);
         db.Chapters.Add(chapter);
         await db.SaveChangesAsync();
 
@@ -115,5 +113,5 @@ public sealed class ChapterServiceTests
     }
 
     private static ChapterService CreateService(AppDbContext db, Guid userId) =>
-        new(db, new FakeCurrentUser(userId), new DocumentAnalysisService([new PersianRuleAnalyzer()]));
+        new(db, new FakeCurrentUser(userId));
 }

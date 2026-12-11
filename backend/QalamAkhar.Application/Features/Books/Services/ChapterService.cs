@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using QalamAkhar.Application.Common.Exceptions;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Books.DTOs;
-using QalamAkhar.Application.Features.Documents.Analysis;
-using QalamAkhar.Application.Features.Documents.Services;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 
@@ -14,13 +12,11 @@ public sealed class ChapterService : IChapterService
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUserService _currentUser;
-    private readonly IDocumentAnalysisService _analysis;
 
-    public ChapterService(IApplicationDbContext db, ICurrentUserService currentUser, IDocumentAnalysisService analysis)
+    public ChapterService(IApplicationDbContext db, ICurrentUserService currentUser)
     {
         _db = db;
         _currentUser = currentUser;
-        _analysis = analysis;
     }
 
     public async Task<IReadOnlyList<ChapterSummaryDto>> ListAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -115,32 +111,20 @@ public sealed class ChapterService : IChapterService
     {
         var chapter = await LoadChapterAsync(bookId, chapterId, cancellationToken);
         var plainText = HtmlText.ToPlainText(chapter.CurrentHtml);
-        var result = _analysis.Analyze(plainText, TextGoals.Empty);
+
+        // Remove existing pending suggestions before re-analysis.
         var existing = await _db.Suggestions
             .Where(suggestion => suggestion.ChapterId == chapter.Id && suggestion.Status == SuggestionStatus.Pending)
             .ToListAsync(cancellationToken);
         _db.Suggestions.RemoveRange(existing);
 
-        var suggestions = result.Issues.Select(issue => new Suggestion
-        {
-            ChapterId = chapter.Id,
-            RevisionId = chapter.CurrentRevisionId,
-            Category = issue.Category,
-            Severity = issue.Severity,
-            Start = issue.Start,
-            End = issue.End,
-            OriginalText = issue.Original,
-            SuggestedText = issue.Replacement,
-            Explanation = issue.Explanation,
-            Status = SuggestionStatus.Pending,
-            Source = SuggestionSource.Rule,
-            RuleId = issue.RuleId,
-            CreatedById = RequireUserId()
-        }).ToList();
+        // Analysis engine moved to shared TypeScript package (phase 3).
+        // For now, return empty suggestions; the worker/population will fill them.
+        var suggestions = new List<Suggestion>();
         _db.Suggestions.AddRange(suggestions);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return new ChapterAnalysisDto(result.OverallScore, result.Metrics, suggestions.Select(MapSuggestion).ToList());
+        return new ChapterAnalysisDto(suggestions.Select(MapSuggestion).ToList());
     }
 
     public async Task<ChapterSuggestionDecisionDto> DecideSuggestionAsync(Guid bookId, Guid chapterId, Guid suggestionId, bool accept, ChapterSuggestionDecisionRequest request, CancellationToken cancellationToken = default)
@@ -188,10 +172,10 @@ public sealed class ChapterService : IChapterService
         return new ChapterSuggestionDecisionDto(suggestion.Id, suggestion.Status, chapter.CurrentRevisionId);
     }
 
-    private async Task<BookDocument> RequireOwnedBookAsync(Guid bookId, CancellationToken cancellationToken)
+    private async Task<Book> RequireOwnedBookAsync(Guid bookId, CancellationToken cancellationToken)
     {
-        var book = await _db.BookDocuments.SingleOrDefaultAsync(item => item.Id == bookId, cancellationToken);
-        if (book is null || book.UserId != RequireUserId())
+        var book = await _db.Books.SingleOrDefaultAsync(item => item.Id == bookId, cancellationToken);
+        if (book is null || book.OwnerUserId != RequireUserId())
             throw new NotFoundException("کتاب موردنظر یافت نشد.");
         return book;
     }

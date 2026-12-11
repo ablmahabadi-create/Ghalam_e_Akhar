@@ -9,10 +9,10 @@ namespace QalamAkhar.Application.Features.Books.Services;
 public interface IBookService
 {
     /// <summary>بارگذاری فایل docx، ذخیرهٔ عین فایل اصلی و ورود به صف پردازش پس‌زمینه.</summary>
-    Task<BookDocumentSummaryDto> UploadAsync(string fileName, long length, Stream stream, CancellationToken cancellationToken = default);
+    Task<BookSummaryDto> UploadAsync(string fileName, long length, Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>فهرست کتاب‌های کاربر جاری، تازه‌ترین اول؛ با فیلتر سطل زباله.</summary>
-    Task<IReadOnlyList<BookDocumentSummaryDto>> ListAsync(bool trash = false, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<BookSummaryDto>> ListAsync(bool trash = false, CancellationToken cancellationToken = default);
 
     /// <summary>انتقال کتاب به سطل زباله یا حذف دائمی آن.</summary>
     Task DeleteAsync(Guid bookId, bool permanent = false, CancellationToken cancellationToken = default);

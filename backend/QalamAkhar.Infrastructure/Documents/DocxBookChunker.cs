@@ -4,7 +4,6 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Documents.Analysis;
 
 namespace QalamAkhar.Infrastructure.Documents;
 
@@ -103,7 +102,7 @@ public sealed class DocxBookChunker : IBookChunker
                 drafts.Count,
                 title,
                 text,
-                PersianText.CountWords(text),
+                CountWords(text),
                 JsonSerializer.Serialize(indices)));
         }
 
@@ -146,7 +145,7 @@ public sealed class DocxBookChunker : IBookChunker
                 blocks.Add(new Block(
                     indices,
                     tableText,
-                    indices.Sum(i => PersianText.CountWords(paragraphs[i].InnerText ?? string.Empty)),
+                    indices.Sum(i => CountWords(paragraphs[i].InnerText ?? string.Empty)),
                     null));
 
                 continue;
@@ -156,7 +155,7 @@ public sealed class DocxBookChunker : IBookChunker
             blocks.Add(new Block(
                 [index],
                 text,
-                PersianText.CountWords(text),
+                CountWords(text),
                 ResolveHeadingTitle(paragraphs[index])));
 
             index++;
@@ -306,4 +305,7 @@ public sealed class DocxBookChunker : IBookChunker
         string Text,
         int Words,
         string? HeadingTitle);
+
+    private static int CountWords(string text) =>
+        string.IsNullOrWhiteSpace(text) ? 0 : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 }

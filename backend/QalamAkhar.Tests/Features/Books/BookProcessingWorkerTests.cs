@@ -41,7 +41,7 @@ internal sealed class InMemoryBookFileStorage : IBookFileStorage
 }
 
 /// <summary>
-/// آزمون‌های کارگر پردازش کتاب: چانک‌بندی، تولید پیشنهاد، بازیابی راه‌اندازی و شکست.
+/// آزمون‌های کارگر پردازش کتاب: چانک‌بندی، ساخت فصل‌ها، بازیابی راه‌اندازی و شکست.
 /// </summary>
 [TestClass]
 public sealed class BookProcessingWorkerTests
@@ -74,18 +74,36 @@ public sealed class BookProcessingWorkerTests
         return stream.ToArray();
     }
 
-    private static Guid SeedUploadedBook(AppDbContext db)
+    /// <summary>ساخت کتاب آپلودشده، به‌همراه یک فصل آمادهٔ پردازش در صورت درخواست.</summary>
+    private static Guid SeedUploadedBook(AppDbContext db, bool withChapter = true)
     {
         var bookId = Guid.NewGuid();
-        db.BookDocuments.Add(new BookDocument
+        var book = new Book
         {
             Id = bookId,
-            UserId = Guid.NewGuid(),
+            OwnerUserId = Guid.NewGuid(),
             Title = "کتاب آزمایشی",
-            OriginalFilePath = $"mem://{bookId}.docx",
+            OriginalFileKey = $"mem://{bookId}.docx",
             OriginalFileName = "book.docx",
-            Status = BookDocumentStatus.Uploaded
-        });
+            Status = BookStatus.Uploaded,
+            TotalChunks = withChapter ? 1 : 0
+        };
+
+        if (withChapter)
+        {
+            book.Chapters.Add(new Chapter
+            {
+                Index = 0,
+                Title = "فصل آزمایشی",
+                OriginalHtml = "این فصل آزمایشی است.",
+                CurrentHtml = "این فصل آزمایشی است.",
+                ElementMappingJson = "[1]",
+                WordCount = 0,
+                ProcessingStatus = ChapterProcessingStatus.Pending
+            });
+        }
+
+        db.Books.Add(book);
         db.SaveChanges();
         return bookId;
     }
@@ -104,24 +122,29 @@ public sealed class BookProcessingWorkerTests
     public async Task ProcessAsync_SharedOriginalFile_MustNotProcessWrongBook()
     {
         using var db = TestDb.Create();
-        var bookId = SeedUploadedBook(db);
-        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        db.BookDocuments.Add(new BookDocument
+        var bookId = SeedUploadedBook(db, withChapter: false);
+        var book = await db.Books.SingleAsync(b => b.Id == bookId);
+        db.Books.Add(new Book
         {
-            UserId = book.UserId, Title = "کتاب دیگر", OriginalFileName = "other.docx",
-            OriginalFilePath = book.OriginalFilePath, IsDeleted = true
+            OwnerUserId = book.OwnerUserId,
+            Title = "کتاب دیگر",
+            OriginalFileName = "other.docx",
+            OriginalFileKey = book.OriginalFileKey,
+            IsDeleted = true
         });
         await db.SaveChangesAsync();
         var storage = new InMemoryBookFileStorage();
         storage.SaveBytes(bookId, BuildSimpleDocx());
+
         await CreateWorker(db, storage).ProcessAsync(bookId);
-        Assert.AreEqual(BookDocumentStatus.Failed, book.Status);
+
+        Assert.AreEqual(BookStatus.Failed, book.Status);
         StringAssert.Contains(book.ErrorMessage!, "مشترک");
-        Assert.AreEqual(0, await db.BookChunks.CountAsync(c => c.BookDocumentId == bookId));
+        Assert.AreEqual(0, await db.Chapters.CountAsync(c => c.BookId == bookId));
     }
 
     [TestMethod]
-    public async Task ProcessAsync_WithUploadedBook_ShouldChunkCompleteWithoutBackendSuggestions()
+    public async Task ProcessAsync_WithUploadedBook_ShouldCreateReadyChaptersWithoutBackendSuggestions()
     {
         using var db = TestDb.Create();
         var bookId = SeedUploadedBook(db);
@@ -131,30 +154,47 @@ public sealed class BookProcessingWorkerTests
 
         await worker.ProcessAsync(bookId);
 
-        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        Assert.AreEqual(BookDocumentStatus.Ready, book.Status);
+        var book = await db.Books.SingleAsync(b => b.Id == bookId);
+        Assert.AreEqual(BookStatus.Ready, book.Status);
         Assert.AreEqual(1, book.TotalChunks);
         Assert.AreEqual(1, book.ProcessedChunks);
         Assert.IsNull(book.ErrorMessage);
 
-        var chunk = await db.BookChunks.SingleAsync(c => c.BookDocumentId == bookId);
-        Assert.AreEqual(BookChunkStatus.Completed, chunk.Status);
-        Assert.AreEqual("فصل آزمایشی", chunk.ChapterTitle);
-        Assert.AreEqual(chunk.OriginalText, chunk.EditedText);
-        Assert.IsNotNull(chunk.ProcessedAt);
-        Assert.IsTrue(chunk.WordCount > 0);
-
         var chapter = await db.Chapters.SingleAsync(c => c.BookId == bookId);
-        Assert.AreEqual(chunk.ChunkIndex, chapter.Index);
-        Assert.AreEqual(chunk.ChapterTitle, chapter.Title);
+        Assert.AreEqual(0, chapter.Index);
+        Assert.AreEqual("فصل آزمایشی", chapter.Title);
         Assert.AreEqual(ChapterProcessingStatus.Ready, chapter.ProcessingStatus);
         Assert.IsTrue(chapter.CurrentHtml.Length > 0);
+        Assert.AreEqual(chapter.OriginalHtml, chapter.CurrentHtml);
+        Assert.IsTrue(chapter.WordCount > 0);
 
-        Assert.AreEqual(0, await db.ChunkSuggestions.CountAsync(s => s.BookChunkId == chunk.Id));
+        Assert.AreEqual(0, await db.Suggestions.CountAsync(s => s.ChapterId == chapter.Id));
     }
 
     [TestMethod]
-    public async Task StartAsyncRecovery_WithInterruptedProcessing_ShouldResetStuckChunksAndFinish()
+    public async Task ProcessAsync_WithChunking_ShouldBuildOneChapterPerDocxSection()
+    {
+        using var db = TestDb.Create();
+        var bookId = SeedUploadedBook(db, withChapter: false);
+        var storage = new InMemoryBookFileStorage();
+        storage.SaveBytes(bookId, BuildSimpleDocx());
+
+        await CreateWorker(db, storage).ProcessAsync(bookId);
+
+        var book = await db.Books.SingleAsync(b => b.Id == bookId);
+        Assert.AreEqual(BookStatus.Ready, book.Status);
+        Assert.AreEqual(1, book.TotalChunks);
+
+        var chapter = await db.Chapters.SingleAsync(c => c.BookId == bookId);
+        Assert.AreEqual(0, chapter.Index);
+        Assert.AreEqual("فصل آزمایشی", chapter.Title);
+        Assert.AreEqual(ChapterProcessingStatus.Ready, chapter.ProcessingStatus);
+        StringAssert.Contains(chapter.OriginalHtml, "فصل اول");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(chapter.ElementMappingJson));
+    }
+
+    [TestMethod]
+    public async Task StartAsyncRecovery_WithInterruptedChapter_ShouldResetStuckChapterAndFinish()
     {
         using var db = TestDb.Create();
         var bookId = SeedUploadedBook(db);
@@ -162,38 +202,27 @@ public sealed class BookProcessingWorkerTests
         storage.SaveBytes(bookId, BuildSimpleDocx());
         var worker = CreateWorker(db, storage);
 
-        // شبیه‌سازی وضعیت نیمه‌کاره پس از قطعی: چانک‌بندی انجام شده و چانک در Processing مانده است.
-        var chunk = new BookChunk
-        {
-            BookDocumentId = bookId,
-            ChunkIndex = 0,
-            ChapterTitle = "فصل آزمایشی",
-            OriginalText = SampleBookText,
-            WordCount = 8,
-            ElementMappingJson = "[0,1]",
-            Status = BookChunkStatus.Processing
-        };
-        db.BookChunks.Add(chunk);
-        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        book.TotalChunks = 1;
-        book.Status = BookDocumentStatus.Processing;
+        // شبیه‌سازی قطعی در میانهٔ پردازش فصل: فصل در وضعیت Processing مانده است.
+        var chapter = await db.Chapters.SingleAsync(c => c.BookId == bookId);
+        chapter.ProcessingStatus = ChapterProcessingStatus.Processing;
         await db.SaveChangesAsync();
 
         await worker.RecoverInterruptedAsync();
 
-        var recoveredChunk = await db.BookChunks.SingleAsync(c => c.Id == chunk.Id);
-        Assert.AreEqual(BookChunkStatus.Pending, recoveredChunk.Status);
+        var recovered = await db.Chapters.SingleAsync(c => c.Id == chapter.Id);
+        Assert.AreEqual(ChapterProcessingStatus.Pending, recovered.ProcessingStatus);
 
         // پس از بازیابی، پردازش باید ادامه یابد و کتاب آماده شود.
         await worker.ProcessAsync(bookId);
 
-        var finished = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        Assert.AreEqual(BookDocumentStatus.Ready, finished.Status);
+        var finished = await db.Books.SingleAsync(b => b.Id == bookId);
+        Assert.AreEqual(BookStatus.Ready, finished.Status);
         Assert.AreEqual(1, finished.ProcessedChunks);
+        Assert.AreEqual(1, finished.TotalChunks);
     }
 
     [TestMethod]
-    public async Task StartAsyncRecovery_WithInterruptedChunking_ShouldDeletePartialChunksAndRebuild()
+    public async Task StartAsyncRecovery_WithInterruptedChunking_ShouldDeletePartialChaptersAndRebuild()
     {
         using var db = TestDb.Create();
         var bookId = SeedUploadedBook(db);
@@ -201,33 +230,24 @@ public sealed class BookProcessingWorkerTests
         storage.SaveBytes(bookId, BuildSimpleDocx());
         var worker = CreateWorker(db, storage);
 
-        // شبیه‌سازی قطع در میان چانک‌بندی: چانک ناقص با وضعیت Chunking مانده است.
-        db.BookChunks.Add(new BookChunk
-        {
-            BookDocumentId = bookId,
-            ChunkIndex = 0,
-            ChapterTitle = "ناقص",
-            OriginalText = "نیمه‌کاره",
-            ElementMappingJson = "[0]",
-            Status = BookChunkStatus.Pending
-        });
-        var book = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        book.Status = BookDocumentStatus.Chunking;
+        // شبیه‌سازی قطعی در میان چانک‌بندی: کتاب در Processing مانده است.
+        var book = await db.Books.SingleAsync(b => b.Id == bookId);
+        book.Status = BookStatus.Processing;
         await db.SaveChangesAsync();
 
         await worker.RecoverInterruptedAsync();
 
-        var recoveredBook = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        Assert.AreEqual(BookDocumentStatus.Uploaded, recoveredBook.Status);
+        var recoveredBook = await db.Books.SingleAsync(b => b.Id == bookId);
+        Assert.AreEqual(BookStatus.Uploaded, recoveredBook.Status);
         Assert.AreEqual(0, recoveredBook.TotalChunks);
-        Assert.AreEqual(0, await db.BookChunks.CountAsync(c => c.BookDocumentId == bookId));
+        Assert.AreEqual(0, await db.Chapters.CountAsync(c => c.BookId == bookId));
 
         // پردازش دوباره باید چانک‌بندی را از نو انجام دهد.
         await worker.ProcessAsync(bookId);
 
-        var finished = await db.BookDocuments.SingleAsync(b => b.Id == bookId);
-        Assert.AreEqual(BookDocumentStatus.Ready, finished.Status);
+        var finished = await db.Books.SingleAsync(b => b.Id == bookId);
+        Assert.AreEqual(BookStatus.Ready, finished.Status);
         Assert.AreEqual(1, finished.TotalChunks);
+        Assert.AreEqual(1, await db.Chapters.CountAsync(c => c.BookId == bookId));
     }
-
 }

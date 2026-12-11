@@ -70,61 +70,61 @@ public sealed class BookServiceTests
         var bookId = Guid.NewGuid();
         var storagePath = storage.SaveBytes(bookId, docx);
 
-        var book = new BookDocument
+        var book = new Book
         {
             Id = bookId,
-            UserId = Guid.Parse(CurrentUserId),
+            OwnerUserId = Guid.Parse(CurrentUserId),
             Title = "کتاب آزمایشی",
-            OriginalFilePath = storagePath,
+            OriginalFileKey = storagePath,
             OriginalFileName = "book.docx",
             TotalChunks = 1,
             ProcessedChunks = 1,
-            Status = BookDocumentStatus.Ready
+            Status = BookStatus.Ready
         };
 
-        db.BookDocuments.Add(book);
+        db.Books.Add(book);
 
         // متن چانک مطابق خروجی واقعی چانک‌بند: دو پاراگراف با جداکننده.
-        var chunk = new BookChunk
+        var chapter = new Chapter
         {
-            BookDocumentId = bookId,
-            ChunkIndex = 0,
-            ChapterTitle = "فصل آزمایشی",
-            OriginalText = $"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.",
-            EditedText = null,
+            BookId = bookId,
+            Index = 0,
+            Title = "فصل آزمایشی",
+            OriginalHtml = $"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.",
+            CurrentHtml = $"اين جملهٔ اول است.{ParagraphSeparator}كتاب در حال ویرایش است.",
             WordCount = 10,
-            ElementMappingJson = "[0,1]",
-            Status = BookChunkStatus.Completed
+            ProcessingStatus = ChapterProcessingStatus.Ready,
+            ElementMappingJson = "[0,1]"
         };
 
-        db.BookChunks.Add(chunk);
+        db.Chapters.Add(chapter);
 
-        db.ChunkSuggestions.Add(new ChunkSuggestion
+        db.Suggestions.Add(new Suggestion
         {
-            BookChunkId = chunk.Id,
+            ChapterId = chapter.Id,
             Category = SuggestionCategory.Correctness,
             Status = SuggestionStatus.Pending,
-            StartOffset = 1,
-            EndOffset = 2,
+            Start = 1,
+            End = 2,
             OriginalText = "ي",
             SuggestedText = "ی",
             Explanation = "اصلاح حرف عربی."
         });
 
-        db.ChunkSuggestions.Add(new ChunkSuggestion
+        db.Suggestions.Add(new Suggestion
         {
-            BookChunkId = chunk.Id,
+            ChapterId = chapter.Id,
             Category = SuggestionCategory.Correctness,
             Status = SuggestionStatus.Pending,
-            StartOffset = 20,
-            EndOffset = 21,
+            Start = 20,
+            End = 21,
             OriginalText = "ك",
             SuggestedText = "ک",
             Explanation = "اصلاح حرف عربی."
         });
 
         await db.SaveChangesAsync();
-        return (book.Id, chunk.Id);
+        return (book.Id, chapter.Id);
     }
 
     [TestMethod]
@@ -137,13 +137,13 @@ public sealed class BookServiceTests
             var secondBytes = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب دوم")))));
             var first = await service.UploadAsync("اول.docx", firstBytes.Length, new MemoryStream(firstBytes));
             var second = await service.UploadAsync("دوم.docx", secondBytes.Length, new MemoryStream(secondBytes));
-            var firstRecord = await db.BookDocuments.SingleAsync(book => book.Id == first.Id);
-            var secondRecord = await db.BookDocuments.SingleAsync(book => book.Id == second.Id);
-            Assert.AreNotEqual(firstRecord.OriginalFilePath, secondRecord.OriginalFilePath);
+            var firstRecord = await db.Books.SingleAsync(book => book.Id == first.Id);
+            var secondRecord = await db.Books.SingleAsync(book => book.Id == second.Id);
+            Assert.AreNotEqual(firstRecord.OriginalFileKey, secondRecord.OriginalFileKey);
             using var a = new MemoryStream();
             using var b = new MemoryStream();
-            storage.Open(firstRecord.OriginalFilePath).CopyTo(a);
-            storage.Open(secondRecord.OriginalFilePath).CopyTo(b);
+            storage.Open(firstRecord.OriginalFileKey!).CopyTo(a);
+            storage.Open(secondRecord.OriginalFileKey!).CopyTo(b);
             CollectionAssert.AreEqual(firstBytes, a.ToArray());
             CollectionAssert.AreEqual(secondBytes, b.ToArray());
         }
@@ -234,21 +234,21 @@ public sealed class BookServiceTests
                 body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است."))));
                 body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است."))));
             });
-            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
-            var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
-            var suggestion = await db.ChunkSuggestions.FirstAsync(s => s.BookChunkId == chunkId);
-            var editor = new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>" };
-            db.Documents.Add(editor);
+            var (bookId, chapterId) = await SeedChunkedBookAsync(db, storage, source);
+            var chapter = await db.Chapters.SingleAsync(c => c.Id == chapterId);
+            var suggestion = await db.Suggestions.FirstAsync(s => s.ChapterId == chapterId);
+
+            // متن جاری فصل مستقیماً در همان موجودیت فصل ویرایش می‌شود؛ مسیر قدیمی
+            // تصمیم پیشنهادها نباید هیچ متنی را تغییر دهد.
+            chapter.CurrentHtml = "<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>";
             await db.SaveChangesAsync();
-            var originalRevision = editor.ContentRevision;
+
             foreach (var accept in new[] { true, false })
-                await Assert.ThrowsExceptionAsync<ConflictException>(() => service.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept));
+                await Assert.ThrowsExceptionAsync<ConflictException>(() => service.DecideSuggestionAsync(bookId, chapterId, suggestion.Id, accept));
             Assert.AreEqual(SuggestionStatus.Pending, suggestion.Status);
-            Assert.IsNull(chunk.EditedText);
-            Assert.AreEqual(originalRevision, editor.ContentRevision);
-            Assert.AreEqual("<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>", editor.Content);
+            Assert.AreEqual("<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>", chapter.CurrentHtml);
             var listed = (await service.GetChunksAsync(bookId)).Single();
-            Assert.AreEqual("ویرایش جدید\n\nکتاب ویرایش شد.", listed.EditedText);
+            Assert.AreEqual("<p>ویرایش جدید</p><p>کتاب ویرایش شد.</p>", listed.EditedText);
             var (bytes, _, _) = await service.ExportAsync(bookId);
             using var output = new MemoryStream(bytes);
             using var word = WordprocessingDocument.Open(output, false);
@@ -259,30 +259,11 @@ public sealed class BookServiceTests
     }
 
     [TestMethod]
-    public async Task DivergentLegacyAndEditorEdits_StopExportWithoutDiscardingEither()
-    {
-        var (service, db, storage) = CreateService();
-        using (db)
-        {
-            var source = BuildDocx(body => { body.Append(new Paragraph(new Run(new Text("اين جملهٔ اول است.")))); body.Append(new Paragraph(new Run(new Text("كتاب در حال ویرایش است.")))); });
-            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
-            var chunk = await db.BookChunks.SingleAsync(c => c.Id == chunkId);
-            chunk.EditedText = "نسخه قدیمی\n\nکتاب قدیمی";
-            var editor = new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>نسخه جدید</p><p>کتاب جدید</p>" };
-            db.Documents.Add(editor);
-            await db.SaveChangesAsync();
-            await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
-            Assert.AreEqual("نسخه قدیمی\n\nکتاب قدیمی", chunk.EditedText);
-            Assert.AreEqual("<p>نسخه جدید</p><p>کتاب جدید</p>", editor.Content);
-        }
-    }
-
-    [TestMethod]
     public async Task DecideSuggestion_WithForeignBook_ShouldThrowNotFound()
     {
         var (service, db, storage) = CreateService();
         var docx = BuildDocx(body => body.Append(new Paragraph(new Run(new Text("اين است.")))));
-        var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
+        var (bookId, chapterId) = await SeedChunkedBookAsync(db, storage, docx);
 
         // کاربر دیگری سعی می‌کند به کتاب دسترسی پیدا کند.
         var service2 = new BookService(
@@ -294,10 +275,10 @@ public sealed class BookServiceTests
             new BookProcessingChannel(),
             new UpdateProgressRequestValidator(), new UpdateEditorPositionRequestValidator());
 
-        var suggestion = await db.ChunkSuggestions.SingleAsync(s => s.BookChunkId == chunkId && s.StartOffset == 1);
+        var suggestion = await db.Suggestions.SingleAsync(s => s.ChapterId == chapterId && s.Start == 1);
 
         await Assert.ThrowsExceptionAsync<NotFoundException>(
-            () => service2.DecideSuggestionAsync(bookId, chunkId, suggestion.Id, accept: true));
+            () => service2.DecideSuggestionAsync(bookId, chapterId, suggestion.Id, accept: true));
     }
 
     [TestMethod]
@@ -337,8 +318,9 @@ public sealed class BookServiceTests
         });
         var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, docx);
 
-        // Current editor content is the source used for the export.
-        db.Documents.Add(new QalamAkhar.Domain.Entities.Document { BookChunkId = chunkId, UserId = Guid.Parse(CurrentUserId), Title = "بخش", Content = "<p>این جملهٔ اول است.</p><p>کتاب در حال ویرایش است.</p>" });
+        // متن جاری فصل، منبع خروجی است.
+        var editableChapter = await db.Chapters.SingleAsync(c => c.Id == chunkId);
+        editableChapter.CurrentHtml = "<p>این جملهٔ اول است.</p><p>کتاب در حال ویرایش است.</p>";
         await db.SaveChangesAsync();
 
         var (content, fileName, contentType) = await service.ExportAsync(bookId);
@@ -378,11 +360,11 @@ public sealed class BookServiceTests
         using (db)
         {
             var (bookId, _) = await SeedChunkedBookAsync(db, storage, BuildDocx(body => body.Append(new Paragraph(new Run(new Text("کتاب"))))));
-            var book = await db.BookDocuments.SingleAsync(item => item.Id == bookId);
-            db.BookDocuments.Add(new BookDocument
+            var book = await db.Books.SingleAsync(item => item.Id == bookId);
+            db.Books.Add(new Book
             {
-                UserId = book.UserId, Title = "کتاب دیگر", OriginalFilePath = book.OriginalFilePath,
-                OriginalFileName = "other.docx", IsDeleted = true, Status = BookDocumentStatus.Ready
+                OwnerUserId = book.OwnerUserId, Title = "کتاب دیگر", OriginalFileKey = book.OriginalFileKey,
+                OriginalFileName = "other.docx", IsDeleted = true, Status = BookStatus.Ready
             });
             await db.SaveChangesAsync();
             await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
@@ -396,12 +378,13 @@ public sealed class BookServiceTests
         using (db)
         {
             var source = BuildDocx(body => { body.Append(new Paragraph(new Run(new Text("اول")))); body.Append(new Paragraph(new Run(new Text("دوم")))); });
-            var (bookId, chunkId) = await SeedChunkedBookAsync(db, storage, source);
+            var (bookId, chapterId) = await SeedChunkedBookAsync(db, storage, source);
             var html = "<p>اول</p><p>دوم</p><p>بند جدید</p>";
-            db.Documents.Add(new QalamAkhar.Domain.Entities.Document { UserId = Guid.Parse(CurrentUserId), BookChunkId = chunkId, Title = "بخش", Content = html });
+            var editableChapter = await db.Chapters.SingleAsync(c => c.Id == chapterId);
+            editableChapter.CurrentHtml = html;
             await db.SaveChangesAsync();
             await Assert.ThrowsExceptionAsync<ConflictException>(() => service.ExportAsync(bookId));
-            Assert.AreEqual(html, (await db.Documents.SingleAsync(d => d.BookChunkId == chunkId)).Content);
+            Assert.AreEqual(html, (await db.Chapters.SingleAsync(c => c.Id == chapterId)).CurrentHtml);
         }
     }
 

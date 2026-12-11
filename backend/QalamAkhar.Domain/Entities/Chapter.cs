@@ -7,7 +7,7 @@ namespace QalamAkhar.Domain.Entities;
 public sealed class Chapter : AuditableEntity
 {
     public Guid BookId { get; set; }
-    public BookDocument? Book { get; set; }
+    public Book? Book { get; set; }
     public int Index { get; set; }
     public string Title { get; set; } = string.Empty;
     public string OriginalHtml { get; set; } = string.Empty;
@@ -16,6 +16,10 @@ public sealed class Chapter : AuditableEntity
     public int WordCount { get; set; }
     public bool IsReviewed { get; set; }
     public ChapterProcessingStatus ProcessingStatus { get; set; } = ChapterProcessingStatus.Pending;
+
+    /// <summary>نگاشت ایندکس پاراگراف‌های فایل اصلی برای خروجی Word (JSON آرایهٔ اعداد).</summary>
+    public string ElementMappingJson { get; set; } = string.Empty;
+
     public ICollection<ChapterRevision> Revisions { get; set; } = new List<ChapterRevision>();
     public ICollection<Suggestion> Suggestions { get; set; } = new List<Suggestion>();
 }

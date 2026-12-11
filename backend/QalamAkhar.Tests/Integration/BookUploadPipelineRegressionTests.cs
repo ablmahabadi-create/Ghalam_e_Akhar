@@ -145,7 +145,7 @@ public sealed class BookUploadPipelineRegressionTests
         using var stream = new MemoryStream(docx);
         var uploaded = await service.UploadAsync("كتاب آزمايشي.docx", docx.Length, stream);
 
-        Assert.AreEqual(BookDocumentStatus.Uploaded, uploaded.Status);
+        Assert.AreEqual(BookStatus.Uploaded, uploaded.Status);
         Assert.IsTrue(channel.Reader.TryRead(out var queuedBookId) && queuedBookId == uploaded.Id,
             "کتاب آپلودشده در صف پردازش قرار نگرفت.");
 
@@ -153,7 +153,7 @@ public sealed class BookUploadPipelineRegressionTests
         await CreateWorker(db, storage).ProcessAsync(uploaded.Id);
 
         var status = await service.GetStatusAsync(uploaded.Id);
-        Assert.AreEqual(BookDocumentStatus.Ready, status.Status);
+        Assert.AreEqual(BookStatus.Ready, status.Status);
         Assert.AreEqual(Chapters.Length, status.ProcessedChunks);
         Assert.IsNull(status.ErrorMessage);
 
@@ -170,12 +170,12 @@ public sealed class BookUploadPipelineRegressionTests
         Assert.AreEqual(0, suggestions.Count);
 
         // ۵) خواندن API دقیقاً همان پیشنهادهای ذخیره‌شده در پایگاه داده است.
-        var chunkIds = await db.BookChunks
-            .Where(c => c.BookDocumentId == uploaded.Id)
+        var chapterIds = await db.Chapters
+            .Where(c => c.BookId == uploaded.Id)
             .Select(c => c.Id)
             .ToListAsync();
         Assert.AreEqual(suggestions.Count,
-            await db.ChunkSuggestions.CountAsync(s => chunkIds.Contains(s.BookChunkId)));
+            await db.Suggestions.CountAsync(s => chapterIds.Contains(s.ChapterId)));
 
         TestContext.WriteLine(
             "کتاب تا Ready رفت: {0} چانک، {1} پیشنهاد، {2} واژه.",

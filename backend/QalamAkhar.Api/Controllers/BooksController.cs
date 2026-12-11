@@ -31,28 +31,28 @@ public sealed class BooksController : ControllerBase
     /// <summary>بارگذاری فایل docx کتاب و ورود آن به صف پردازش پس‌زمینه.</summary>
     [HttpPost("upload")]
     [RequestSizeLimit(MaxUploadBytes)]
-    public async Task<ActionResult<IApiResponse<BookDocumentSummaryDto>>> Upload(
+    public async Task<ActionResult<IApiResponse<BookSummaryDto>>> Upload(
         [FromForm] IFormFile? file,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
         {
-            return BadRequest(ApiResponse<BookDocumentSummaryDto>.Fail("فایلی برای بارگذاری انتخاب نشده است."));
+            return BadRequest(ApiResponse<BookSummaryDto>.Fail("فایلی برای بارگذاری انتخاب نشده است."));
         }
 
         await using var stream = file.OpenReadStream();
         var result = await _books.UploadAsync(file.FileName, file.Length, stream, cancellationToken);
-        return Ok(ApiResponse<BookDocumentSummaryDto>.Ok(result, "کتاب بارگذاری شد و پردازش آغاز گردید."));
+        return Ok(ApiResponse<BookSummaryDto>.Ok(result, "کتاب بارگذاری شد و پردازش آغاز گردید."));
     }
 
     /// <summary>فهرست کتاب‌های بارگذاری‌شدهٔ کاربر جاری، تازه‌ترین اول؛ با فیلتر سطل زباله.</summary>
     [HttpGet]
-    public async Task<ActionResult<IApiResponse<IReadOnlyList<BookDocumentSummaryDto>>>> List(
+    public async Task<ActionResult<IApiResponse<IReadOnlyList<BookSummaryDto>>>> List(
         CancellationToken cancellationToken,
         [FromQuery] bool trash = false)
     {
         var result = await _books.ListAsync(trash, cancellationToken);
-        return Ok(ApiResponse<IReadOnlyList<BookDocumentSummaryDto>>.Ok(result));
+        return Ok(ApiResponse<IReadOnlyList<BookSummaryDto>>.Ok(result));
     }
 
     /// <summary>انتقال کتاب به سطل زباله یا حذف دائمی آن.</summary>

@@ -9,10 +9,10 @@ public sealed record BookStyleGuideDto(bool VirastarEnabled, bool CompoundsEnabl
 public sealed record UpdateBookStyleGuideRequest(bool VirastarEnabled, bool CompoundsEnabled, IReadOnlyList<string>? ProtectedTerms, Guid? ExpectedRevision);
 
 /// <summary>خلاصهٔ کتاب پس از بارگذاری.</summary>
-public sealed record BookDocumentSummaryDto(
+public sealed record BookSummaryDto(
     Guid Id,
     string Title,
-    BookDocumentStatus Status,
+    BookStatus Status,
     int TotalChunks,
     int ProcessedChunks,
     string? ErrorMessage,
@@ -22,7 +22,7 @@ public sealed record BookDocumentSummaryDto(
 public sealed record BookStatusDto(
     Guid Id,
     string Title,
-    BookDocumentStatus Status,
+    BookStatus Status,
     int TotalChunks,
     int ProcessedChunks,
     int ProgressPercent,
@@ -37,7 +37,7 @@ public sealed record BookStatusDto(
 public sealed record EditorResumePointDto(
     Guid BookId,
     string Title,
-    BookDocumentStatus Status,
+    BookStatus Status,
     int ChunkIndex,
     string? ChunkTitle,
     int TotalChunks,
@@ -46,7 +46,7 @@ public sealed record EditorResumePointDto(
     DateTime LastOpenedAtUtc,
     Guid? ChapterId = null);
 
-/// <summary>یک پیشنهاد ویرایشی چانک.</summary>
+/// <summary>یک پیشنهاد ویرایشی فصل.</summary>
 public sealed record ChunkSuggestionDto(
     Guid Id,
     SuggestionCategory Category,
@@ -57,7 +57,7 @@ public sealed record ChunkSuggestionDto(
     string SuggestedText,
     string Explanation);
 
-/// <summary>چانک کتاب همراه پیشنهادهایش.</summary>
+/// <summary>بخش کتاب همراه پیشنهادهایش.</summary>
 public sealed record BookChunkDto(
     Guid Id,
     int ChunkIndex,
@@ -70,7 +70,7 @@ public sealed record BookChunkDto(
     bool IsReviewed = false,
     Guid? ChapterId = null);
 
-/// <summary>درخواست ثبت آخرین چانک در حال ویرایش.</summary>
+/// <summary>درخواست ثبت آخرین بخش در حال ویرایش.</summary>
 public sealed record UpdateProgressRequest(int LastEditedChunkIndex, bool? IsReviewed = null);
 
 /// <summary>ثبت جای دقیق کار در ویرایشگر برای ادامهٔ نشست بعد.</summary>

@@ -14,8 +14,9 @@ public sealed class ChapterConfiguration : IEntityTypeConfiguration<Chapter>
         builder.Property(chapter => chapter.OriginalHtml).IsRequired();
         builder.Property(chapter => chapter.CurrentHtml).IsRequired();
         builder.Property(chapter => chapter.ProcessingStatus).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(chapter => chapter.ElementMappingJson).IsRequired();
         builder.Property(chapter => chapter.CurrentRevisionId).IsConcurrencyToken();
-        builder.HasOne(chapter => chapter.Book).WithMany().HasForeignKey(chapter => chapter.BookId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(chapter => chapter.Book).WithMany(book => book.Chapters).HasForeignKey(chapter => chapter.BookId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(chapter => new { chapter.BookId, chapter.Index }).IsUnique();
         builder.HasOne<ChapterRevision>().WithMany().HasForeignKey(chapter => chapter.CurrentRevisionId).OnDelete(DeleteBehavior.SetNull);
     }

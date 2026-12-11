@@ -5,7 +5,7 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Documents.Analysis;
+using QalamAkhar.Application.Features.Books.Services;
 using QalamAkhar.Infrastructure.Documents;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Features.Books.Processing;
-using QalamAkhar.Application.Features.Documents.Analysis;
+using QalamAkhar.Application.Features.Books.Services;
 using QalamAkhar.Domain.Entities;
 using QalamAkhar.Domain.Enums;
 
@@ -75,35 +75,34 @@ public sealed class BookProcessingWorker : BackgroundService
         await using var scope = _scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
-        // چانک‌های گیرکرده در Processing هرگز به Completed نرسیده‌اند؛ به Pending برمی‌گردند.
-        var stuckChunks = await db.BookChunks
-            .Where(c => c.Status == BookChunkStatus.Processing)
+        // بخش‌های گیرکرده در Processing هرگز به Ready نرسیده‌اند؛ به Pending برمی‌گردند.
+        var stuckChapters = await db.Chapters
+            .Where(c => c.ProcessingStatus == ChapterProcessingStatus.Processing)
             .ToListAsync(cancellationToken);
 
-        foreach (var chunk in stuckChunks)
+        foreach (var chapter in stuckChapters)
         {
-            chunk.Status = BookChunkStatus.Pending;
+            chapter.ProcessingStatus = ChapterProcessingStatus.Pending;
         }
 
-        var interruptedBooks = await db.BookDocuments
-            .Where(b => b.Status == BookDocumentStatus.Uploaded ||
-                        b.Status == BookDocumentStatus.Chunking ||
-                        b.Status == BookDocumentStatus.Processing)
+        var interruptedBooks = await db.Books
+            .Where(b => b.Status == BookStatus.Uploaded ||
+                        b.Status == BookStatus.Processing)
             .ToListAsync(cancellationToken);
 
         foreach (var book in interruptedBooks)
         {
-            if (book.Status == BookDocumentStatus.Chunking)
+            if (book.Status == BookStatus.Processing)
             {
-                // چانک‌بندی اتمیک است؛ اگر شکسته باشد چانک‌های ناقص حذف و از نو ساخته می‌شوند.
-                var partialChunks = await db.BookChunks
-                    .Where(c => c.BookDocumentId == book.Id)
+                // چانک‌بندی اتمیک است؛ اگر شکسته باشد بخش‌های ناقص حذف و از نو ساخته می‌شوند.
+                var partialChapters = await db.Chapters
+                    .Where(c => c.BookId == book.Id)
                     .ToListAsync(cancellationToken);
 
-                db.BookChunks.RemoveRange(partialChunks);
+                db.Chapters.RemoveRange(partialChapters);
                 book.TotalChunks = 0;
                 book.ProcessedChunks = 0;
-                book.Status = BookDocumentStatus.Uploaded;
+                book.Status = BookStatus.Uploaded;
             }
         }
 
@@ -119,9 +118,9 @@ public sealed class BookProcessingWorker : BackgroundService
             _channel.Writer.TryWrite(book.Id);
         }
 
-        if (stuckChunks.Count > 0)
+        if (stuckChapters.Count > 0)
         {
-            _logger.LogInformation("{Count} چانک گیرکرده در وضعیت Processing به Pending برگردانده شد.", stuckChunks.Count);
+            _logger.LogInformation("{Count} بخش گیرکرده در وضعیت Processing به Pending برگردانده شد.", stuckChapters.Count);
         }
     }
 
@@ -131,113 +130,95 @@ public sealed class BookProcessingWorker : BackgroundService
         await using var scope = _scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
-        var book = await db.BookDocuments
-            .Include(b => b.Chunks)
+        var book = await db.Books
+            .Include(b => b.Chapters)
             .SingleOrDefaultAsync(b => b.Id == bookId, cancellationToken);
 
-        if (book is null || book.Status is BookDocumentStatus.Ready or BookDocumentStatus.Failed)
+        if (book is null || book.Status is BookStatus.Ready or BookStatus.Failed)
         {
             return;
         }
 
-        if (book.TotalChunks == 0 || book.Chunks.Count == 0)
+        if (book.TotalChunks == 0 || book.Chapters.Count == 0)
         {
             await ChunkAsync(book, db, cancellationToken);
-            if (book.Status is BookDocumentStatus.Failed)
+            if (book.Status is BookStatus.Failed)
             {
                 return;
             }
         }
 
-        var pendingChunks = await db.BookChunks
-            .Where(c => c.BookDocumentId == bookId && c.Status == BookChunkStatus.Pending)
-            .OrderBy(c => c.ChunkIndex)
+        var pendingChapters = await db.Chapters
+            .Where(c => c.BookId == bookId && c.ProcessingStatus == ChapterProcessingStatus.Pending)
+            .OrderBy(c => c.Index)
             .ToListAsync(cancellationToken);
 
-        foreach (var chunk in pendingChunks)
+        foreach (var chapter in pendingChapters)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             // علامت‌گذاری Processing پیش از کار سنگین؛ در صورت قطعی، بازیابی به Pending برمی‌گرداند.
-            chunk.Status = BookChunkStatus.Processing;
-            var chapter = await db.Chapters
-                .SingleOrDefaultAsync(c => c.BookId == bookId && c.Index == chunk.ChunkIndex, cancellationToken);
-            if (chapter is not null)
-                chapter.ProcessingStatus = ChapterProcessingStatus.Processing;
+            chapter.ProcessingStatus = ChapterProcessingStatus.Processing;
             await db.SaveChangesAsync(cancellationToken);
 
             try
             {
                 // متن ویراسته آغازاً همان متن اصلی است؛ با پذیرش پیشنهادها بازسازی می‌شود.
-                chunk.EditedText = chunk.OriginalText;
-                chunk.WordCount = chunk.WordCount > 0 ? chunk.WordCount : CountWords(chunk.OriginalText);
-                chunk.Status = BookChunkStatus.Completed;
-                chunk.ProcessedAt = DateTime.UtcNow;
-                if (chapter is not null)
-                    chapter.ProcessingStatus = ChapterProcessingStatus.Ready;
+                chapter.WordCount = chapter.WordCount > 0 ? chapter.WordCount : CountWords(chapter.OriginalHtml);
+                chapter.ProcessingStatus = ChapterProcessingStatus.Ready;
 
-                // تراکنش اتمیک: Completed چانک و افزایش ProcessedChunks کتاب همیشه با هم.
+                // تراکنش اتمیک: Ready بخش و افزایش ProcessedChunks کتاب همیشه با هم.
                 book.ProcessedChunks++;
                 await db.SaveChangesAsync(cancellationToken);
 
                 _logger.LogInformation(
-                    "چانک {ChunkIndex} کتاب {BookId} برای ویرایش آماده شد.",
-                    chunk.ChunkIndex,
+                    "بخش {ChapterIndex} کتاب {BookId} برای ویرایش آماده شد.",
+                    chapter.Index,
                     bookId);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                chunk.Status = BookChunkStatus.Failed;
-                if (chapter is not null)
-                    chapter.ProcessingStatus = ChapterProcessingStatus.Failed;
-                book.Status = BookDocumentStatus.Failed;
-                book.ErrorMessage = "پردازش چانک با خطا مواجه شد: " + exception.Message;
+                chapter.ProcessingStatus = ChapterProcessingStatus.Failed;
+                book.Status = BookStatus.Failed;
+                book.ErrorMessage = "پردازش بخش با خطا مواجه شد: " + exception.Message;
                 await db.SaveChangesAsync(cancellationToken);
 
-                _logger.LogError(exception, "پردازش چانک {ChunkIndex} کتاب {BookId} شکست خورد.", chunk.ChunkIndex, bookId);
+                _logger.LogError(exception, "پردازش بخش {ChapterIndex} کتاب {BookId} شکست خورد.", chapter.Index, bookId);
                 return;
             }
         }
 
-        var remaining = await db.BookChunks
-            .CountAsync(c => c.BookDocumentId == bookId &&
-                (c.Status == BookChunkStatus.Pending || c.Status == BookChunkStatus.Processing), cancellationToken);
+        var remaining = await db.Chapters
+            .CountAsync(c => c.BookId == bookId &&
+                (c.ProcessingStatus == ChapterProcessingStatus.Pending || c.ProcessingStatus == ChapterProcessingStatus.Processing), cancellationToken);
 
-        if (remaining == 0 && book.Status == BookDocumentStatus.Processing)
+        // کتاب‌هایی که فصل‌هایشان از قبل ساخته شده (مثلاً مهاجرت داده) وضعیت
+        // Uploaded دارند و از مسیر ChunkAsync نمی‌گذرند؛ اینجا هم باید آماده شوند.
+        if (remaining == 0 && book.Status is BookStatus.Processing or BookStatus.Uploaded)
         {
-            book.Status = BookDocumentStatus.Ready;
+            book.Status = BookStatus.Ready;
             book.ErrorMessage = null;
             await db.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("کتاب {BookId} آمادهٔ ویرایش شد ({Total} چانک).", bookId, book.TotalChunks);
+            _logger.LogInformation("کتاب {BookId} آمادهٔ ویرایش شد ({Total} بخش).", bookId, book.TotalChunks);
         }
     }
 
-    private async Task ChunkAsync(BookDocument book, IApplicationDbContext db, CancellationToken cancellationToken)
+    private async Task ChunkAsync(Book book, IApplicationDbContext db, CancellationToken cancellationToken)
     {
-        book.Status = BookDocumentStatus.Chunking;
+        book.Status = BookStatus.Processing;
         await db.SaveChangesAsync(cancellationToken);
 
         try
         {
-            if (await db.BookDocuments.IgnoreQueryFilters().AnyAsync(other =>
-                    other.Id != book.Id && other.OriginalFilePath == book.OriginalFilePath, cancellationToken))
+            if (await db.Books.IgnoreQueryFilters().AnyAsync(other =>
+                    other.Id != book.Id && other.OriginalFileKey == book.OriginalFileKey, cancellationToken))
                 throw new InvalidOperationException("فایل اصلی با کتاب دیگری مشترک است؛ برای جلوگیری از پردازش کتاب اشتباه، پشتیبان فایل را بررسی کنید.");
-            await using var stream = _storage.Open(book.OriginalFilePath);
+            await using var stream = _storage.Open(book.OriginalFileKey!);
             var result = _chunker.Chunk(stream);
 
             foreach (var draft in result.Chunks)
             {
-                db.BookChunks.Add(new BookChunk
-                {
-                    BookDocumentId = book.Id,
-                    ChunkIndex = draft.ChunkIndex,
-                    ChapterTitle = draft.ChapterTitle,
-                    OriginalText = draft.Text,
-                    WordCount = draft.WordCount,
-                    ElementMappingJson = draft.ElementMappingJson,
-                    Status = BookChunkStatus.Pending
-                });
                 var html = HtmlText.FromPlainText(draft.Text);
                 db.Chapters.Add(new Chapter
                 {
@@ -247,17 +228,18 @@ public sealed class BookProcessingWorker : BackgroundService
                     OriginalHtml = html,
                     CurrentHtml = html,
                     WordCount = draft.WordCount,
-                    ProcessingStatus = ChapterProcessingStatus.Pending
+                    ProcessingStatus = ChapterProcessingStatus.Pending,
+                    ElementMappingJson = draft.ElementMappingJson
                 });
             }
 
             book.TotalChunks = result.Chunks.Count;
-            book.Status = BookDocumentStatus.Processing;
+            book.Status = BookStatus.Processing;
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            book.Status = BookDocumentStatus.Failed;
+            book.Status = BookStatus.Failed;
             book.ErrorMessage = "چانک‌بندی کتاب با خطا مواجه شد: " + exception.Message;
             await db.SaveChangesAsync(cancellationToken);
 
@@ -265,5 +247,6 @@ public sealed class BookProcessingWorker : BackgroundService
         }
     }
 
-    private static int CountWords(string text) => PersianText.CountWords(text);
+    private static int CountWords(string text) =>
+        string.IsNullOrWhiteSpace(text) ? 0 : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 }

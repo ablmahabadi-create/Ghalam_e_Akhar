@@ -22,6 +22,24 @@ public enum BookDocumentStatus
 }
 
 /// <summary>
+/// وضعیت چرخهٔ عمر کتاب (سطح کتاب، نه چانک).
+/// </summary>
+public enum BookStatus
+{
+    /// <summary>فایل بارگذاری شده و در صف پردازش قرار گرفته است.</summary>
+    Uploaded = 0,
+
+    /// <summary>کتاب در حال پردازش است (فصل‌ها ساخته می‌شوند).</summary>
+    Processing = 1,
+
+    /// <summary>کتاب آمادهٔ ویرایش است.</summary>
+    Ready = 2,
+
+    /// <summary>پردازش با خطا متوقف شده است.</summary>
+    Failed = 3
+}
+
+/// <summary>
 /// وضعیت پردازش یک چانک کتاب.
 /// </summary>
 public enum BookChunkStatus
@@ -38,3 +56,5 @@ public enum BookChunkStatus
     /// <summary>پردازش با خطا شکست خورده است.</summary>
     Failed = 3
 }
+
+

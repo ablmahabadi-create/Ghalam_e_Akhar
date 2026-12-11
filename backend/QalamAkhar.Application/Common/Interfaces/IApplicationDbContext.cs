@@ -17,12 +17,7 @@ public interface IApplicationDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<MenuItem> MenuItems { get; }
     DbSet<RoleMenuItem> RoleMenuItems { get; }
-    DbSet<Document> Documents { get; }
-    DbSet<DocumentVersion> DocumentVersions { get; }
-    DbSet<DocumentSuggestion> DocumentSuggestions { get; }
-    DbSet<BookDocument> BookDocuments { get; }
-    DbSet<BookChunk> BookChunks { get; }
-    DbSet<ChunkSuggestion> ChunkSuggestions { get; }
+    DbSet<Book> Books { get; }
     DbSet<Chapter> Chapters { get; }
     DbSet<ChapterRevision> ChapterRevisions { get; }
     DbSet<Suggestion> Suggestions { get; }
