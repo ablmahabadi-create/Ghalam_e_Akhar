@@ -196,7 +196,7 @@ public sealed class BookService : IBookService
     public async Task<BookStatusDto> GetStatusAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);
-        return MapStatus(book);
+        return await MapStatusWithChapterAsync(book, cancellationToken);
     }
 
     private sealed record StoredStyleGuide(bool VirastarEnabled, bool CompoundsEnabled, IReadOnlyList<string> ProtectedTerms);
@@ -307,25 +307,34 @@ public sealed class BookService : IBookService
         await _positionValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var book = await RequireOwnedBookAsync(bookId, cancellationToken);
-        if (book.TotalChunks > 0 && (request.ChunkIndex < 0 || request.ChunkIndex >= book.TotalChunks))
+        int chunkIndex;
+        if (request.ChapterId is { } chapterId)
         {
-            throw new ValidationException("شمارهٔ بخش خارج از محدودهٔ کتاب است.");
+            chunkIndex = await _db.Chapters
+                .Where(chapter => chapter.BookId == bookId && chapter.Id == chapterId)
+                .Select(chapter => (int?)chapter.Index)
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new ValidationException("این فصل در کتاب وجود ندارد.");
+        }
+        else
+        {
+            chunkIndex = request.ChunkIndex!.Value;
+            if (book.TotalChunks > 0 && chunkIndex >= book.TotalChunks)
+                throw new ValidationException("شمارهٔ بخش خارج از محدودهٔ کتاب است.");
+
+            var chunkExists = await _db.BookChunks
+                .AnyAsync(chunk => chunk.BookDocumentId == bookId && chunk.ChunkIndex == chunkIndex, cancellationToken);
+            if (!chunkExists)
+                throw new ValidationException("این بخش در کتاب وجود ندارد.");
         }
 
-        var chunkExists = await _db.BookChunks
-            .AnyAsync(c => c.BookDocumentId == bookId && c.ChunkIndex == request.ChunkIndex, cancellationToken);
-        if (!chunkExists)
-        {
-            throw new ValidationException("این بخش در کتاب وجود ندارد.");
-        }
-
-        book.LastEditedChunkIndex = request.ChunkIndex;
+        book.LastEditedChunkIndex = chunkIndex;
         book.EditorCursorOffset = request.CursorOffset;
         book.EditorScrollRatio = request.ScrollRatio;
         book.LastOpenedAtUtc = _dateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
 
-        return MapStatus(book);
+        return await MapStatusWithChapterAsync(book, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -464,6 +473,19 @@ public sealed class BookService : IBookService
     private Guid RequireUserId() =>
         _currentUser.UserId
             ?? throw new UnauthorizedAccessException("شناسایی کاربر انجام نشد.");
+
+    private async Task<BookStatusDto> MapStatusWithChapterAsync(BookDocument book, CancellationToken cancellationToken)
+    {
+        var status = MapStatus(book);
+        if (book.LastOpenedAtUtc is null)
+            return status;
+
+        var chapterId = await _db.Chapters
+            .Where(chapter => chapter.BookId == book.Id && chapter.Index == book.LastEditedChunkIndex)
+            .Select(chapter => (Guid?)chapter.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        return status with { LastOpenedChapterId = chapterId };
+    }
 
     private static BookStatusDto MapStatus(BookDocument book) => new(
         book.Id,

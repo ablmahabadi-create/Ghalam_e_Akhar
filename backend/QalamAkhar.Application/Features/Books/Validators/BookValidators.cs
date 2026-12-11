@@ -25,6 +25,9 @@ public sealed class UpdateEditorPositionRequestValidator : AbstractValidator<Upd
         RuleFor(x => x.ChunkIndex)
             .GreaterThanOrEqualTo(0)
             .WithMessage("شمارهٔ بخش نمی‌تواند منفی باشد.");
+        RuleFor(x => x)
+            .Must(position => position.ChunkIndex.HasValue != position.ChapterId.HasValue)
+            .WithMessage("شناسهٔ فصل یا شمارهٔ بخش را وارد کنید.");
         RuleFor(x => x.CursorOffset)
             .InclusiveBetween(0, 2_000_000)
             .WithMessage("جای مکان‌نما معتبر نیست.");
