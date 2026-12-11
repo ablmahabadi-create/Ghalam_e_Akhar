@@ -368,7 +368,8 @@ public sealed class BookService : IBookService
             book.TotalChunks,
             book.EditorCursorOffset,
             book.EditorScrollRatio,
-            book.LastOpenedAtUtc!.Value);
+            book.LastOpenedAtUtc!.Value,
+            await FindPositionChapterAsync(book, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -480,12 +481,14 @@ public sealed class BookService : IBookService
         if (book.LastOpenedAtUtc is null)
             return status;
 
-        var chapterId = await _db.Chapters
+        return status with { LastOpenedChapterId = await FindPositionChapterAsync(book, cancellationToken) };
+    }
+
+    private Task<Guid?> FindPositionChapterAsync(BookDocument book, CancellationToken cancellationToken) =>
+        _db.Chapters
             .Where(chapter => chapter.BookId == book.Id && chapter.Index == book.LastEditedChunkIndex)
             .Select(chapter => (Guid?)chapter.Id)
             .SingleOrDefaultAsync(cancellationToken);
-        return status with { LastOpenedChapterId = chapterId };
-    }
 
     private static BookStatusDto MapStatus(BookDocument book) => new(
         book.Id,

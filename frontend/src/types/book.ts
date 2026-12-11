@@ -102,6 +102,7 @@ export interface BookStatus {
   editorCursorOffset: number
   editorScrollRatio: number
   lastOpenedAtUtc: string | null
+  lastOpenedChapterId?: string | null
 }
 
 /** جای دقیق ادامهٔ کار در آخرین کتاب بازشده. */
@@ -115,14 +116,14 @@ export interface EditorResumePoint {
   cursorOffset: number
   scrollRatio: number
   lastOpenedAtUtc: string
+  chapterId?: string | null
 }
 
 /** موقعیت ثبت‌شده در ویرایشگر برای ادامه در نشست بعد. */
-export interface EditorPosition {
-  chunkIndex: number
+export type EditorPosition = {
   cursorOffset: number
   scrollRatio: number
-}
+} & ({ chapterId: string; chunkIndex?: never } | { chunkIndex: number; chapterId?: never })
 
 /** یک پیشنهاد ویرایشی روی بازه‌ای از متن چانک. */
 export interface ChunkSuggestion {

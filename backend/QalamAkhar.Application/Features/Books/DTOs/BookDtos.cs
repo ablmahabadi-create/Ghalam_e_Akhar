@@ -43,7 +43,8 @@ public sealed record EditorResumePointDto(
     int TotalChunks,
     int CursorOffset,
     double ScrollRatio,
-    DateTime LastOpenedAtUtc);
+    DateTime LastOpenedAtUtc,
+    Guid? ChapterId = null);
 
 /// <summary>یک پیشنهاد ویرایشی چانک.</summary>
 public sealed record ChunkSuggestionDto(
