@@ -29,8 +29,8 @@ public sealed class ChaptersController(IChapterService chapters) : ControllerBas
         Ok(ApiResponse<IReadOnlyList<ChapterRevisionDto>>.Ok(await chapters.ListRevisionsAsync(bookId, chapterId, cancellationToken)));
 
     [HttpPost("{chapterId:guid}/revisions/{revisionId:guid}/restore")]
-    public async Task<ActionResult<IApiResponse<ChapterDetailDto>>> Restore(Guid bookId, Guid chapterId, Guid revisionId, CancellationToken cancellationToken) =>
-        Ok(ApiResponse<ChapterDetailDto>.Ok(await chapters.RestoreRevisionAsync(bookId, chapterId, revisionId, cancellationToken), "نسخهٔ فصل بازگردانی شد."));
+    public async Task<ActionResult<IApiResponse<ChapterDetailDto>>> Restore(Guid bookId, Guid chapterId, Guid revisionId, RestoreChapterRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<ChapterDetailDto>.Ok(await chapters.RestoreRevisionAsync(bookId, chapterId, revisionId, request.ExpectedRevisionId, cancellationToken), "نسخهٔ فصل بازگردانی شد."));
 
     [HttpPost("{chapterId:guid}/analyze")]
     public async Task<ActionResult<IApiResponse<ChapterAnalysisDto>>> Analyze(Guid bookId, Guid chapterId, CancellationToken cancellationToken) =>

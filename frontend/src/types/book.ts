@@ -9,6 +9,74 @@ export type BookSuggestionCategory = 'Correctness' | 'Clarity' | 'Engagement' | 
 
 /** وضعیت بررسی پیشنهاد. */
 export type BookSuggestionStatus = 'Pending' | 'Accepted' | 'Dismissed'
+export type ChapterProcessingStatus = 'Pending' | 'Processing' | 'Ready' | 'Failed'
+export type ChapterRevisionReason = 'Save' | 'Restore' | 'Accept' | 'Import'
+export type ChapterSuggestionSeverity = 'Low' | 'Medium' | 'High'
+export type ChapterSuggestionSource = 'Rule' | 'Llm'
+
+export interface ChapterSummary {
+  id: string
+  bookId: string
+  index: number
+  title: string
+  wordCount: number
+  isReviewed: boolean
+  processingStatus: ChapterProcessingStatus
+  currentRevisionId: string | null
+}
+
+export interface ChapterRevision {
+  id: string
+  chapterId: string
+  html: string
+  plainText: string
+  createdByUserId: string | null
+  createdAt: string
+  reason: ChapterRevisionReason
+  parentRevisionId: string | null
+}
+
+export interface ChapterDetail {
+  chapter: ChapterSummary
+  originalHtml: string
+  currentHtml: string
+  revisions: ChapterRevision[]
+}
+
+export interface ChapterSuggestion {
+  id: string
+  revisionId: string | null
+  category: BookSuggestionCategory
+  severity: ChapterSuggestionSeverity
+  start: number
+  end: number
+  originalText: string
+  suggestedText: string
+  explanation: string
+  status: BookSuggestionStatus
+  source: ChapterSuggestionSource
+  ruleId: string
+}
+
+export interface ChapterAnalysis {
+  overallScore: number
+  metrics: {
+    words: number
+    sentences: number
+    paragraphs: number
+    averageSentenceLength: number
+    readingTimeMinutes: number
+    longSentences: number
+    lexicalDiversity: number
+  }
+  suggestions: ChapterSuggestion[]
+}
+
+export interface ChapterSuggestionDecision {
+  suggestionId: string
+  status: BookSuggestionStatus
+  currentRevisionId: string | null
+}
 
 /** خلاصهٔ کتاب پس از بارگذاری. */
 export interface BookDocumentSummary {

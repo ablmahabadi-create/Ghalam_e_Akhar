@@ -3,6 +3,11 @@ import type { DocumentDetail } from '@/types/document'
 import type { BookStyleGuide } from '@/lib/proofreading/book-style-guide'
 import type {
   BookChunk,
+  ChapterAnalysis,
+  ChapterDetail,
+  ChapterRevision,
+  ChapterSuggestionDecision,
+  ChapterSummary,
   BookDocumentSummary,
   BookStatus,
   EditorPosition,
@@ -53,6 +58,38 @@ export function updateBookStyleGuide(id: string, guide: BookStyleGuide): Promise
 /** فهرست چانک‌های کتاب همراه پیشنهادها. */
 export function getBookChunks(id: string): Promise<BookChunk[]> {
   return apiGet<BookChunk[]>(`/api/books/${id}/chunks`)
+}
+
+export function getChapters(bookId: string): Promise<ChapterSummary[]> {
+  return apiGet<ChapterSummary[]>(`/api/books/${bookId}/chapters`)
+}
+
+export function getChapter(bookId: string, chapterId: string): Promise<ChapterDetail> {
+  return apiGet<ChapterDetail>(`/api/books/${bookId}/chapters/${chapterId}`)
+}
+
+export function saveChapter(bookId: string, chapterId: string, input: { html: string; expectedRevisionId: string | null; title?: string }): Promise<ChapterDetail> {
+  return apiPut<ChapterDetail>(`/api/books/${bookId}/chapters/${chapterId}`, input)
+}
+
+export function listChapterRevisions(bookId: string, chapterId: string): Promise<ChapterRevision[]> {
+  return apiGet<ChapterRevision[]>(`/api/books/${bookId}/chapters/${chapterId}/revisions`)
+}
+
+export function restoreChapterRevision(bookId: string, chapterId: string, revisionId: string, expectedRevisionId: string): Promise<ChapterDetail> {
+  return apiPost<ChapterDetail>(`/api/books/${bookId}/chapters/${chapterId}/revisions/${revisionId}/restore`, { expectedRevisionId })
+}
+
+export function analyzeChapter(bookId: string, chapterId: string): Promise<ChapterAnalysis> {
+  return apiPost<ChapterAnalysis>(`/api/books/${bookId}/chapters/${chapterId}/analyze`)
+}
+
+export function acceptChapterSuggestion(bookId: string, chapterId: string, suggestionId: string, html: string, expectedRevisionId: string): Promise<ChapterSuggestionDecision> {
+  return apiPost<ChapterSuggestionDecision>(`/api/books/${bookId}/chapters/${chapterId}/suggestions/${suggestionId}/accept`, { html, expectedRevisionId })
+}
+
+export function dismissChapterSuggestion(bookId: string, chapterId: string, suggestionId: string): Promise<ChapterSuggestionDecision> {
+  return apiPost<ChapterSuggestionDecision>(`/api/books/${bookId}/chapters/${chapterId}/suggestions/${suggestionId}/dismiss`)
 }
 
 export function openBookChunkEditor(bookId: string, chunkId: string): Promise<DocumentDetail> {

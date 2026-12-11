@@ -85,9 +85,11 @@ public sealed class ChapterService : IChapterService
         return revisions.Select(MapRevision).ToList();
     }
 
-    public async Task<ChapterDetailDto> RestoreRevisionAsync(Guid bookId, Guid chapterId, Guid revisionId, CancellationToken cancellationToken = default)
+    public async Task<ChapterDetailDto> RestoreRevisionAsync(Guid bookId, Guid chapterId, Guid revisionId, Guid expectedRevisionId, CancellationToken cancellationToken = default)
     {
         var chapter = await LoadChapterAsync(bookId, chapterId, cancellationToken);
+        if (chapter.CurrentRevisionId != expectedRevisionId)
+            throw new ConflictException("نسخهٔ فصل پس از آخرین بار مشاهده تغییر کرده است؛ نسخهٔ فعلی را دوباره بارگیری کنید.");
         var selected = await _db.ChapterRevisions.AsNoTracking()
             .SingleOrDefaultAsync(revision => revision.Id == revisionId && revision.ChapterId == chapter.Id, cancellationToken)
             ?? throw new NotFoundException("نسخهٔ فصل پیدا نشد.");

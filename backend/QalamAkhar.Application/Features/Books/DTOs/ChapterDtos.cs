@@ -10,6 +10,7 @@ public sealed record ChapterRevisionDto(Guid Id, Guid ChapterId, string Html, st
 public sealed record ChapterDetailDto(ChapterSummaryDto Chapter, string OriginalHtml, string CurrentHtml, IReadOnlyList<ChapterRevisionDto> Revisions);
 
 public sealed record SaveChapterRequest(string Html, Guid? ExpectedRevisionId, string? Title = null);
+public sealed record RestoreChapterRequest(Guid ExpectedRevisionId);
 
 public sealed record ChapterSuggestionDecisionRequest(string? Html = null, Guid? ExpectedRevisionId = null);
 
