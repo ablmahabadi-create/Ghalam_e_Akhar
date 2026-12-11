@@ -47,16 +47,23 @@ export interface ChapterSuggestion {
   id: string
   revisionId: string | null
   category: BookSuggestionCategory
+  categoryKey: CategoryKey
   severity: ChapterSuggestionSeverity
-  start: number
-  end: number
-  originalText: string
-  suggestedText: string
-  explanation: string
   status: BookSuggestionStatus
   source: ChapterSuggestionSource
   ruleId: string
+  start: number
+  end: number
+  startOffset: number
+  endOffset: number
+  title: string | null
+  originalText: string
+  suggestedText: string
+  explanation: string
 }
+
+/** کلید کوچک دسته برای رنگ‌بندی (هم‌راستا با CategoryKey در 제안‌های سرور). */
+export type CategoryKey = 'correctness' | 'clarity' | 'engagement' | 'delivery'
 
 export interface ChapterAnalysis {
   overallScore: number
@@ -125,7 +132,20 @@ export type EditorPosition = {
   scrollRatio: number
 } & ({ chapterId: string; chunkIndex?: never } | { chunkIndex: number; chapterId?: never })
 
-/** یک پیشنهاد ویرایشی روی بازه‌ای از متن چانک. */
+/** امتیاز یک دسته پیشنهاد. */
+export interface CategoryScore {
+  category: BookSuggestionCategory
+  categoryKey: CategoryKey
+  score: number
+  issueCount: number
+}
+
+/** اهداف نگارشی فصول/کتاب. */
+export interface BookGoals {
+  audience: string | null
+  tone: string | null
+  format: string | null
+}
 export interface ChunkSuggestion {
   id: string
   category: BookSuggestionCategory

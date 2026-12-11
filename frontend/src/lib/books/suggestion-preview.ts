@@ -1,7 +1,7 @@
 import { resolveSuggestionRange, type EditorTextMap } from '@/lib/books/text-map'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 
-export function suggestionPreview(map: EditorTextMap | null, suggestion: DocumentSuggestion) {
+export function suggestionPreview(map: EditorTextMap | null, suggestion: ChapterSuggestion) {
   const fallback = { before: '', after: '' }
   if (!map) return fallback
 

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { DocumentGoals } from '@/types/document'
+import type { BookGoals } from '@/types/book'
 
 /** کلید ذخیرهٔ ترجیح نمایش پنجرهٔ اهداف هنگام ساخت سند جدید. */
 export const GOALS_SHOW_ON_NEW_KEY = 'qalam.goals.show-on-new'
@@ -145,15 +145,15 @@ export function GoalsDialog({
   onSave,
 }: {
   open: boolean
-  goals: DocumentGoals
+  goals: BookGoals
   documentId?: string
   busy?: boolean
   onClose: () => void
-  onSave: (goals: DocumentGoals) => void
+  onSave: (goals: BookGoals) => void
 }) {
-  const [audience, setAudience] = useState<DocumentGoals['audience']>(goals.audience ?? DEFAULTS.audience)
-  const [tone, setTone] = useState<DocumentGoals['tone']>(goals.tone ?? DEFAULTS.tone)
-  const [format, setFormat] = useState<DocumentGoals['format']>(goals.format ?? DEFAULTS.format)
+  const [audience, setAudience] = useState<BookGoals['audience']>(goals.audience ?? DEFAULTS.audience)
+  const [tone, setTone] = useState<BookGoals['tone']>(goals.tone ?? DEFAULTS.tone)
+  const [format, setFormat] = useState<BookGoals['format']>(goals.format ?? DEFAULTS.format)
   const [intent, setIntent] = useState<string | null>(null)
   const [showOnNew, setShowOnNew] = useState(true)
 
@@ -203,7 +203,7 @@ export function GoalsDialog({
   }
 
   function handleDone(): void {
-    const next: DocumentGoals = {
+    const next: BookGoals = {
       audience: audience || null,
       tone: tone || null,
       format: format || null,
@@ -341,7 +341,7 @@ export function GoalsDialog({
 }
 
 /** خلاصهٔ اهداف برای نمایش در پنل. */
-export function goalsSummary(goals: DocumentGoals): string {
+export function goalsSummary(goals: BookGoals): string {
   const parts = [goals.audience, goals.tone, goals.format].filter((item): item is string => Boolean(item))
   return parts.length > 0 ? parts.join(' · ') : 'اهدافی تعیین نشده است'
 }

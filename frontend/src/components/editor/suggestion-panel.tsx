@@ -9,7 +9,7 @@ import { AiTab } from '@/components/editor/ai-tab'
 import { InsightsTab } from '@/components/editor/insights-tab'
 import { goalsSummary } from '@/components/editor/goals-dialog'
 import { faNumber } from '@/lib/documents/format'
-import type { CategoryKey, CategoryScore, DocumentGoals, DocumentSuggestion } from '@/types/document'
+import type { CategoryKey, CategoryScore, BookGoals, ChapterSuggestion } from '@/types/book'
 import type { EditorTextMap } from '@/lib/books/text-map'
 
 export type PanelTab = 'suggestions' | 'ai' | 'insights'
@@ -52,12 +52,12 @@ export function SuggestionPanel({
 }: {
   tab: PanelTab
   onTabChange: (tab: PanelTab) => void
-  suggestions: DocumentSuggestion[]
-  filteredSuggestions: DocumentSuggestion[]
+  suggestions: ChapterSuggestion[]
+  filteredSuggestions: ChapterSuggestion[]
   textMap: EditorTextMap | null
   categories: CategoryScore[]
   score: number
-  goals: DocumentGoals
+  goals: BookGoals
   activeCategory: CategoryKey | null
   onCategoryChange: (key: CategoryKey | null) => void
   expandedId: string | null
@@ -67,14 +67,16 @@ export function SuggestionPanel({
   onAcceptAll?: () => void
   onExpand: (id: string) => void
   onActivate: (id: string) => void
-  onAccept: (suggestion: DocumentSuggestion) => void
-  onDismiss: (suggestion: DocumentSuggestion) => void
+  onAccept: (suggestion: ChapterSuggestion) => void
+  onDismiss: (suggestion: ChapterSuggestion) => void
   /** در ویرایشگر کتاب: افزودن عبارت به استثناهای همان کتاب. */
-  onException?: (suggestion: DocumentSuggestion) => void
+  onException?: (suggestion: ChapterSuggestion) => void
   /** عبارت پیشنهادی برای استثنا؛ اگر عبارت نتواند همین پیشنهاد را حذف کند null. */
-  exceptionTermFor?: (suggestion: DocumentSuggestion) => string | null
+  exceptionTermFor?: (suggestion: ChapterSuggestion) => string | null
   onApplyRewrite: (text: string) => Promise<void>
+  chapterId: string
   documentId: string
+  chapterId: string
   className?: string
 }) {
   const counts = countByCategory(suggestions)

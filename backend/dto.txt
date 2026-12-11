@@ -1,0 +1,30 @@
+﻿/** Ø±Ø§Ø¨Ø·Ù‡Ù” Summary Ø¨Ø±Ø§ÛŒ Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ ÙØ§ÛŒÙ„ Ú©ØªØ§Ø¨. */
+export interface BookFileSummary {
+  id: string
+  bookId: string
+  originalFileKey: string
+  originalFileName: string
+  fileSize: number
+  mimeType: string
+  createdAt: string
+  status: 'Uploaded' | 'Processing' | 'Completed' | 'Failed'
+}
+
+/** Ø±Ø§Ø¨Ø·Ù‡Ù” ÙˆØ±ÙˆØ¯ÛŒ Ø¨Ø±Ø§ÛŒ Ø¢Ù¾Ù„ÙˆØ¯ ÙØ§ÛŒÙ„ Ú©ØªØ§Ø¨. */
+export interface BookFileUploadInput {
+  file: File
+  title?: string
+  author?: string
+  publisherStyleGuideId?: string
+}
+
+/** Ù¾Ø§Ø³Ø® Ø§Ø² Ø¹Ù…Ù„ÛŒØ§Øª Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ. */
+export type StorageResult = 'success' | 'error'
+
+/** Enum ÙˆØ¶Ø¹ÛŒØª ÙØ§ÛŒÙ„ Ø¯Ø± Ø³ÛŒØ³ØªÙ…. */
+export enum FileStatus {
+  Uploaded = 'Uploaded',
+  Processing = 'Processing',
+  Completed = 'Completed',
+  Failed = 'Failed',
+}

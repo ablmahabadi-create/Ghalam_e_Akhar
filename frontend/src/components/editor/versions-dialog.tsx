@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { History, Loader2, RotateCcw } from 'lucide-react'
 import { QDialog, qBtn } from '@/components/docs/ui'
-import { getVersion, listVersions, restoreVersion } from '@/lib/api/documents'
+import { listChapterRevisions, restoreChapterRevision } from '@/lib/api/books'
 import { ApiError } from '@/lib/api/client'
 import { faNumber, formatDateTime } from '@/lib/documents/format'
-import type { DocumentDetail, DocumentVersionDetail, DocumentVersionSummary } from '@/types/document'
+import type { ChapterDetail, ChapterRevision } from '@/types/book'
 
-/** پنجرهٔ تاریخچهٔ نسخه‌های سند جاری با امکان بازگردانی. */
+/** پنجرهٔ تاریخچهٔ نسخه‌های فصل جاری با امکان بازگردانی. */
 export function VersionsDialog({
   open,
-  documentId,
+  bookId,
+  chapterId,
   onClose,
   onRestore,
   getExpectedContent,
@@ -20,32 +21,33 @@ export function VersionsDialog({
   canRestore,
 }: {
   open: boolean
-  documentId: string
+  bookId: string
+  chapterId: string
   onClose: () => void
-  onRestore: (document: DocumentDetail) => void
+  onRestore: (chapter: ChapterDetail) => void
   getExpectedContent?: () => string
   getExpectedRevision?: () => string
   onContentConflict?: () => void
   canRestore?: () => boolean
 }) {
-  const [versions, setVersions] = useState<DocumentVersionSummary[]>([])
+  const [versions, setVersions] = useState<ChapterRevision[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<DocumentVersionDetail | null>(null)
+  const [preview, setPreview] = useState<ChapterRevision | null>(null)
   const [restoring, setRestoring] = useState(false)
 
   const load = useCallback(async () => {
     if (!open) return
     setLoading(true)
     try {
-      setVersions(await listVersions(documentId))
+      setVersions(await listChapterRevisions(bookId, chapterId))
       setError(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'دریافت نسخه‌ها ناموفق بود.')
     } finally {
       setLoading(false)
     }
-  }, [documentId, open])
+  }, [bookId, chapterId, open])
 
   useEffect(() => {
     if (open) {
@@ -62,7 +64,7 @@ export function VersionsDialog({
     }
     setRestoring(true)
     try {
-      const restored = await restoreVersion(preview.documentId, preview.id, getExpectedContent?.(), getExpectedRevision?.())
+      const restored = await restoreChapterRevision(bookId, chapterId, preview.id, getExpectedRevision?.())
       onRestore(restored)
       onClose()
     } catch (cause) {
@@ -124,37 +126,33 @@ export function VersionsDialog({
         </div>
       ) : (
         <ol className="space-y-2">
-          {versions.map((version) => {
+          {versions.map((version, index) => {
             const selected = preview?.id === version.id
 
             return (
               <li key={version.id}>
                 <button
                   type="button"
-                  onClick={async () => {
-                    try {
-                      setPreview(await getVersion(version.documentId, version.id))
-                    } catch (cause) {
-                      setError(cause instanceof Error ? cause.message : 'دریافت نسخه ناموفق بود.')
-                    }
+                  onClick={() => {
+                    setPreview(version)
                   }}
                   className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-start transition ${
                     selected ? 'border-q-brand bg-q-brand-soft' : 'border-q-line hover:bg-q-canvas'
                   }`}
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-q-canvas text-[11px] font-bold text-q-brand-ink">
-                    v{faNumber(version.versionNumber)}
+                    v{faNumber(index + 1)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12.5px] font-semibold text-q-ink">
-                      {version.changeNote ?? 'ذخیرهٔ خودکار'}
+                      {version.reason}
                     </span>
                     <span className="mt-0.5 block text-[10.5px] text-q-soft">
-                      {faNumber(version.wordCount)} واژه · {formatDateTime(version.createdAt)}
+                      {faNumber(version.plainText ? version.plainText.split(/\s+/).length : 0)} واژه · {formatDateTime(version.createdAt)}
                     </span>
                   </span>
                   <span className="shrink-0 text-[10px] text-q-faint">
-                    امتیاز {faNumber(version.overallScore)}
+                    {version.createdByUserId ? 'ویراستار' : 'ناشناس'}
                   </span>
                 </button>
 

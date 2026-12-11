@@ -1,5 +1,5 @@
 import type { EditorTextMap } from '@/lib/books/text-map'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 import { compactPersianWord as compact, type PersianLexicon } from './persian-lexicon'
 
 export const COMPOUND_WORD_RULE = 'persian-compound-word'
@@ -20,7 +20,7 @@ export function isKnownPluralBase(word: string, lexicon?: PersianLexicon): boole
   return compound !== undefined && compact(compound.form) === normalized
 }
 
-export function preservesLexicalHalfSpace(text: string, suggestion: DocumentSuggestion, lexicon?: PersianLexicon): boolean {
+export function preservesLexicalHalfSpace(text: string, suggestion: ChapterSuggestion, lexicon?: PersianLexicon): boolean {
   if (suggestion.originalText !== '\u200c' || suggestion.suggestedText !== '') return false
   const before = text.slice(0, suggestion.startOffset).match(/[\p{L}\p{M}\u200c]+$/u)?.[0]
   const after = text.slice(suggestion.endOffset).match(/^[\p{L}\p{M}\u200c]+/u)?.[0]
@@ -33,9 +33,9 @@ export function preservesLexicalHalfSpace(text: string, suggestion: DocumentSugg
 export function findCompoundSuggestions(
   { text, protectedRanges }: Pick<EditorTextMap, 'text' | 'protectedRanges'>,
   lexicon?: PersianLexicon,
-): DocumentSuggestion[] {
+): ChapterSuggestion[] {
   if (!lexicon) return []
-  const suggestions: DocumentSuggestion[] = []
+  const suggestions: ChapterSuggestion[] = []
   const tokens = Array.from(text.matchAll(wordPattern))
   const excluded = [...protectedRanges]
   for (const match of text.matchAll(/(?:\b(?:https?:\/\/|www\.)|[\w.+-]+@|\x60)[^\s\x60]+/giu)) {
@@ -130,14 +130,18 @@ export function findCompoundSuggestions(
     index = endIndex
     suggestions.push({
       id: `${COMPOUND_WORD_RULE}-${startOffset}`,
+      revisionId: null,
       ruleId: COMPOUND_WORD_RULE,
       category: 'Correctness',
       categoryKey: 'correctness',
-      status: 'Pending',
       severity: 'Medium',
-      title,
+      status: 'Pending',
+      source: 'Rule',
+      start: startOffset,
+      end: endOffset,
       startOffset,
       endOffset,
+      title,
       originalText,
       suggestedText,
       explanation,

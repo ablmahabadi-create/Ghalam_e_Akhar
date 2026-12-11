@@ -4,16 +4,13 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
-import { DocumentEditor } from '@/components/editor/document-editor'
+import { ChapterEditor } from '@/features/books/chapter-editor'
 import { EmptyState } from '@/components/docs/empty-state'
 import { qBtn } from '@/components/docs/ui'
 import { isBookProcessing, BOOK_STATUS_LABEL } from '@/features/books/status'
-import { getBookChunks, getBookStatus, openBookChunkEditor, updateBookProgress } from '@/lib/api/books'
-import { ApiError } from '@/lib/api/client'
-import { getDocument } from '@/lib/api/documents'
+import { getChapters, getChapter, getBookStatus, updateBookProgress } from '@/lib/api/books'
 import { faNumber } from '@/lib/documents/format'
-import type { BookChunk, BookStatus } from '@/types/book'
-import type { DocumentDetail } from '@/types/document'
+import type { ChapterSummary, ChapterDetail, BookStatus } from '@/types/book'
 
 export default function EditorPage() {
   const { id } = useParams<{ id: string }>()
@@ -22,9 +19,9 @@ export default function EditorPage() {
 
 function EditorWorkspace({ id }: { id: string }) {
   const [book, setBook] = useState<BookStatus | null>(null)
-  const [chunks, setChunks] = useState<BookChunk[]>([])
+  const [chunks, setChunks] = useState<ChapterSummary[]>([])
   const [chunkIndex, setChunkIndex] = useState(0)
-  const [draft, setDraft] = useState<DocumentDetail | null>(null)
+  const [draft, setDraft] = useState<ChapterDetail | null>(null)
   const [revision, setRevision] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [switching, setSwitching] = useState(false)
@@ -37,15 +34,7 @@ function EditorWorkspace({ id }: { id: string }) {
 
     async function open() {
       try {
-        let status: BookStatus
-        try {
-          status = await getBookStatus(id)
-        } catch (cause) {
-          if (!(cause instanceof ApiError) || cause.status !== 404) throw cause
-          const legacy = await getDocument(id)
-          if (!cancelled) setDraft(legacy)
-          return
-        }
+        const status = await getBookStatus(id)
 
         if (cancelled) return
         setBook(status)
@@ -55,17 +44,17 @@ function EditorWorkspace({ id }: { id: string }) {
         }
         if (status.status !== 'Ready') return
 
-        const list = await getBookChunks(id)
+        const list = await getChapters(id)
         const chapterIndex = status.lastOpenedChapterId
-          ? list.findIndex((chunk) => chunk.chapterId === status.lastOpenedChapterId)
+          ? list.findIndex((chunk) => chunk.id === status.lastOpenedChapterId)
           : -1
-        const first = chapterIndex >= 0 ? chapterIndex : list.findIndex((chunk) => chunk.chunkIndex === status.lastEditedChunkIndex)
+        const first = chapterIndex >= 0 ? chapterIndex : list.findIndex((chunk) => chunk.index === status.lastEditedChunkIndex)
         const index = Math.max(0, first)
         const selected = list[index]
         if (!selected) throw new Error('این کتاب بخشی برای ویرایش ندارد.')
         if (cancelled) return
 
-        const initial = await openBookChunkEditor(status.id, selected.id)
+        const initial = await getChapter(status.id, selected.id)
         if (cancelled) return
         setChunks(list)
         setChunkIndex(index)
@@ -89,8 +78,8 @@ function EditorWorkspace({ id }: { id: string }) {
     setError(null)
     try {
       if (!(await save())) return
-      const next = await openBookChunkEditor(book.id, selected.id)
-      await updateBookProgress(book.id, selected.chunkIndex)
+      const next = await getChapter(book.id, selected.id)
+      await updateBookProgress(book.id, selected.index)
       setChunkIndex(index)
       setDraft(next)
     } catch (cause) {
@@ -108,7 +97,7 @@ function EditorWorkspace({ id }: { id: string }) {
     try {
       if (!(await save())) return
       const isReviewed = !current.isReviewed
-      await updateBookProgress(book.id, current.chunkIndex, isReviewed)
+      await updateBookProgress(book.id, current.index, isReviewed)
       setChunks((items) => items.map((item) => item.id === current.id ? { ...item, isReviewed } : item))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'ثبت وضعیت بازبینی ناموفق بود.')
@@ -120,17 +109,17 @@ function EditorWorkspace({ id }: { id: string }) {
   const reviewedCount = chunks.filter((chunk) => chunk.isReviewed).length
   const reviewPercent = chunks.length ? Math.floor(reviewedCount * 100 / chunks.length) : 0
 
-  if (draft) {
+  if (draft && book) {
     return (
-      <DocumentEditor
-        key={`${draft.id}:${revision}`}
+      <ChapterEditor
+        key={`${draft.chapter.id}:${revision}`}
         initial={draft}
-        book={book ?? undefined}
-        bookChunk={chunks[chunkIndex]}
-        resumePosition={book && book.lastEditedChunkIndex === chunks[chunkIndex]?.chunkIndex
+        book={book}
+        bookChunk={{ id: draft.chapter.id, chapterId: draft.chapter.id, chunkIndex: draft.chapter.index, chapterTitle: draft.chapter.title, originalText: draft.originalHtml, editedText: draft.currentHtml, wordCount: draft.chapter.wordCount, status: 'Completed', suggestions: [], isReviewed: chunks[chunkIndex]?.isReviewed }}
+        resumePosition={book && book.lastEditedChunkIndex === chunks[chunkIndex]?.index
           ? { cursorOffset: book.editorCursorOffset ?? 0, scrollRatio: book.editorScrollRatio ?? 0 }
           : undefined}
-        onBookChunkChange={(updated) => setChunks((items) => items.map((item) => item.id === updated.id ? updated : item))}
+        onBookChunkChange={(updated) => setChunks((items) => items.map((item) => item.id === updated.id ? { ...item, isReviewed: updated.isReviewed ?? item.isReviewed } : item))}
         onRestore={(restored) => {
           setDraft(restored)
           setRevision((value) => value + 1)
@@ -160,7 +149,7 @@ function EditorWorkspace({ id }: { id: string }) {
                 >
                   {chunks.map((chunk, index) => (
                     <option key={chunk.id} value={index}>
-                      {chunk.isReviewed ? '✓ ' : ''}بخش {faNumber(index + 1)} از {faNumber(chunks.length)} · {chunk.chapterTitle || 'بدون عنوان'}
+                      {chunk.isReviewed ? '✓ ' : ''}بخش {faNumber(index + 1)} از {faNumber(chunks.length)} · {chunk.title || 'بدون عنوان'}
                     </option>
                   ))}
                 </select>

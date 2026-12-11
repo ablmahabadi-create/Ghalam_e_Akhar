@@ -1,7 +1,7 @@
 import { diffChars } from 'diff'
 import createVirastar from '@nekofar/virastar'
 import { changeLabel } from '@/lib/books/suggestion-preview'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 
 const virastar = createVirastar()
 export const VIRASTAR_RULE = 'nekofar-virastar'
@@ -96,7 +96,7 @@ export function proofreadWithVirastar(
   text: string,
   protectedRanges: ProtectedRange[] = [],
   contextualPrefixes = false,
-): DocumentSuggestion[] {
+): ChapterSuggestion[] {
   if (!text) return []
 
   const ranges = mergeProtectedRanges(text, protectedRanges)
@@ -113,25 +113,31 @@ export function proofreadWithVirastar(
   const corrected = processWithProtectedRanges(input, mergeProtectedRanges(input, [...ranges, ...englishNumbers]), contextualPrefixes)
   if (corrected === text) return []
 
-  const suggestions: DocumentSuggestion[] = []
+  const suggestions: ChapterSuggestion[] = []
   let offset = 0
   let group: { start: number; original: string; suggested: string } | null = null
 
   const flush = () => {
     if (!group || (group.original === '' && group.suggested === '')) return
     const index = suggestions.length
+    const change = describeChange(group.original, group.suggested)
     suggestions.push({
       id: `virastar-${group.start}-${index}`,
+      revisionId: null,
       category: 'Correctness',
       categoryKey: 'correctness',
-      status: 'Pending',
       severity: 'Medium',
-      ...describeChange(group.original, group.suggested),
+      status: 'Pending',
+      source: 'Rule',
       ruleId: VIRASTAR_RULE,
+      start: group.start,
+      end: group.start + group.original.length,
       startOffset: group.start,
       endOffset: group.start + group.original.length,
+      title: change.title ?? null,
       originalText: group.original,
       suggestedText: group.suggested,
+      explanation: change.explanation,
     })
     group = null
   }

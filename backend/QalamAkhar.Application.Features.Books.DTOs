@@ -1,0 +1,30 @@
+/** رابطهٔ Summary برای ذخیره‌سازی فایل کتاب. */
+export interface BookFileSummary {
+  id: string
+  bookId: string
+  originalFileKey: string
+  originalFileName: string
+  fileSize: number
+  mimeType: string
+  createdAt: string
+  status: 'Uploaded' | 'Processing' | 'Completed' | 'Failed'
+}
+
+/** رابطهٔ ورودی برای آپلود فایل کتاب. */
+export interface BookFileUploadInput {
+  file: File
+  title?: string
+  author?: string
+  publisherStyleGuideId?: string
+}
+
+/** پاسخ از عملیات ذخیره‌سازی. */
+export type StorageResult = 'success' | 'error'
+
+/** Enum وضعیت فایل در سیستم. */
+export enum FileStatus {
+  Uploaded = 'Uploaded',
+  Processing = 'Processing',
+  Completed = 'Completed',
+  Failed = 'Failed',
+}

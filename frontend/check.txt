@@ -1,0 +1,127 @@
+src/features/books/chapter-editor.tsx(4,1): error TS1131: Property or signature expected.
+src/features/books/chapter-editor.tsx(4,66): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(4,78): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(4,83): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(5,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(5,22): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(5,27): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(6,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(6,41): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(6,54): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(6,68): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(6,73): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(7,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(7,19): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(7,24): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(8,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(8,20): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(8,25): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(9,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(9,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(9,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(10,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(10,25): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(10,30): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(12,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(12,29): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(12,41): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(12,46): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(13,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(13,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(13,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(14,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(14,32): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(14,43): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(14,48): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(15,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(15,29): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(15,34): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(16,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(16,25): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(16,30): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(17,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(17,30): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(17,35): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(18,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(18,22): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(18,27): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(19,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(19,53): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(19,58): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(20,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(20,36): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(20,41): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(21,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(21,59): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(21,64): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(22,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(22,42): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(22,47): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(23,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(23,29): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(23,34): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(24,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(24,46): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(24,51): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(25,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(25,27): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(25,32): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(26,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(26,33): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(26,38): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(27,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(27,36): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(27,53): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(27,58): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(28,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(28,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(28,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(29,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(29,24): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(29,29): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(30,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(30,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(30,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(31,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(47,3): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(47,8): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(48,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(48,84): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(48,101): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(48,106): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(49,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(49,21): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(49,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(50,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(50,29): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(50,34): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(51,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(58,3): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(58,8): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(59,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(65,8): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(66,3): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(66,8): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(67,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(67,26): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(67,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(68,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(68,31): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(68,36): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(69,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(69,50): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(69,55): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(70,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(70,35): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(70,52): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(70,57): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(71,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(71,13): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(79,3): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(79,8): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(80,1): error TS1359: Identifier expected. 'import' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(80,36): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(80,41): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(82,1): error TS1359: Identifier expected. 'const' is a reserved word that cannot be used here.
+src/features/books/chapter-editor.tsx(82,7): error TS1005: ',' expected.
+src/features/books/chapter-editor.tsx(89,1): error TS1005: ',' expected.
