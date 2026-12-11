@@ -75,7 +75,7 @@ export function listChapterRevisions(bookId: string, chapterId: string): Promise
   return apiGet<ChapterRevision[]>(`/api/books/${bookId}/chapters/${chapterId}/revisions`)
 }
 
-export function restoreChapterRevision(bookId: string, chapterId: string, revisionId: string, expectedRevisionId: string): Promise<ChapterDetail> {
+export function restoreChapterRevision(bookId: string, chapterId: string, revisionId: string, expectedRevisionId: string | null): Promise<ChapterDetail> {
   return apiPost<ChapterDetail>(`/api/books/${bookId}/chapters/${chapterId}/revisions/${revisionId}/restore`, { expectedRevisionId })
 }
 

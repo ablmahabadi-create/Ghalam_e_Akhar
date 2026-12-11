@@ -85,7 +85,7 @@ public sealed class ChapterService : IChapterService
         return revisions.Select(MapRevision).ToList();
     }
 
-    public async Task<ChapterDetailDto> RestoreRevisionAsync(Guid bookId, Guid chapterId, Guid revisionId, Guid expectedRevisionId, CancellationToken cancellationToken = default)
+    public async Task<ChapterDetailDto> RestoreRevisionAsync(Guid bookId, Guid chapterId, Guid revisionId, Guid? expectedRevisionId, CancellationToken cancellationToken = default)
     {
         var chapter = await LoadChapterAsync(bookId, chapterId, cancellationToken);
         if (chapter.CurrentRevisionId != expectedRevisionId)
@@ -98,7 +98,7 @@ public sealed class ChapterService : IChapterService
         {
             ChapterId = chapter.Id,
             Html = selected.Html,
-            PlainText = selected.PlainText,
+            PlainText = GetRevisionPlainText(selected),
             CreatedByUserId = RequireUserId(),
             Reason = ChapterRevisionReason.Restore,
             ParentRevisionId = chapter.CurrentRevisionId
@@ -210,8 +210,13 @@ public sealed class ChapterService : IChapterService
         chapter.IsReviewed, chapter.ProcessingStatus, chapter.CurrentRevisionId);
 
     private static ChapterRevisionDto MapRevision(ChapterRevision revision) => new(
-        revision.Id, revision.ChapterId, revision.Html, revision.PlainText,
+        revision.Id, revision.ChapterId, revision.Html, GetRevisionPlainText(revision),
         revision.CreatedByUserId, revision.CreatedAt, revision.Reason, revision.ParentRevisionId);
+
+    private static string GetRevisionPlainText(ChapterRevision revision) =>
+        revision.Reason == ChapterRevisionReason.Import && revision.PlainText.Length == 0
+            ? HtmlText.ToPlainText(revision.Html)
+            : revision.PlainText;
 
     private static ChapterSuggestionDto MapSuggestion(Suggestion suggestion) => new(
         suggestion.Id, suggestion.RevisionId, suggestion.Category, suggestion.Severity,
