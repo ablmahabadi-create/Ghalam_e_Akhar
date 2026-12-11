@@ -246,4 +246,34 @@ public sealed class AuthServiceTests
         CollectionAssert.Contains(me.Roles.ToList(), "Editor");
         CollectionAssert.Contains(me.Permissions.ToList(), Permissions.DesksView);
     }
+
+    [TestMethod]
+    public async Task ChangePassword_ClearsForcedChangeAndAcceptsNewPassword()
+    {
+        var db = CreateSeededDb();
+        var user = await db.Users.SingleAsync(item => item.Username == "mahdi");
+        user.MustChangePassword = true;
+        await db.SaveChangesAsync();
+        var service = CreateService(db);
+
+        await service.ChangePasswordAsync(user.Id, new(Password, "NewStrongPassword!42"));
+
+        Assert.IsFalse((await db.Users.SingleAsync(item => item.Id == user.Id)).MustChangePassword);
+        var currentUser = await service.GetCurrentUserAsync(user.Id);
+        Assert.IsFalse(currentUser.MustChangePassword);
+        await service.LoginAsync(new("mahdi", "NewStrongPassword!42"));
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.LoginAsync(new("mahdi", Password)));
+    }
+
+    [TestMethod]
+    public async Task ChangePassword_WithIncorrectCurrentPassword_ShouldFail()
+    {
+        var db = CreateSeededDb();
+        var user = await db.Users.SingleAsync(item => item.Username == "mahdi");
+        var service = CreateService(db);
+
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.ChangePasswordAsync(user.Id, new("WrongPassword!", "NewStrongPassword!42")));
+    }
 }

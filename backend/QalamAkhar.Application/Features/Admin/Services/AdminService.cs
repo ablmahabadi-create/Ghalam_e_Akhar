@@ -402,5 +402,6 @@ public sealed class AdminService : IAdminService
             .ToList(),
         // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
         MenuTreeBuilder.Resolve(roles, MenuArea.Site),
-        MenuTreeBuilder.Resolve(roles, MenuArea.Admin));
+        MenuTreeBuilder.Resolve(roles, MenuArea.Admin),
+        user.MustChangePassword);
 }

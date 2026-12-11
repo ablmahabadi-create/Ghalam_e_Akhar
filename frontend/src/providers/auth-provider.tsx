@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { fetchCurrentUser, loginRequest, logoutRequest } from '@/lib/api/auth'
 import {
   hasAnyPermission as checkAnyPermission,
@@ -40,6 +40,7 @@ export const AuthContext = createContext<AuthContextValue | null>(null)
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -53,6 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null
     }
   }, [])
+
+  useEffect(() => {
+    if (!isLoading && user?.mustChangePassword && pathname !== '/settings/password') {
+      router.replace('/settings/password')
+    }
+  }, [isLoading, pathname, router, user?.mustChangePassword])
 
   // بازیابی نشست جاری هنگام بارگذاری اولیه
   useEffect(() => {
@@ -109,6 +116,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [user, isLoading, login, logout, refreshUser],
   )
+
+  if (!isLoading && user?.mustChangePassword && pathname !== '/settings/password') {
+    return (
+      <main className="grid min-h-screen place-items-center p-6" dir="rtl" aria-live="polite">
+        <p>برای ادامه، ابتدا رمز اولیهٔ حساب را تغییر دهید…</p>
+      </main>
+    )
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -7,6 +7,7 @@ export interface AuthUser {
   email: string
   fullName: string
   isActive: boolean
+  mustChangePassword: boolean
   roles: string[]
   permissions: string[]
   /** منوهای پنل سایت (ویراستار). */

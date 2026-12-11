@@ -1,13 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { test, expect } from '@playwright/test'
+import { loginAdmin } from './admin-session'
 
 // Runs only in the isolated CI job with a seeded PostgreSQL and actual API.
 test.skip(process.env.REAL_BOOK_API !== '1', 'requires real backend and PostgreSQL')
 
 test('a synthetic uploaded book survives two-tab saves and rejects stale restore', async ({ context, request }) => {
-  const login = await request.post('http://127.0.0.1:5000/api/auth/login', { data: { usernameOrEmail: 'admin', password: 'Qalam@1404' } })
-  expect(login.ok()).toBeTruthy()
-  const session = (await login.json()).data as { accessToken: string; refreshToken: string }
+  const session = await loginAdmin(request)
   const headers = { Authorization: `Bearer ${session.accessToken}` }
   const fixture = execFileSync('python3', ['e2e/synthetic_book.py'])
   const uploaded = await request.post('http://127.0.0.1:5000/api/books/upload', { headers, multipart: { file: { name: 'synthetic.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: fixture } } })
@@ -67,12 +66,15 @@ test('a synthetic uploaded book survives two-tab saves and rejects stale restore
   expect(((await (await request.get(`http://127.0.0.1:5000/api/documents/${document.id}`, { headers })).json()).data as { content: string }).content).toBe(initialContent)
 
   await context.addCookies([
-    { name: 'qalam_access_token', value: session.accessToken, url: 'http://127.0.0.1:3000' },
-    { name: 'qalam_refresh_token', value: session.refreshToken, url: 'http://127.0.0.1:3000' },
+    { name: 'qa_session', value: session.accessToken, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Strict' },
+    { name: 'qa_refresh', value: session.refreshToken, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Strict' },
   ])
   const first = await context.newPage()
   const second = await context.newPage()
   await first.goto(`/editor/${bookId}`)
+  const visibleCookies = await first.evaluate(() => window.document.cookie)
+  expect(visibleCookies).not.toContain(session.accessToken)
+  expect(visibleCookies).not.toContain(session.refreshToken)
   await second.goto(`/editor/${bookId}`)
   const firstEditor = first.getByRole('textbox', { name: 'متن سند' })
   const secondEditor = second.getByRole('textbox', { name: 'متن سند' })

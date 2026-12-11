@@ -11,6 +11,9 @@ public sealed record RefreshTokenRequest(string RefreshToken);
 /// <summary>درخواست خروج و باطل‌سازی توکن بازیابی.</summary>
 public sealed record LogoutRequest(string RefreshToken);
 
+/// <summary>درخواست تغییر رمز عبور کاربر جاری.</summary>
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 /// <summary>خلاصه اطلاعات کاربر همراه با نقش‌ها، کلیدهای دسترسی و منوهای مجاز.</summary>
 public sealed record UserDto(
     Guid Id,
@@ -21,7 +24,8 @@ public sealed record UserDto(
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<MenuNodeDto> Menus,
-    IReadOnlyList<MenuNodeDto> AdminMenus);
+    IReadOnlyList<MenuNodeDto> AdminMenus,
+    bool MustChangePassword = false);
 
 /// <summary>پاسخ موفق ورود یا تمدید نشست.</summary>
 public sealed record LoginResponse(

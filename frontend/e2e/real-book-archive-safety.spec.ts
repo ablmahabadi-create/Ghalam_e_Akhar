@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { test, expect } from '@playwright/test'
+import { loginAdmin } from './admin-session'
 
 test.skip(process.env.REAL_BOOK_API !== '1', 'requires real backend and PostgreSQL')
 
 test('oversized expanded Word entry fails in the worker and cannot be exported', async ({ request }) => {
   const api = 'http://127.0.0.1:5000'
-  const login = await request.post(`${api}/api/auth/login`, { data: { usernameOrEmail: 'admin', password: 'Qalam@1404' } })
-  expect(login.ok()).toBeTruthy()
-  const headers = { Authorization: `Bearer ${((await login.json()).data as { accessToken: string }).accessToken}` }
+  const session = await loginAdmin(request, api)
+  const headers = { Authorization: `Bearer ${session.accessToken}` }
   // Synthetic ZIP: small on disk but with a 64 MiB + 1 byte entry.
   const archive = execFileSync('python3', ['-c', `
 import io, sys, zipfile

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Security.Cryptography;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Domain.Constants;
 using QalamAkhar.Domain.Entities;
@@ -421,11 +422,15 @@ public sealed class DbInitializer
 
         if (adminUser is null)
         {
+            string initialPassword;
             if (string.IsNullOrWhiteSpace(_adminSeedOptions.Password))
             {
-                _logger.LogWarning(
-                    "رمز اولیه مدیر تنظیم نشده است؛ کاربر مدیر ایجاد نشد. مقدار AdminSeed__Password را در متغیرهای محیطی تعیین کنید.");
-                return;
+                initialPassword = GenerateInitialPassword();
+                _logger.LogWarning("رمز اولیهٔ مدیر ({Username}) فقط برای این بار: {InitialPassword}", _adminSeedOptions.Username, initialPassword);
+            }
+            else
+            {
+                initialPassword = _adminSeedOptions.Password;
             }
 
             adminUser = new User
@@ -434,7 +439,8 @@ public sealed class DbInitializer
                 Email = _adminSeedOptions.Email,
                 FullName = _adminSeedOptions.FullName,
                 IsActive = true,
-                PasswordHash = _passwordHasher.Hash(_adminSeedOptions.Password)
+                PasswordHash = _passwordHasher.Hash(initialPassword),
+                MustChangePassword = true
             };
 
             adminUser.UserRoles.Add(new UserRole
@@ -465,10 +471,19 @@ public sealed class DbInitializer
         if (_adminSeedOptions.ResetPassword && !string.IsNullOrWhiteSpace(_adminSeedOptions.Password))
         {
             adminUser.PasswordHash = _passwordHasher.Hash(_adminSeedOptions.Password);
+            adminUser.MustChangePassword = true;
             await _db.SaveChangesAsync(cancellationToken);
             _logger.LogWarning(
                 "رمز عبور کاربر «{Username}» بر اساس پیکربندی بازنشانی شد؛ پس از تأیید ورود، AdminSeed__ResetPassword را غیرفعال کنید.",
                 adminUser.Username);
         }
+    }
+
+    private static string GenerateInitialPassword()
+    {
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_";
+        return new string(Enumerable.Range(0, 20)
+            .Select(_ => alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)])
+            .ToArray());
     }
 }

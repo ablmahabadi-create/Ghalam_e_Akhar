@@ -5,7 +5,7 @@ import type { AuthSession } from '@/types/auth'
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
 
 function secureCookie(): boolean {
-  return process.env.NODE_ENV === 'production'
+  return true
 }
 
 export function getAccessToken(request: NextRequest): string | undefined {
@@ -20,7 +20,7 @@ export function setAuthCookies(response: NextResponse, session: AuthSession): vo
   const common = {
     httpOnly: true,
     secure: secureCookie(),
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,
   }
@@ -32,7 +32,7 @@ export function clearAuthCookies(response: NextResponse): void {
   const common = {
     httpOnly: true,
     secure: secureCookie(),
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     path: '/',
     maxAge: 0,
   }

@@ -40,5 +40,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.IsActive)
             .IsRequired();
+
+        builder.Property(u => u.MustChangePassword)
+            .IsRequired();
     }
 }

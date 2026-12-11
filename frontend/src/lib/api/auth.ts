@@ -12,3 +12,7 @@ export function fetchCurrentUser(): Promise<AuthUser> {
 export function logoutRequest(): Promise<unknown> {
   return apiPost('/api/auth/logout')
 }
+
+export function changePasswordRequest(currentPassword: string, newPassword: string): Promise<unknown> {
+  return apiPost('/api/auth/change-password', { currentPassword, newPassword })
+}

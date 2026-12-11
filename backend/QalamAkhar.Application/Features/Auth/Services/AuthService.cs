@@ -157,6 +157,25 @@ public sealed class AuthService : IAuthService
         return MapUser(user);
     }
 
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+            throw new FluentValidation.ValidationException("رمز فعلی و رمز جدید الزامی هستند.");
+        if (request.NewPassword.Length < 12 || request.NewPassword.Length > 128)
+            throw new FluentValidation.ValidationException("رمز جدید باید بین ۱۲ تا ۱۲۸ نویسه باشد.");
+
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new UnauthorizedAccessException("کاربر احراز هویت‌شده یافت نشد.");
+        if (!_passwordHasher.Verify(user.PasswordHash, request.CurrentPassword))
+            throw new UnauthorizedAccessException("رمز فعلی نادرست است.");
+        if (_passwordHasher.Verify(user.PasswordHash, request.NewPassword))
+            throw new FluentValidation.ValidationException("رمز جدید باید با رمز فعلی تفاوت داشته باشد.");
+
+        user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        user.MustChangePassword = false;
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<LoginResponse> IssueTokensAsync(User user, DateTime now, CancellationToken cancellationToken)
     {
         var refreshToken = TokenHasher.GenerateToken();
@@ -210,5 +229,6 @@ public sealed class AuthService : IAuthService
         GetPermissions(user),
         // منوهای دو پنل جداگانه برمی‌گردند؛ پنل سایت و پنل مدیریت هرگز ترکیب نمی‌شوند.
         MenuTreeBuilder.Resolve(user, MenuArea.Site),
-        MenuTreeBuilder.Resolve(user, MenuArea.Admin));
+        MenuTreeBuilder.Resolve(user, MenuArea.Admin),
+        user.MustChangePassword);
 }

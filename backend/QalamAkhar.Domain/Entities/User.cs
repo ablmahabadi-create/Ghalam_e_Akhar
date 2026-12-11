@@ -23,6 +23,9 @@ public class User : AuditableEntity
     /// <summary>فعال بودن حساب کاربری.</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>الزام کاربر به تغییر رمز اولیه پیش از استفاده از سایر قابلیت‌ها.</summary>
+    public bool MustChangePassword { get; set; }
+
     /// <summary>پیوند کاربر به نقش‌ها.</summary>
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 

@@ -18,4 +18,7 @@ public interface IAuthService
 
     /// <summary>دریافت اطلاعات کامل کاربر جاری شامل نقش‌ها و مجوزها.</summary>
     Task<UserDto> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>تغییر رمز کاربر جاری و برداشتن الزام تغییر رمز اولیه.</summary>
+    Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken = default);
 }

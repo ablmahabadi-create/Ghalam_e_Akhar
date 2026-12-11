@@ -1,4 +1,4 @@
-﻿# Secrets and local environment files
+# Secrets and local environment files
 .env
 .env.*
 !.env.example
@@ -51,3 +51,7 @@ Desktop.ini
 # Local audit and build outputs
 .audit-build/
 node_modules/
+
+# Temporary build artifacts
+*.tmp
+build_errors.txt

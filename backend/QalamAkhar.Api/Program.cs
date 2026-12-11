@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using QalamAkhar.Application.Common.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,22 @@ var builder = WebApplication.CreateBuilder(args);
 // ثبت سرویس‌های لایه‌های Application و Infrastructure
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddSingleton<LoginAttemptLimiter>();
+
+var forwardedHeaders = builder.Configuration.GetSection("ForwardedHeaders");
+if (forwardedHeaders.GetValue<bool>("Enabled"))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var proxy in forwardedHeaders.GetSection("KnownProxies").Get<string[]>() ?? [])
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        foreach (var network in forwardedHeaders.GetSection("KnownNetworks").Get<string[]>() ?? [])
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    });
+}
 
 // کنترلرها؛ شماره‌گذاری enum ها به‌صورت رشته‌ای برای خوانایی قرارداد API
 builder.Services.AddControllers()
@@ -51,8 +68,19 @@ builder.Services
                     return;
                 }
                 var db = context.HttpContext.RequestServices.GetRequiredService<IApplicationDbContext>();
-                if (!await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive, context.HttpContext.RequestAborted))
+                var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == userId && user.IsActive, context.HttpContext.RequestAborted);
+                if (user is null)
+                {
                     context.Fail("حساب کاربری غیرفعال یا حذف شده است.");
+                    return;
+                }
+
+                var path = context.HttpContext.Request.Path;
+                var allowedDuringForcedChange = path.Equals("/api/auth/me", StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
+                if (user.MustChangePassword && !allowedDuringForcedChange)
+                    context.Fail("ابتدا باید رمز عبور اولیه را تغییر دهید.");
             }
         };
         options.TokenValidationParameters = new TokenValidationParameters
@@ -85,29 +113,6 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod());
 });
 
-// Limit all login attempts (successful or not) by the actual peer address.
-// Forwarded headers are intentionally not trusted without a deployment-specific proxy setup.
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 30,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        await context.HttpContext.Response.WriteAsJsonAsync(
-            ApiResponse<object?>.Fail("تعداد تلاش‌های ورود بیش از حد است؛ کمی بعد دوباره تلاش کنید."), cancellationToken);
-    };
-});
-
 // مستندسازی OpenAPI و رابط Scalar
 builder.Services.AddOpenApi();
 
@@ -121,11 +126,12 @@ builder.Services.AddHttpLogging(options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseHttpLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseRouting();
 app.UseCors("Frontend");
-app.UseRateLimiter();
+app.UseMiddleware<LoginAttemptLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 

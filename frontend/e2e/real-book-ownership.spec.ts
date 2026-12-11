@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
+import { loginAdmin } from './admin-session'
 
 test.skip(process.env.REAL_BOOK_API !== '1', 'requires real backend and PostgreSQL')
 
 test('another signed-in user cannot access or modify a private book', async ({ request }) => {
   const api = 'http://127.0.0.1:5000'
-  const login = await request.post(`${api}/api/auth/login`, { data: { usernameOrEmail: 'admin', password: 'Qalam@1404' } })
-  expect(login.ok()).toBeTruthy()
-  const owner = { Authorization: `Bearer ${((await login.json()).data as { accessToken: string }).accessToken}` }
+  const ownerSession = await loginAdmin(request, api)
+  const owner = { Authorization: `Bearer ${ownerSession.accessToken}` }
   const username = `member-${randomUUID()}`
   const created = await request.post(`${api}/api/admin/users`, { headers: owner, data: { username, email: `${username}@example.test`, password: 'Passw0rd!', fullName: 'ویراستار آزمایشی', roleIds: [] } })
   expect(created.ok()).toBeTruthy()

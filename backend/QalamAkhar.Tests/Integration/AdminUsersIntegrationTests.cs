@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace QalamAkhar.Tests.Integration;
@@ -8,13 +9,21 @@ namespace QalamAkhar.Tests.Integration;
 [TestClass]
 public class AdminUsersIntegrationTests
 {
+    private const string InitialIntegrationAdminPassword = "IntegrationTestOnly!";
+    private static string _integrationAdminPassword = InitialIntegrationAdminPassword;
     private static WebApplicationFactory<Program> _factory = null!;
     private static HttpClient _client = null!;
 
     [ClassInitialize]
     public static void ClassInit(TestContext _)
     {
-        _factory = new WebApplicationFactory<Program>();
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["AdminSeed:Password"] = InitialIntegrationAdminPassword,
+                    ["AdminSeed:ResetPassword"] = "true"
+                })));
         _client = _factory.CreateClient();
     }
 
@@ -25,15 +34,30 @@ public class AdminUsersIntegrationTests
         _factory.Dispose();
     }
 
-    private async Task<string?> LoginAsync(string username, string password)
+    private async Task<string?> LoginAdminAsync()
     {
-        var response = await _client.PostAsJsonAsync("/api/auth/login", new
+        var password = _integrationAdminPassword;
+        using var response = await _client.PostAsJsonAsync("/api/auth/login", new
         {
-            usernameOrEmail = username,
+            usernameOrEmail = "admin",
             password,
         });
         if (!response.IsSuccessStatusCode) return null;
         var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        if (body?.Data?.User?.MustChangePassword == true)
+        {
+            var newPassword = $"{password}Changed!42";
+            using var changeRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/change-password");
+            changeRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", body.Data.AccessToken);
+            changeRequest.Content = JsonContent.Create(new
+            {
+                currentPassword = password,
+                newPassword
+            });
+            using var changed = await _client.SendAsync(changeRequest);
+            if (!changed.IsSuccessStatusCode) return null;
+            _integrationAdminPassword = newPassword;
+        }
         return body?.Data?.AccessToken;
     }
 
@@ -47,7 +71,7 @@ public class AdminUsersIntegrationTests
     [TestMethod]
     public async Task GetAdminUsers_WithAdminToken_Returns200()
     {
-        var token = await LoginAsync("admin", "Qalam@1404");
+        var token = await LoginAdminAsync();
         Assert.IsNotNull(token);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/admin/users");
@@ -63,7 +87,7 @@ public class AdminUsersIntegrationTests
     [TestMethod]
     public async Task PrintPdf_WithAdminToken_ReturnsPdf()
     {
-        var token = await LoginAsync("admin", "Qalam@1404");
+        var token = await LoginAdminAsync();
         Assert.IsNotNull(token);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/print/pdf");
@@ -93,6 +117,12 @@ public sealed class LoginResponse
 public sealed class LoginData
 {
     public string AccessToken { get; set; } = string.Empty;
+    public LoginUser? User { get; set; }
+}
+
+public sealed class LoginUser
+{
+    public bool MustChangePassword { get; set; }
 }
 
 public sealed class ApiEnvelope<T>

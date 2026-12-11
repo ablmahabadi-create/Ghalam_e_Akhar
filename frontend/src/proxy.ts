@@ -14,12 +14,12 @@ function isPublicPath(pathname: string): boolean {
  * هدایت می‌شوند و کاربران واردشده از صفحات عمومی به خانه بازگردانده می‌شوند.
  */
 // محافظ مسیرها (Route Guard) در لبهٔ شبکه.
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
-  const hasToken = Boolean(request.cookies.get(ACCESS_TOKEN_KEY)?.value)
+  const hasSession = request.cookies.has(ACCESS_TOKEN_KEY)
   const isPublic = isPublicPath(pathname)
 
-  if (!hasToken && !isPublic) {
+  if (!hasSession && !isPublic) {
     const url = request.nextUrl.clone()
     url.pathname = ROUTES.login
     url.search = ''
@@ -27,7 +27,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (hasToken && isPublic) {
+  if (hasSession && isPublic) {
     const url = request.nextUrl.clone()
     url.pathname = ROUTES.home
     url.search = ''

@@ -20,8 +20,12 @@ cleanup() {
 trap cleanup EXIT
 
 python3 e2e/synthetic_book.py > "$work/book.docx"
-login=$(curl -fsS "$api/api/auth/login" -H 'Content-Type: application/json' -d '{"usernameOrEmail":"admin","password":"Qalam@1404"}')
+login=$(curl -fsS "$api/api/auth/login" -H 'Content-Type: application/json' -d "$(jq -n --arg password "$ADMIN_SEED_PASSWORD" '{usernameOrEmail:"admin",password:$password}')")
 token=$(jq -er '.data.accessToken' <<< "$login")
+if [[ $(jq -r '.data.user.mustChangePassword' <<< "$login") == true ]]; then
+  changed_password="${ADMIN_SEED_PASSWORD}Changed!42"
+  curl -fsS "$api/api/auth/change-password" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$(jq -n --arg current "$ADMIN_SEED_PASSWORD" --arg next "$changed_password" '{currentPassword:$current,newPassword:$next}')" >/dev/null
+fi
 upload=$(curl -fsS "$api/api/books/upload" -H "Authorization: Bearer $token" -F "file=@$work/book.docx;filename=backup-test.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 book_id=$(jq -er '.data.id' <<< "$upload")
 for _ in {1..60}; do

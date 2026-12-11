@@ -1,13 +1,32 @@
 ﻿# راه‌اندازی سرور API (بک‌اند .NET)
 # استفاده:  .\scripts\start-api.ps1
-# اختیاری: -Password 'Qalam@1404' -ResetAdminPassword
+# اختیاری: -Password 'NewPass1!' -ResetAdminPassword
 
 param(
-    [string]$Password = 'Qalam@1404',
+    [string]$Password,
     [switch]$ResetAdminPassword
 )
 
 $ErrorActionPreference = 'Stop'
+
+function New-RandomPassword {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_'
+    $bytes = New-Object byte[] 20
+    $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $generator.GetBytes($bytes)
+        return -join ($bytes | ForEach-Object { $alphabet[[int]$_ % $alphabet.Length] })
+    }
+    finally { $generator.Dispose() }
+}
+
+$generatedResetPassword = $false
+if ($ResetAdminPassword -and [string]::IsNullOrWhiteSpace($Password) -and [string]::IsNullOrWhiteSpace($env:AdminSeed__Password)) {
+    $Password = New-RandomPassword
+    $generatedResetPassword = $true
+}
+if (-not [string]::IsNullOrWhiteSpace($Password)) { $env:AdminSeed__Password = $Password }
+if ($generatedResetPassword) { Write-Warning "رمز جدید مدیر؛ آن را اکنون ذخیره کنید: $Password" }
 
 try {
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -54,7 +73,6 @@ $env:NUGET_PACKAGES = Join-Path $profileDir '.nuget\packages'
 # تنظیمات اجرا
 $env:ASPNETCORE_URLS = 'http://localhost:5000'
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:AdminSeed__Password = $Password
 $env:AdminSeed__ResetPassword = if ($ResetAdminPassword) { 'true' } else { 'false' }
 
 Write-Host "API: http://localhost:5000" -ForegroundColor Cyan

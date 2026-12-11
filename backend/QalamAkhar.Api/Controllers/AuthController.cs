@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using QalamAkhar.Application.Common.Interfaces;
 using QalamAkhar.Application.Common.Models;
 using QalamAkhar.Application.Features.Auth.DTOs;
@@ -28,7 +27,6 @@ public sealed class AuthController : ControllerBase
     /// <summary>ورود با نام کاربری یا ایمیل و رمز عبور.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
-    [EnableRateLimiting("login")]
     public async Task<ActionResult<IApiResponse<LoginResponse>>> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
@@ -78,5 +76,20 @@ public sealed class AuthController : ControllerBase
 
         var result = await _authService.GetCurrentUserAsync(userId.Value, cancellationToken);
         return Ok(ApiResponse<UserDto>.Ok(result));
+    }
+
+    /// <summary>تغییر رمز کاربر جاری، از جمله تکمیل تغییر رمز اولیه.</summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<ActionResult<IApiResponse<object?>>> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId is null)
+            return Unauthorized(ApiResponse<object?>.Fail("نشست جاری یافت نشد."));
+
+        await _authService.ChangePasswordAsync(userId.Value, request, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "رمز عبور با موفقیت تغییر کرد."));
     }
 }

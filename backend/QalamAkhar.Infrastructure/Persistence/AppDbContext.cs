@@ -68,6 +68,12 @@ public class AppDbContext : DbContext, IApplicationDbContext
     /// <inheritdoc />
     public DbSet<ChunkSuggestion> ChunkSuggestions => Set<ChunkSuggestion>();
 
+    public DbSet<Chapter> Chapters => Set<Chapter>();
+
+    public DbSet<ChapterRevision> ChapterRevisions => Set<ChapterRevision>();
+
+    public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

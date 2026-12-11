@@ -15,7 +15,7 @@ public sealed class AdminSeedOptions
     /// <summary>ایمیل مدیر پیش‌فرض.</summary>
     public string Email { get; set; } = "admin@qalamakhar.local";
 
-    /// <summary>رمز عبور اولیه مدیر؛ فقط از متغیر محیطی/پیکربندی تأمین می‌شود.</summary>
+    /// <summary>رمز اولیهٔ مدیر؛ در نبود مقدار پیکربندی، هنگام ساخت حساب به‌صورت تصادفی تولید می‌شود.</summary>
     public string? Password { get; set; }
 
     /// <summary>

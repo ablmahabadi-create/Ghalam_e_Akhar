@@ -8,7 +8,7 @@
   - شاخهٔ کاری `main`؛ همهٔ commitها به مخزن اصلی رسیده‌اند: fix(admin)، feat(panels) ۱ و ۲، test(panels)،
     docs checklist، feat(books) ۱ تا ۳، fixهای migration/snapshot/service و test(books)
 - [x] push تغییرات محلی سالم (جداسازی پنل مدیریت/سایت) با commitهای معنادار
-- [x] ساخت `DOCS/BOOK_PROCESSING_CHECKLIST.md` (همین فایل)
+- [x] ساخت `DOCS/archive/BOOK_PROCESSING_CHECKLIST.md` (همین فایل)
 - [x] بازبینی مجدد تطابق کامل مخزن (blob SHA همهٔ ۲۵۷ فایل با بازسازی درخت‌های git در ۱۴۰۴/۰۹/۱۴):
       همهٔ مسیرها یکسان، به‌جز `AuthServiceTests.cs` که در مخزن نسخهٔ خراب قرار گرفته بود
       (حذف اشتباهی `using Microsoft.Extensions.Options` و `Assert` → خطای کامپایل و شکست تست)

@@ -23,6 +23,9 @@ public interface IApplicationDbContext
     DbSet<BookDocument> BookDocuments { get; }
     DbSet<BookChunk> BookChunks { get; }
     DbSet<ChunkSuggestion> ChunkSuggestions { get; }
+    DbSet<Chapter> Chapters { get; }
+    DbSet<ChapterRevision> ChapterRevisions { get; }
+    DbSet<Suggestion> Suggestions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
