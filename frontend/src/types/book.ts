@@ -139,6 +139,7 @@ export interface ChunkSuggestion {
 
 /** چانک کتاب همراه متن اصلی، متن ویراسته و پیشنهادها. */
 export interface BookChunk {
+  chapterId?: string | null
   id: string
   chunkIndex: number
   chapterTitle: string

@@ -67,7 +67,8 @@ public sealed record BookChunkDto(
     string OriginalText,
     string? EditedText,
     IReadOnlyList<ChunkSuggestionDto> Suggestions,
-    bool IsReviewed = false);
+    bool IsReviewed = false,
+    Guid? ChapterId = null);
 
 /// <summary>درخواست ثبت آخرین چانک در حال ویرایش.</summary>
 public sealed record UpdateProgressRequest(int LastEditedChunkIndex, bool? IsReviewed = null);

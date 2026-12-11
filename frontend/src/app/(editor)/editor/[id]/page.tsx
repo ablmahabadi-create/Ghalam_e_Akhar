@@ -56,7 +56,10 @@ function EditorWorkspace({ id }: { id: string }) {
         if (status.status !== 'Ready') return
 
         const list = await getBookChunks(id)
-        const first = list.findIndex((chunk) => chunk.chunkIndex === status.lastEditedChunkIndex)
+        const chapterIndex = status.lastOpenedChapterId
+          ? list.findIndex((chunk) => chunk.chapterId === status.lastOpenedChapterId)
+          : -1
+        const first = chapterIndex >= 0 ? chapterIndex : list.findIndex((chunk) => chunk.chunkIndex === status.lastEditedChunkIndex)
         const index = Math.max(0, first)
         const selected = list[index]
         if (!selected) throw new Error('این کتاب بخشی برای ویرایش ندارد.')

@@ -479,11 +479,11 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         cursorOffsetRef.current = plainOffsetForEditorPosition(buildTextMap(current.state.doc), selectionHeadRef.current)
       }
       const body = {
-        chunkIndex: bookChunk.chunkIndex,
+        ...(bookChunk.chapterId ? { chapterId: bookChunk.chapterId } : { chunkIndex: bookChunk.chunkIndex }),
         cursorOffset: cursorOffsetRef.current,
         scrollRatio: Math.round(scrollRatioRef.current * 1000) / 1000,
       }
-      const key = `${body.chunkIndex}:${body.cursorOffset}:${body.scrollRatio}`
+      const key = `${bookChunk.chapterId ?? bookChunk.chunkIndex}:${body.cursorOffset}:${body.scrollRatio}`
       if (key === lastSavedPosition.current) return
       lastSavedPosition.current = key
       void updateBookPosition(book.id, body).catch(() => undefined)
@@ -509,7 +509,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
         cursorOffsetRef.current = plainOffsetForEditorPosition(buildTextMap(current.state.doc), selectionHeadRef.current)
       }
       updateBookPositionOnExit(book.id, {
-        chunkIndex: bookChunk.chunkIndex,
+        ...(bookChunk.chapterId ? { chapterId: bookChunk.chapterId } : { chunkIndex: bookChunk.chunkIndex }),
         cursorOffset: cursorOffsetRef.current,
         scrollRatio: scrollRatioRef.current,
       })

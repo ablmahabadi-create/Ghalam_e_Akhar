@@ -262,6 +262,10 @@ public sealed class BookService : IBookService
             .Select(d => new { ChunkId = d.BookChunkId!.Value, d.Content })
             .ToDictionaryAsync(d => d.ChunkId, d => d.Content, cancellationToken);
 
+        var chapterIds = await _db.Chapters.AsNoTracking()
+            .Where(chapter => chapter.BookId == bookId)
+            .ToDictionaryAsync(chapter => chapter.Index, chapter => (Guid?)chapter.Id, cancellationToken);
+
         return chunks.Select(c => new BookChunkDto(
                 c.Id,
                 c.ChunkIndex,
@@ -271,7 +275,8 @@ public sealed class BookService : IBookService
                 c.OriginalText,
                 editorContents.TryGetValue(c.Id, out var html) ? ResolveEditorText(html, c.EditedText ?? c.OriginalText) : c.EditedText,
                 suggestionsByChunk[c.Id].Select(MapSuggestion).ToList(),
-                c.IsReviewed))
+                c.IsReviewed,
+                chapterIds.GetValueOrDefault(c.ChunkIndex)))
             .ToList();
     }
 
