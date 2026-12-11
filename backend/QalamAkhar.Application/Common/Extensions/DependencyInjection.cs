@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IRewriteService, LocalRewriteService>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IBookService, BookService>();
+        services.AddScoped<IChapterService, ChapterService>();
 
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
