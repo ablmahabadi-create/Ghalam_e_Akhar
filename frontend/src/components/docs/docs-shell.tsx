@@ -20,10 +20,10 @@ import { useAuth } from '@/hooks/use-auth'
 import { PERMISSIONS, ROUTES } from '@/lib/constants'
 
 const NAV_ITEMS = [
-  { href: '/docs', label: 'کتاب‌ها', shortLabel: 'کتاب‌ها', icon: BookOpen, exact: true },
-  { href: '/docs/trash', label: 'سطل زباله', shortLabel: 'سطل زباله', icon: Trash2, exact: false },
+  { href: '/library', label: 'کتاب‌ها', shortLabel: 'کتاب‌ها', icon: BookOpen, exact: true },
+  { href: '/library/trash', label: 'سطل زباله', shortLabel: 'سطل زباله', icon: Trash2, exact: false },
   {
-    href: '/docs/account',
+    href: '/library/account',
     label: 'حساب کاربری',
     shortLabel: 'حساب',
     icon: CircleUser,
@@ -51,7 +51,7 @@ function isActive(pathname: string, href: string, exact: boolean): boolean {
 /** برند قلم آخر، مشترک میان نوار بالا و کشوی موبایل. */
 function Brand({ withBadge = true }: { withBadge?: boolean }) {
   return (
-    <Link href="/docs" className="flex min-w-0 items-center gap-2.5">
+    <Link href="/library" className="flex min-w-0 items-center gap-2.5">
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-q-brand text-[12px] font-extrabold leading-none text-white">
         ق
       </span>
@@ -72,7 +72,7 @@ function TopBar() {
       <Brand />
 
       <Link
-        href="/docs/account"
+        href="/library/account"
         aria-label="ارتقا به نسخهٔ حرفه‌ای"
         className="ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#15181e] px-3 text-[11.5px] font-semibold leading-none text-white transition hover:bg-[#2a2f39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-q-brand focus-visible:ring-offset-2"
       >
@@ -85,7 +85,7 @@ function TopBar() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname() ?? '/docs'
+  const pathname = usePathname() ?? '/library'
   const { user, logout, hasPermission } = useAuth()
 
   const initials = user?.fullName?.trim().charAt(0) ?? 'ق'
@@ -132,7 +132,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             فایل Word کتاب را بفرستید تا بخش‌بندی و بررسی شود.
           </p>
           <Link
-            href="/docs"
+            href="/library"
             onClick={onNavigate}
             className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0e9f7d] text-[12px] font-semibold text-white transition hover:bg-[#0b8a6c]"
           >
@@ -183,7 +183,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 /** نوار زبانهٔ پایین صفحه برای موبایل. */
 function BottomNav() {
-  const pathname = usePathname() ?? '/docs'
+  const pathname = usePathname() ?? '/library'
 
   return (
     <nav

@@ -98,7 +98,7 @@ export default function TrashPage() {
             title="سطل زباله خالی است"
             description="هر کتابی که به سطل زباله بفرستید، اینجا نگهداری می‌شود و می‌توانید آن را بازگردانید."
             action={
-              <Link href="/docs" className={qBtn.outline}>
+              <Link href="/library" className={qBtn.outline}>
                 بازگشت به کتاب‌ها
               </Link>
             }

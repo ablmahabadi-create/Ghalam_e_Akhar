@@ -11,7 +11,7 @@ import { getInitials } from '@/features/users/types'
 import { DesignSettingsPanel } from '@/components/settings/design-settings-panel'
 import { AdminPrintDefaultsPanel } from '@/components/admin/print-defaults-panel'
 
-/** پروفایل کاربر جاری در پنل مدیریت (جدا از حساب پنل سایت در /docs/account). */
+/** پروفایل کاربر جاری در پنل مدیریت (جدا از حساب پنل سایت در /library/account). */
 export default function AdminAccountPage() {
   const { user, isLoading } = useAuth()
 

@@ -274,7 +274,7 @@ export function GoalsDialog({
             </div>
 
             <a
-              href="/docs/account"
+              href="/library/account"
               className="inline-flex items-center gap-1 whitespace-nowrap text-[11.5px] font-medium text-[#0e7d62] hover:underline"
             >
               <Sparkles className="size-3" />

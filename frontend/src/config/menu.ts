@@ -24,7 +24,7 @@ export type MenuConfig = MenuItem[]
 /**
  * منوی سایدبار «پنل مدیریت» — این پنل از پنل سایت (ویراستار) کاملاً جدا است و
  * آیتم‌های آن بر اساس مجوزهای دریافتی از بک‌اند فیلتر می‌شوند.
- * منوهای پنل سایت در components/docs/docs-shell.tsx نگهداری می‌شوند و هرگز
+ * منوهای پنل سایت در components/library/library-shell.tsx نگهداری می‌شوند و هرگز
  * با منوهای مدیریت ترکیب نمی‌شوند.
  */
 export const ADMIN_SIDEBAR: MenuConfig = [

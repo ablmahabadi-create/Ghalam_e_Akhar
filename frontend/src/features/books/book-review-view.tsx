@@ -156,7 +156,7 @@ export function BookReviewView({ bookId }: { bookId: string }) {
     setTrashing(true)
     try {
       await deleteBook(bookId)
-      router.replace('/docs')
+      router.replace('/library')
     } catch (cause) {
       setConfirmTrash(false)
       setError(cause instanceof Error ? cause.message : 'انتقال کتاب به سطل زباله ناموفق بود.')

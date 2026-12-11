@@ -16,6 +16,13 @@ function isPublicPath(pathname: string): boolean {
 // محافظ مسیرها (Route Guard) در لبهٔ شبکه.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  if (pathname === '/docs' || pathname.startsWith('/docs/')) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname.replace(/^\/docs(?=\/|$)/, '/library')
+    return NextResponse.redirect(url, 301)
+  }
+
   const hasSession = request.cookies.has(ACCESS_TOKEN_KEY)
   const isPublic = isPublicPath(pathname)
 

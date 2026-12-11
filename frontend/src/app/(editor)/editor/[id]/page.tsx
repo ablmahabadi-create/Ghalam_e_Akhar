@@ -187,7 +187,7 @@ function EditorWorkspace({ id }: { id: string }) {
   const failed = error ?? (book?.status === 'Failed' ? book.errorMessage || 'پردازش کتاب ناموفق بود.' : null)
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-4">
-      <div><Link href="/docs" className={qBtn.outline}>بازگشت به کتاب‌ها</Link></div>
+      <div><Link href="/library" className={qBtn.outline}>بازگشت به کتاب‌ها</Link></div>
       {failed ? (
         <EmptyState icon={BookOpen} title="ویرایشگر باز نشد" description={failed}
           action={<button type="button" className={qBtn.outline} onClick={() => {

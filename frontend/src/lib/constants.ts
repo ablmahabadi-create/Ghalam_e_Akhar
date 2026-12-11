@@ -9,11 +9,8 @@ export const ROUTES = {
   signup: '/signup',
   forgotPassword: '/forgot-password',
   // پنل سایت (ویراستار)
-  siteHome: '/docs',
-  docs: '/docs',
+  siteHome: '/library',
   books: '/books',
-  docsTrash: '/docs/trash',
-  docsAccount: '/docs/account',
   // پنل مدیریت
   admin: '/admin',
   adminUsers: '/admin/users',

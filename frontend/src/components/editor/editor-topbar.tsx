@@ -91,7 +91,7 @@ export function EditorTopbar({
   return (
     <header className="q-no-print relative z-30 flex h-12 shrink-0 items-center gap-1 border-b border-q-line bg-q-surface px-2 sm:gap-1.5 sm:px-3">
       <Link
-        href="/docs"
+        href="/library"
         className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-q-brand text-[11px] font-extrabold text-white"
         aria-label="بازگشت به اسناد"
         title="بازگشت به اسناد"

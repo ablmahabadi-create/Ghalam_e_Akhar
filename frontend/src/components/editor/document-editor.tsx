@@ -850,7 +850,7 @@ export function DocumentEditor({ initial, book, bookChunk, onBookChunkChange, re
       }
       if (book) await deleteBook(book.id)
       else await deleteDocument(documentId)
-      router.push('/docs')
+      router.push('/library')
     } catch (cause) {
       setDeleteOpen(false)
       setError(cause instanceof Error ? cause.message : 'حذف سند ناموفق بود.')

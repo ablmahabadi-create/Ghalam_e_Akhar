@@ -165,7 +165,7 @@ export function EditorDrawer({
 
         <div className="q-scroll min-h-0 flex-1 overflow-y-auto pb-8">
           <div className="px-2 pt-1">
-            <Row icon={<Home className="size-4" />} label="میزکار قلم آخر" href="/docs" />
+            <Row icon={<Home className="size-4" />} label="میزکار قلم آخر" href="/library" />
           </div>
 
           <div className="mx-2 my-1.5 h-px bg-q-line" />
@@ -350,7 +350,7 @@ export function EditorDrawer({
             </div>
 
             <div className="px-2">
-              <Row icon={<Gem className="size-4 text-[#7c5cff]" />} label="ارتقا به نسخهٔ حرفه‌ای" href="/docs/account" />
+              <Row icon={<Gem className="size-4 text-[#7c5cff]" />} label="ارتقا به نسخهٔ حرفه‌ای" href="/library/account" />
               <Row icon={<Languages className="size-4" />} label="زبان ترجیحی" hint="فارسی" chevron />
               <Row icon={<CreditCard className="size-4" />} label="اشتراک" chevron />
               <Row
