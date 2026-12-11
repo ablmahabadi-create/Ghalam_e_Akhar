@@ -1,5 +1,5 @@
 import type { EditorTextMap } from '@/lib/books/text-map'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 import { findCompoundSuggestions, isKnownPluralBase, preservesLexicalHalfSpace } from './compound-words'
 import type { PersianLexicon } from './persian-lexicon'
 import { proofreadWithVirastar } from './virastar'
@@ -7,7 +7,7 @@ import { findAddressRanges } from './protected-text'
 import { protectedTermRanges, type BookStyleGuide } from './book-style-guide'
 
 /** Half-open ranges; an insertion at the start of another edit also conflicts. */
-export function suggestionsOverlap(first: DocumentSuggestion, second: DocumentSuggestion): boolean {
+export function suggestionsOverlap(first: ChapterSuggestion, second: ChapterSuggestion): boolean {
   if (first.startOffset === second.startOffset) return true
   return first.startOffset < second.endOffset && second.startOffset < first.endOffset
 }
@@ -28,7 +28,7 @@ function ambiguousPluralGaps(text: string, lexicon?: PersianLexicon): { start: n
   return gaps
 }
 
-function touchesAmbiguousGap(item: DocumentSuggestion, gaps: { start: number; end: number }[]): boolean {
+function touchesAmbiguousGap(item: ChapterSuggestion, gaps: { start: number; end: number }[]): boolean {
   if (!/^[\s\u200c]*$/u.test(item.originalText + item.suggestedText)) return false
   return gaps.some(({ start, end }) => item.startOffset < end && item.endOffset > start ||
     item.startOffset === item.endOffset && item.startOffset >= start && item.startOffset <= end)
@@ -39,7 +39,7 @@ export function proofreadBookText(
   { text, protectedRanges }: Pick<EditorTextMap, 'text' | 'protectedRanges'>,
   lexicon?: PersianLexicon,
   style?: Pick<BookStyleGuide, 'virastarEnabled' | 'compoundsEnabled' | 'protectedTerms'>,
-): DocumentSuggestion[] {
+): ChapterSuggestion[] {
   // A trailing editor block separator is not part of the proofread text. Other
   // positions are unchanged, so returned offsets still refer to the input.
   const source = text.replace(/\n$/, '')

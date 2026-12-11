@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils'
 import { CATEGORY_META, CATEGORY_ORDER } from '@/lib/documents/categories'
 import { faNumber } from '@/lib/documents/format'
-import type { CategoryKey, CategoryScore } from '@/types/document'
+import type { CategoryKey, CategoryScore } from '@/types/book'
 
 /**
  * کارت‌های امتیاز چهار دستهٔ ویرایشی (صحت، وضوح، جذابیت، لحن).

@@ -51,6 +51,8 @@ Desktop.ini
 # Local audit and build outputs
 .audit-build/
 node_modules/
+.agents/
+skills/
 
 # Temporary build artifacts
 *.tmp

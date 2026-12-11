@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { CATEGORY_META } from '@/lib/documents/categories'
 import { changeLabel, suggestionPreview } from '@/lib/books/suggestion-preview'
 import type { EditorTextMap } from '@/lib/books/text-map'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-q-brand'
 
@@ -22,7 +22,7 @@ export function SuggestionCard({
   onDismiss,
   onException,
 }: {
-  suggestion: DocumentSuggestion
+  suggestion: ChapterSuggestion
   textMap: EditorTextMap | null
   expanded: boolean
   active: boolean

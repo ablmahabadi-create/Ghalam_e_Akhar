@@ -6,7 +6,7 @@ import { BookOpen, Check, CloudOff, Loader2, Menu, PanelLeft, Target } from 'luc
 import { cn } from '@/lib/utils'
 import { CATEGORY_ORDER, CATEGORY_META } from '@/lib/documents/categories'
 import { faNumber } from '@/lib/documents/format'
-import type { CategoryScore } from '@/types/document'
+import type { CategoryScore } from '@/types/book'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 

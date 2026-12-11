@@ -1,0 +1,32 @@
+src/app/(editor)/editor/[id]/page.tsx(7,10): error TS2305: Module '"@/features/books/chapter-editor"' has no exported member 'ChapterEditor'.
+src/app/(editor)/editor/[id]/page.tsx(122,29): error TS7006: Parameter 'updated' implicitly has an 'any' type.
+src/app/(editor)/editor/[id]/page.tsx(123,21): error TS7006: Parameter 'restored' implicitly has an 'any' type.
+src/app/(editor)/editor/[id]/page.tsx(127,35): error TS7006: Parameter 'save' implicitly has an 'any' type.
+src/components/editor/suggestion-highlight.ts(55,19): error TS2322: Type 'string | null' is not assignable to type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/components/editor/suggestion-panel.tsx(77,3): error TS2300: Duplicate identifier 'chapterId'.
+src/components/editor/suggestion-panel.tsx(79,3): error TS2300: Duplicate identifier 'chapterId'.
+src/components/editor/versions-dialog.test.tsx(45,62): error TS2322: Type '{ open: true; documentId: string; onClose: () => void; onRestore: () => void; getExpectedContent: () => string; getExpectedRevision: () => string; onContentConflict: () => void; }' is not assignable to type 'IntrinsicAttributes & { open: boolean; bookId: string; chapterId: string; onClose: () => void; onRestore: (chapter: ChapterDetail) => void; getExpectedContent?: (() => string) | undefined; getExpectedRevision?: (() => string) | undefined; onContentConflict?: (() => void) | undefined; canRestore?: (() => boolean) | u...'.
+  Property 'documentId' does not exist on type 'IntrinsicAttributes & { open: boolean; bookId: string; chapterId: string; onClose: () => void; onRestore: (chapter: ChapterDetail) => void; getExpectedContent?: (() => string) | undefined; getExpectedRevision?: (() => string) | undefined; onContentConflict?: (() => void) | undefined; canRestore?: (() => boolean) | u...'.
+src/components/editor/versions-dialog.tsx(67,84): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | null'.
+  Type 'undefined' is not assignable to type 'string | null'.
+src/features/books/chapter-editor.tsx(36,3): error TS2305: Module '"@/lib/api/books"' has no exported member 'emptyMetrics'.
+src/features/books/chapter-editor.tsx(39,3): error TS2724: '"@/lib/api/books"' has no exported member named 'getChapterGoals'. Did you mean 'getChapters'?
+src/features/books/chapter-editor.tsx(40,3): error TS2305: Module '"@/lib/api/books"' has no exported member 'plainTextToHtml'.
+src/features/books/chapter-editor.tsx(45,3): error TS2305: Module '"@/lib/api/books"' has no exported member 'updateChapterGoals'.
+src/features/books/chapter-editor.tsx(71,3): error TS2305: Module '"@/types/book"' has no exported member 'AnalysisMetrics'.
+src/features/books/chapter-editor.tsx(117,7): error TS2448: Block-scoped variable 'bookId' used before its declaration.
+src/features/books/chapter-editor.tsx(117,15): error TS2448: Block-scoped variable 'styleGuideRetry' used before its declaration.
+src/features/books/chapter-editor.tsx(129,44): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(129,67): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(130,6): error TS2448: Block-scoped variable 'bookId' used before its declaration.
+src/features/books/chapter-editor.tsx(130,14): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(137,49): error TS2448: Block-scoped variable 'suggestions' used before its declaration.
+src/features/books/chapter-editor.tsx(162,29): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(163,30): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(177,34): error TS2304: Cannot find name 'resumePosition'.
+src/features/books/chapter-editor.tsx(178,33): error TS2304: Cannot find name 'resumePosition'.
+src/features/books/chapter-editor.tsx(183,21): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(186,38): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(192,46): error TS2304: Cannot find name 'initial'.
+src/features/books/chapter-editor.tsx(210,18): error TS2304: Cannot find name 'book'.

@@ -4,20 +4,24 @@ import { JSDOM } from 'jsdom'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SuggestionCard } from './suggestion-card'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 import type { EditorTextMap } from '@/lib/books/text-map'
 
 const textMap: EditorTextMap = { text: 'می شود', positions: [1, 2, 3, 4, 5, 6], protectedRanges: [] }
-const suggestion: DocumentSuggestion = {
+const suggestion: ChapterSuggestion = {
   id: 'suggestion-one',
+  revisionId: null,
   category: 'Correctness',
   categoryKey: 'correctness',
-  status: 'Pending',
   severity: 'Medium',
-  title: 'نیم‌فاصله',
+  status: 'Pending',
+  source: 'Rule',
   ruleId: 'VIRASTAR',
+  start: 0,
+  end: 6,
   startOffset: 0,
   endOffset: 6,
+  title: 'نیم‌فاصله',
   originalText: 'می شود',
   suggestedText: 'می‌شود',
   explanation: 'نیم‌فاصله درست است.',

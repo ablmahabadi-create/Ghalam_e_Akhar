@@ -2,10 +2,10 @@ import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { buildTextMap, resolveSuggestionRange } from '@/lib/books/text-map'
-import type { DocumentSuggestion } from '@/types/document'
+import type { ChapterSuggestion } from '@/types/book'
 
 export interface HighlightState {
-  suggestions: DocumentSuggestion[]
+  suggestions: ChapterSuggestion[]
   activeId: string | null
 }
 

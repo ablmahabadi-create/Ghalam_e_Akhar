@@ -1,9 +1,9 @@
 import { Lightbulb, MessageSquare, Sparkles, SpellCheck, type LucideIcon } from 'lucide-react'
-import type { CategoryKey, SuggestionCategory } from '@/types/document'
+import type { BookSuggestionCategory, CategoryKey } from '@/types/book'
 
 export interface CategoryMeta {
   key: CategoryKey
-  category: SuggestionCategory
+  category: BookSuggestionCategory
   label: string
   hint: string
   color: string
