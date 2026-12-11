@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "files": [
+    "src/lib/api/print-presets.ts",
+    "src/components/admin/print-presets-gallery.tsx",
+    "src/app/(admin)/admin/print/page.tsx",
+    "src/components/editor/print-preview/print-settings-panel.tsx"
+  ],
+  "include": [],
+  "exclude": ["node_modules"]
+}

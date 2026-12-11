@@ -48,7 +48,12 @@ const FALLBACK_USER_KEY = 'qalam-print-presets-user-fallback'
 const FALLBACK_NOTICE_KEY = 'qalam-print-presets-fallback-notice'
 
 function storage(): Storage | null {
-  return typeof window === 'undefined' ? null : window.localStorage
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
 }
 
 function shouldFallback(error: unknown): boolean {
@@ -83,7 +88,11 @@ function mergeSettings(base: PrintSettings, delta: Partial<PrintSettings>): Prin
 }
 
 export function isPrintPresetFallbackActive(): boolean {
-  return storage()?.getItem(FALLBACK_NOTICE_KEY) === 'true'
+  try {
+    return storage()?.getItem(FALLBACK_NOTICE_KEY) === 'true'
+  } catch {
+    return false
+  }
 }
 
 /**

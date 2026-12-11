@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ChevronLeft, User } from 'lucide-react'
+import { ChevronLeft, Printer, User } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge, BadgeDot } from '@/components/ui/badge'
@@ -63,6 +63,17 @@ export default function AdminAccountPage() {
             </div>
           </>
         )}
+      </div>
+
+      <div className="mb-5 flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">قالب‌های چاپ سراسری</h2>
+          <p className="mt-1 text-xs text-muted-foreground">مدیریت استایل‌های کلاسیک، مدرن و مینیمال برای همهٔ کاربران</p>
+        </div>
+        <Link href="/admin/print" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Printer className="size-4" />
+          مدیریت قالب‌ها
+        </Link>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">

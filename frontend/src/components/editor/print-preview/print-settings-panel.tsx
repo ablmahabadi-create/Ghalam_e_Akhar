@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { LayoutTemplate, Palette, Plus, RotateCcw, Ruler, Trash2, Type } from 'lucide-react'
+import { BookOpenText, LayoutTemplate, Palette, Plus, RotateCcw, Ruler, Trash2, Type } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { TemplateSelector } from './template-selector'
@@ -72,6 +72,42 @@ export function PrintSettingsPanel({
   const marginField = (label: string, key: keyof PageSetup) => <NumberField label={label} unit="mm" min={0} max={90} step={1} value={settings.page[key] as number} onChange={(value) => patchPage({ [key]: value } as Partial<PageSetup>)} />
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <section className="shrink-0 border-b border-q-line px-3 py-3" aria-label="گالری استایل چاپ">
+        <div className="mb-2 flex items-center justify-between">
+          <div>
+            <h2 className="text-[11.5px] font-semibold text-q-ink">حال‌وهوای کتاب</h2>
+            <p className="mt-0.5 text-[10px] text-q-faint">انتخاب استایل، پیش‌نمایش زنده را تغییر می‌دهد</p>
+          </div>
+          <BookOpenText className="size-4 text-q-brand-ink" aria-hidden="true" />
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {([
+            { id: 'classic', name: 'کلاسیک', bodyPt: 11, lineHeight: 1.95, chapterPt: 19, tone: 'cream' as PaperTone, texture: true },
+            { id: 'modern', name: 'مدرن', bodyPt: 11.5, lineHeight: 2.05, chapterPt: 20, tone: 'white' as PaperTone, texture: false },
+            { id: 'minimal', name: 'مینیمال', bodyPt: 10.5, lineHeight: 1.9, chapterPt: 18, tone: 'white' as PaperTone, texture: false },
+          ]).map((style) => (
+            <button
+              key={style.id}
+              type="button"
+              onClick={() => onChange({
+                ...settings,
+                body: { ...settings.body, fontFamily: "'Vazirmatn', system-ui, sans-serif", fontSizePt: style.bodyPt, lineHeight: style.lineHeight },
+                headings: { ...settings.headings, fontFamily: "'Vazirmatn', system-ui, sans-serif", chapterPt: style.chapterPt },
+                paper: { tone: style.tone, texture: style.texture },
+              })}
+              className="group rounded-lg border border-q-line p-1.5 text-start transition hover:border-q-brand/50 hover:bg-q-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-q-brand"
+              aria-label={'اعمال استایل ' + style.name}
+            >
+              <span className="mx-auto mb-1.5 flex h-12 w-9 flex-col gap-1 border border-black/10 p-1.5 shadow-sm transition group-hover:-translate-y-0.5" style={{ backgroundColor: style.tone === 'cream' ? '#f2ead8' : '#fff' }} aria-hidden="true">
+                <span className="mx-auto h-1 w-1/2 rounded-full bg-[#766f63]/55" />
+                <span className="h-px w-full bg-[#766f63]/30" />
+                {Array.from({ length: 4 }, (_, index) => <span key={index} className="h-px w-full bg-[#766f63]/30" />)}
+              </span>
+              <span className="block truncate text-center text-[10px] font-medium text-q-ink">{style.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <TemplateSelector
         currentSettings={settings}
         onApplyTemplate={onChange}

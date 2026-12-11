@@ -83,7 +83,13 @@ export function SuggestionPanel({
   const total = suggestions.length
 
   return (
-    <aside className={cn('flex h-full min-h-0 flex-col bg-q-surface', className)}>
+    <aside
+      aria-label="دستیار نگارش"
+      className={cn(
+        'absolute end-3 top-14 z-50 flex max-h-[calc(100%-4.5rem)] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-q-line/80 bg-q-surface/95 shadow-q-md backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none',
+        className,
+      )}
+    >
       <div className="grid shrink-0 grid-cols-3 border-b border-q-line">
         {TABS.map((item) => {
           const Icon = item.icon
