@@ -35,25 +35,29 @@ public sealed class DbInitializer
     private readonly IDateTime _dateTime;
     private readonly AdminSeedOptions _adminSeedOptions;
     private readonly ILogger<DbInitializer> _logger;
+    private readonly OrphanDocumentArchiver _orphanDocumentArchiver;
 
     public DbInitializer(
         AppDbContext db,
         IPasswordHasher passwordHasher,
         IDateTime dateTime,
         IOptions<AdminSeedOptions> adminSeedOptions,
-        ILogger<DbInitializer> logger)
+        ILogger<DbInitializer> logger,
+        OrphanDocumentArchiver orphanDocumentArchiver)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _dateTime = dateTime;
         _adminSeedOptions = adminSeedOptions.Value;
         _logger = logger;
+        _orphanDocumentArchiver = orphanDocumentArchiver;
     }
 
     /// <summary>اعمال ساختار پایگاه داده و درج داده‌های اولیه.</summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         await _db.Database.MigrateAsync(cancellationToken);
+        await _orphanDocumentArchiver.ArchiveIfEnabledAsync(cancellationToken);
         await SeedPermissionsAsync(cancellationToken);
         await SeedAdminRoleAsync(cancellationToken);
         await SeedMemberRoleAsync(cancellationToken);

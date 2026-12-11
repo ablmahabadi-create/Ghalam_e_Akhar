@@ -46,7 +46,9 @@ public static class DependencyInjection
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<AdminSeedOptions>(configuration.GetSection(AdminSeedOptions.SectionName));
+        services.Configure<DocumentMigrationOptions>(configuration.GetSection(DocumentMigrationOptions.SectionName));
 
+        services.AddTransient<OrphanDocumentArchiver>();
         services.AddTransient<DbInitializer>();
 
         return services;
