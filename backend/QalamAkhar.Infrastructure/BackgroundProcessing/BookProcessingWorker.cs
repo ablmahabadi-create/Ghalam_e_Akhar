@@ -160,6 +160,10 @@ public sealed class BookProcessingWorker : BackgroundService
 
             // علامت‌گذاری Processing پیش از کار سنگین؛ در صورت قطعی، بازیابی به Pending برمی‌گرداند.
             chunk.Status = BookChunkStatus.Processing;
+            var chapter = await db.Chapters
+                .SingleOrDefaultAsync(c => c.BookId == bookId && c.Index == chunk.ChunkIndex, cancellationToken);
+            if (chapter is not null)
+                chapter.ProcessingStatus = ChapterProcessingStatus.Processing;
             await db.SaveChangesAsync(cancellationToken);
 
             try
@@ -169,6 +173,8 @@ public sealed class BookProcessingWorker : BackgroundService
                 chunk.WordCount = chunk.WordCount > 0 ? chunk.WordCount : CountWords(chunk.OriginalText);
                 chunk.Status = BookChunkStatus.Completed;
                 chunk.ProcessedAt = DateTime.UtcNow;
+                if (chapter is not null)
+                    chapter.ProcessingStatus = ChapterProcessingStatus.Ready;
 
                 // تراکنش اتمیک: Completed چانک و افزایش ProcessedChunks کتاب همیشه با هم.
                 book.ProcessedChunks++;
@@ -182,6 +188,8 @@ public sealed class BookProcessingWorker : BackgroundService
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 chunk.Status = BookChunkStatus.Failed;
+                if (chapter is not null)
+                    chapter.ProcessingStatus = ChapterProcessingStatus.Failed;
                 book.Status = BookDocumentStatus.Failed;
                 book.ErrorMessage = "پردازش چانک با خطا مواجه شد: " + exception.Message;
                 await db.SaveChangesAsync(cancellationToken);
@@ -229,6 +237,17 @@ public sealed class BookProcessingWorker : BackgroundService
                     WordCount = draft.WordCount,
                     ElementMappingJson = draft.ElementMappingJson,
                     Status = BookChunkStatus.Pending
+                });
+                var html = HtmlText.FromPlainText(draft.Text);
+                db.Chapters.Add(new Chapter
+                {
+                    BookId = book.Id,
+                    Index = draft.ChunkIndex,
+                    Title = draft.ChapterTitle,
+                    OriginalHtml = html,
+                    CurrentHtml = html,
+                    WordCount = draft.WordCount,
+                    ProcessingStatus = ChapterProcessingStatus.Pending
                 });
             }
 

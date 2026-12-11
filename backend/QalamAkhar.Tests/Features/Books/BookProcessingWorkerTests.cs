@@ -144,6 +144,12 @@ public sealed class BookProcessingWorkerTests
         Assert.IsNotNull(chunk.ProcessedAt);
         Assert.IsTrue(chunk.WordCount > 0);
 
+        var chapter = await db.Chapters.SingleAsync(c => c.BookId == bookId);
+        Assert.AreEqual(chunk.ChunkIndex, chapter.Index);
+        Assert.AreEqual(chunk.ChapterTitle, chapter.Title);
+        Assert.AreEqual(ChapterProcessingStatus.Ready, chapter.ProcessingStatus);
+        Assert.IsTrue(chapter.CurrentHtml.Length > 0);
+
         Assert.AreEqual(0, await db.ChunkSuggestions.CountAsync(s => s.BookChunkId == chunk.Id));
     }
 
